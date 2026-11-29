@@ -82,7 +82,7 @@
 //
 // # Watching builds
 //
-// A RecordWatcher (t7kb watch, which the t7kb plugin's monitor runs) says each
+// A RecordWatcher (t7kb watch, which the t7kb plugin runs) says each
 // build the mod tools run, from the Launcher, t7kb or a hand, from the records
 // their tools write: no build reports to it. A link writes, per pass, its
 // zone's .deps under <usermaps|mods>/<name>/zone_source/*/assetinfo, and an

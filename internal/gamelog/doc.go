@@ -39,8 +39,8 @@
 //
 // # Watching
 //
-// A Watcher (t7kb watch, which the t7kb plugin's monitor runs for the
-// whole of a Claude Code session) says each problem once, as one line, as it
+// A Watcher (t7kb watch, which the t7kb plugin runs once a Claude Code
+// session works on the game) says each problem once, as one line, as it
 // happens: whatever the game's run, a reload from its console (devmap,
 // map_restart) included. It follows every console_mp.log from its end, and a
 // log a new launch rewrote (its header changed) from its start, reading only
@@ -49,6 +49,6 @@
 // game didn't find, else the Error lines of no known kind; a dialog the game
 // shows, unless it repeats a fatal error the log said; and a process that
 // ended with an error code. Stock noise is never said, and a launch says at
-// most maxEvents lines, the last one pointing to game_log: a monitor that
-// prints too much is stopped.
+// most maxEvents lines, the last one pointing to game_log: each line
+// reaches the agent, so a crash loop must not flood it.
 package gamelog

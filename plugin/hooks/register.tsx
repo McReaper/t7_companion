@@ -18,6 +18,7 @@ import {
   versionOf,
 } from './build'
 import type { BuildState } from './build'
+import { GAME_TOOL, isGameSkill, splitLines, watchMessage } from './watch'
 
 const POLL_MS = 3000
 // The comet sweeps the running stage, and its time counts on, at each tick.
@@ -29,6 +30,8 @@ const MIN_BAR_CELLS = 10
 const GIVE_UP_MS = 60_000
 // The build's start is another process's reading of the clock.
 const SLACK_MS = 2000
+// Lines the watch says together reach the agent as one message.
+const GATHER_MS = 500
 
 // Change the tag when T7kbBuild's fields change: it declines what an earlier
 // version stored, which outlives a reload.
@@ -36,14 +39,35 @@ const followed = atom({ plugin: 't7kb', key: 'build' } as const, null, { shape: 
 const notice = atom({ plugin: 't7kb', key: 'notice' } as const, null, { shape: 'notice-1' })
 // Counts the seconds while a build runs: the drawings that read it redraw.
 const tick = atom({ plugin: 't7kb', key: 'tick' } as const, 0)
+// Whether this session works on the game, its builds or Radiant: from then on
+// it hears `t7kb watch`, after a reload too.
+const watching = atom({ plugin: 't7kb', key: 'watch' } as const, false)
 
 type BuildArgs = { name?: unknown; status?: unknown; wait?: unknown; mod?: unknown; tools_path?: unknown }
 
 // The module's own state: a reload starts it over, the atoms stay.
-const live: { timer: Timer | undefined; ticker: Timer | undefined; isPolling: boolean } = {
+const live: {
+  timer: Timer | undefined
+  ticker: Timer | undefined
+  isPolling: boolean
+  /** `t7kb watch` runs, the module's child: it ends with the module. */
+  isWatching: boolean
+  /** The lines heard, gathered for one message. */
+  heard: string[]
+  isGathering: boolean
+  /** The main loop's running turn; undefined while the session is idle. */
+  turn: string | undefined
+  /** Lines added to the running turn that no request of it has carried yet. */
+  unread: string[]
+} = {
   timer: undefined,
   ticker: undefined,
   isPolling: false,
+  isWatching: false,
+  heard: [],
+  isGathering: false,
+  turn: undefined,
+  unread: [],
 }
 
 async function binary($: EngineInterface): Promise<string> {
@@ -129,6 +153,64 @@ function follow($: EngineInterface): void {
   void poll($)
 }
 
+// Idle, a prompt, which starts a turn. Mid-turn, a row the agent reads with
+// its next request, which a prompt would only reach after the turn.
+async function tell($: EngineInterface): Promise<void> {
+  const lines = live.heard.splice(0)
+  if (lines.length === 0) return
+  const text = watchMessage(lines)
+  try {
+    if (live.turn !== undefined) {
+      const added = await $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } })
+      if (added.deny === undefined) {
+        live.unread.push(...lines)
+        return
+      }
+    }
+    await $.prompt.submit({ text })
+  } catch (err) {
+    $.ui.log(`t7kb watch: could not tell the agent: ${String(err)}`, { to: 'debug' })
+  }
+}
+
+function hear($: EngineInterface, line: string): void {
+  live.heard.push(line)
+  if (live.isGathering) return
+  live.isGathering = true
+  $.clock.after(GATHER_MS, () => {
+    live.isGathering = false
+    void tell($)
+  })
+}
+
+// `t7kb watch` for the rest of the session, as the module's child: Claude Code
+// stops it with the session. What it writes on stderr, its own errors, the
+// agent hears too.
+async function watch($: EngineInterface): Promise<void> {
+  if (live.isWatching) return
+  live.isWatching = true
+  // spawn cuts a Windows path at `\t`: forward slashes
+  const argv = [(await binary($)).replaceAll('\\', '/'), 'watch']
+  let rest = ''
+  try {
+    for await (const { text } of $.process.spawn({ argv })) {
+      const split = splitLines(rest, text)
+      rest = split.rest
+      for (const line of split.lines) hear($, line)
+    }
+    if (rest.trim() !== '') hear($, rest)
+  } catch {
+    hear($, "t7kb watch can't start: t7kb isn't installed. /t7kb:setup-or-update installs it.")
+  } finally {
+    live.isWatching = false
+  }
+}
+
+async function wantWatch($: EngineInterface): Promise<void> {
+  await update($, watching, () => true)
+  void watch($)
+}
+
 async function start($: EngineInterface, cwd: string): Promise<void> {
   const roots = [await $.env.get('TA_GAME_PATH'), await $.env.get('TA_TOOLS_PATH')]
   const isInsideRoot = roots.some(root => root !== undefined && isInside(cwd, root))
@@ -139,6 +221,7 @@ async function start($: EngineInterface, cwd: string): Promise<void> {
   // a reload during a build: follow it on
   const b = await read($, followed)
   if (b && !b.isDone && !b.isLost) follow($)
+  if (await read($, watching)) void watch($)
 }
 
 export const register: Register = on => {
@@ -183,6 +266,38 @@ export const register: Register = on => {
     }
     return ran
   }).catch(($, e, next) => next(e))
+
+  // The session hears `t7kb watch` once it works on the game, a build or
+  // Radiant: through a tool, or a skill read before asking the person to.
+  on('tool.call', { tool: GAME_TOOL }, async ($, e, next) => {
+    await wantWatch($)
+    return next(e)
+  }).catch(($, e, next) => next(e))
+  on('skill.prompt', async ($, e, next) => {
+    if (isGameSkill(e.skill, e.pluginName)) await wantWatch($)
+    return next(e)
+  })
+
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined) live.turn = e.turnId
+    return next(e)
+  })
+  // each request of the turn carries the rows added before it
+  on('turn.step', async function* ($, e, next) {
+    if (e.turnId === live.turn) live.unread = []
+    return yield* next(e)
+  })
+  on('turn.complete', async ($, e, next) => {
+    const done = await next(e)
+    if (e.agentId === undefined) {
+      live.turn = undefined
+      // added after the turn's last request: they would wait for the next
+      // turn, so they start one
+      live.heard.unshift(...live.unread.splice(0))
+      void tell($)
+    }
+    return done
+  })
 
   // The end of the dim hint line under the prompt; the terminal alone draws it.
   on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {

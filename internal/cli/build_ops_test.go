@@ -52,7 +52,7 @@ func TestBuildStartsWaitsOrReadsItsStatusOnBothSurfaces(t *testing.T) {
 		}
 		return out.String()
 	}
-	if out := run("zm_x"); !strings.Contains(out, `"started": "zm_x (usermap)"`) || !strings.Contains(out, `"pid": 42`) || !strings.Contains(out, "monitor") {
+	if out := run("zm_x"); !strings.Contains(out, `"started": "zm_x (usermap)"`) || !strings.Contains(out, `"pid": 42`) || !strings.Contains(out, "plugin's watch") {
 		t.Errorf("the default starts the build and says where its verdict comes from: %s", out)
 	}
 	if out := run("zm_x", "--wait"); !strings.Contains(out, "build OK") {
