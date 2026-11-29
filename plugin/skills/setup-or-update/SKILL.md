@@ -7,19 +7,19 @@ description: How to install, update, or repair the t7kb Black Ops 3 knowledge-ba
 
 Download the t7kb tool + database, register it as an MCP server so it auto-starts in future sessions, record the BO3 root, and keep the plugin current. Do these steps for the user's OS, reporting what you run. On an update, every step still applies: each one checks what is already in place.
 
-## 1. Run the installer — it's idempotent, so force it only to update
+## 1. Run the installer — it installs, updates, or does nothing
 
-Detect the OS and run the matching command. It downloads the binary, the embedding model, and the ~0.9 GB database archive into one folder, and prints the install path. Both installers are idempotent: if a binary + database are already present at the target path, they skip the download — safe to run even after a manual or earlier install.
+Detect the OS and run the matching command. It downloads the binary, the embedding model, and the ~0.9 GB database archive into one folder, and prints the install path. The same command installs t7kb, updates an install that isn't the latest release, and does nothing when it is; the database downloads again only when the release's changed. It is safe to run after a manual or earlier install.
 
-If a binary already exists at the target path (the case the idempotency check would otherwise just skip), run `<path>/t7kb update-check` (`.exe` on Windows) first — one call to GitHub's API — and act on what it reports:
+If a binary already exists at the target path, run `<path>/t7kb update-check` (`.exe` on Windows) first — one call to GitHub's API — and act on what it reports:
 
-- **Up to date** — proceed to skip the install as usual.
-- **"Running a local/dev build"** — the binary at the install path was built from source, not downloaded from a release, so it may lack tools the skills name. Unless the user says they put it there on purpose, treat it like an available update and offer `-Force`.
-- **Update available** — tell the user, and offer to re-run with `-Force` below. That refreshes the binary + database only, never the plugin. **Tell the user first that it stops t7kb's MCP server in every open session** (Windows can't replace the binary or the database while one runs): they restart Claude Code afterwards. When the release changed the database, the update deletes the old one, and the first session to start unpacks the new one, about 20 s once.
+- **Up to date** — the installer would do nothing: skip it.
+- **"Running a local/dev build"** — the binary at the install path was built from source, not downloaded from a release, so it may lack tools the skills name. Unless the user says they put it there on purpose, treat it like an available update: the installer replaces it.
+- **Update available** — tell the user, and offer to run the installer below. That refreshes the binary + database only, never the plugin. **Tell the user first that it stops t7kb's MCP server in every open session** (Windows can't replace the binary or the database while one runs): they restart Claude Code afterwards. When the release changed the database, the update deletes the old one, and the first session to start unpacks the new one, about 20 s once.
 - **"The t7kb Claude Code plugin (its skills) is behind …"** (with either verdict above) — one or more installs of this plugin, per scope, are on an older version. Relay the listed installs and offer to run the printed `claude plugin marketplace update` / `claude plugin update … --scope …` commands (a `project`/`local` one from the project path it names); after they succeed, tell the user to restart Claude Code, which is what loads the new skills. Step 4 keeps it from falling behind again.
-- **Check failed** (e.g. offline) — don't block setup on it; fall back to skipping the install as before, with a one-line note that the check itself couldn't run.
+- **Check failed** (e.g. offline) — don't block setup on it; skip the install, with a one-line note that the check itself couldn't run. The installer would do nothing either, without GitHub's answer.
 
-When the SessionStart hook sent the user here (the binary and the plugin versions differ, or a newer release is out), the update-check above says which side is behind. Otherwise, only pass the force flag below if the user explicitly wants to reinstall/update.
+When the SessionStart hook sent the user here (the binary and the plugin versions differ, or a newer release is out), the update-check above says which side is behind.
 
 Releases are Windows-only, like the mod tools. In PowerShell:
 
@@ -27,7 +27,7 @@ Releases are Windows-only, like the mod tools. In PowerShell:
 irm https://raw.githubusercontent.com/McReaper/t7_companion/main/install/install.ps1 | iex
 ```
 
-It installs to `%LOCALAPPDATA%\t7kb`; the binary is `%LOCALAPPDATA%\t7kb\t7kb.exe`. Add `-Force` (run the script directly, not piped, to pass args) to reinstall/update.
+It installs to `%LOCALAPPDATA%\t7kb`; the binary is `%LOCALAPPDATA%\t7kb\t7kb.exe`. Only to reinstall the latest release over itself, when the user asks for it, pass `-Force` to the same script: `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/McReaper/t7_companion/main/install/install.ps1))) -Force`. Never save the script and run it with `-ExecutionPolicy Bypass`.
 
 **Validate before moving on:** check the command's output for an error (network failure, permission denied, disk space) rather than assuming success. If it failed, stop and report the exact error — don't proceed to step 2 and register an MCP server for a binary that was never installed.
 

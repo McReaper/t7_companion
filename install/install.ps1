@@ -1,10 +1,11 @@
 # Universal installer for t7kb on Windows — the BO3-modding knowledge search tool.
 # Downloads the latest release (binary + embedding model) and the database into
 # one directory; any MCP-capable agent (Claude Code, Codex, OpenCode, Copilot,
-# Cursor) then points at "<dir>\t7kb.exe mcp". Re-runnable, and skips the
-# ~0.9 GB download if already installed — pass -Force to reinstall/update,
-# which downloads the database again only when the release's differs.
-# install.tests.ps1 beside it tests it offline.
+# Cursor) then points at "<dir>\t7kb.exe mcp". Re-runnable: it installs, updates
+# an install that isn't the latest release, and leaves the latest alone; the
+# ~0.9 GB database downloads again only when the release's differs. -Force
+# reinstalls the latest release anyway. install.tests.ps1 beside it tests it
+# offline.
 #
 #   irm https://raw.githubusercontent.com/McReaper/t7_companion/main/install/install.ps1 | iex
 #   .\install.ps1 [-Target <dir>] [-Force]    # default target: %LOCALAPPDATA%\t7kb
@@ -17,11 +18,37 @@ $base = "https://github.com/$repo/releases/latest/download"
 $exe = Join-Path $Target "t7kb.exe"
 $db = Join-Path $Target "t7kb.db"
 $dbZip = Join-Path $Target "t7kb.db.zip"
+# The release an install came from, written once it is in place.
+$stamp = Join-Path $Target "release.txt"
 
+# The latest release as GitHub's API describes it, or $null when it can't say
+# (offline, rate-limited).
+function Get-LatestRelease {
+    try { return Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" } catch { return $null }
+}
+
+# The version the install at $Target runs, without its "v", or $null when
+# nothing says. An install from before the stamp asks its binary ("dev" for a
+# build from source).
+function Get-InstalledVersion {
+    if (Test-Path $stamp) { return (Get-Content $stamp -Raw).Trim().TrimStart("v") }
+    try {
+        if ((& $exe --version 2>$null | Out-String) -match "version v?(\S+)") { return $Matches[1] }
+    } catch {}
+    return $null
+}
+
+# Return, not exit: piped into iex, exit would close the user's PowerShell.
+$release = Get-LatestRelease
 if (-not $Force -and (Test-Path $exe) -and ((Test-Path $db) -or (Test-Path $dbZip))) {
-    Write-Host "t7kb is already installed at $Target (binary: $exe). Skipping download."
-    Write-Host "Pass -Force to reinstall/update."
-    exit 0
+    if (-not $release) {
+        Write-Host "t7kb is installed at $Target, and GitHub didn't say which release is the latest (offline or rate-limited): nothing changed. Run this again later, or pass -Force to reinstall."
+        return
+    }
+    if ((Get-InstalledVersion) -eq "$($release.tag_name)".TrimStart("v")) {
+        Write-Host "t7kb $($release.tag_name), the latest release, is already installed at $Target."
+        return
+    }
 }
 
 # curl.exe is a native command: a failed download sets $LASTEXITCODE, it doesn't throw.
@@ -29,15 +56,6 @@ function Get-Release([string]$name, [string]$out) {
     Write-Host "  downloading $name ..."
     curl.exe -L --fail --progress-bar -o $out "$base/$name"
     if ($LASTEXITCODE -ne 0) { throw "downloading $name failed (curl exit $LASTEXITCODE)" }
-}
-
-# The SHA-256 GitHub lists for a release asset ("sha256:<hex>"), or $null when
-# the API can't say (offline, rate-limited): the caller then downloads it.
-function Get-ReleaseDigest([string]$name) {
-    try {
-        $release = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest"
-        return ($release.assets | Where-Object { $_.name -eq $name }).digest
-    } catch { return $null }
 }
 
 $updating = Test-Path $db
@@ -72,8 +90,10 @@ Get-ChildItem (Join-Path $Target "bridge") -File -ErrorAction SilentlyContinue |
     ForEach-Object { try { Remove-Item $_.FullName -Force -ErrorAction Stop } catch {} }
 
 # The database changes far less often than the binary: the zip already here
-# stays when it is the release's.
-$digest = Get-ReleaseDigest "t7kb.db.zip"
+# stays when it is the release's. GitHub lists its SHA-256 as "sha256:<hex>";
+# without it (the API couldn't say), the zip downloads.
+$digest = $null
+if ($release) { $digest = ($release.assets | Where-Object { $_.name -eq "t7kb.db.zip" }).digest }
 if ((Test-Path $dbZip) -and "sha256:$((Get-FileHash $dbZip -Algorithm SHA256).Hash)" -eq $digest) {
     Write-Host "  t7kb.db.zip is the release's: kept"
 } else {
@@ -86,7 +106,9 @@ if ((Test-Path $db) -and (Get-Item $db).LastWriteTime -lt (Get-Item $dbZip).Last
     Remove-Item $db -Force
 }
 
-# No exit here: piped into iex, it would close the user's PowerShell.
+# Unknown when the API couldn't say: the next run updates it.
+if ($release) { Set-Content $stamp $release.tag_name } else { Remove-Item $stamp -Force -ErrorAction SilentlyContinue }
+
 if ($updating) {
     $dbNote = "The first one to start unpacks the new database (~3.3 GB, about 20 s, once)."
     if (Test-Path $db) { $dbNote = "Its database didn't change: kept." }

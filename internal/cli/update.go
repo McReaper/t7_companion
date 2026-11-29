@@ -25,8 +25,8 @@ func newUpdateCheckCmd() *cobra.Command {
 		Short: "Check GitHub for a newer t7kb release",
 		Long: "Reports whether a newer t7kb release exists, and which installs of the t7kb Claude Code\n" +
 			"plugin (per scope, via `claude plugin list`) are behind it, with the commands to update\n" +
-			"them. It never downloads or updates anything itself: re-run the installer with\n" +
-			"-Force for the binary (see the README or the setup-or-update skill).",
+			"them. It never downloads or updates anything itself: run the installer again\n" +
+			"for the binary (see the README or the setup-or-update skill).",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if quiet {
@@ -78,7 +78,7 @@ func runUpdateCheck(cmd *cobra.Command) error {
 		fmt.Fprintf(out, "Up to date (%s).\n", rel.TagName)
 	default:
 		fmt.Fprintf(out, "Update available: %s -> %s\n%s\n\n", Version(), rel.TagName, rel.HTMLURL)
-		fmt.Fprintf(out, "Re-run the installer with -Force to fetch the new binary + database\n"+
+		fmt.Fprintf(out, "Run the installer again to fetch the new binary + database\n"+
 			"(a new release may bundle an updated database, uploaded separately). The installer\n"+
 			"doesn't touch the Claude Code plugin; it is checked below.\n")
 	}
