@@ -13,7 +13,7 @@ $env:TEMP = $root # install.ps1 stages the bundle there
 
 # The mocks run inside install.ps1, whose variables would shadow the test's:
 # everything they read is in this global.
-$global:Release = @{ downloads = @(); digest = $null; apiFails = $false }
+$global:Release = @{ downloads = @(); digest = $null; apiFails = $false; tag = "v4.3.0" }
 New-Item -ItemType Directory -Force -Path "$root\bundle" | Out-Null
 Set-Content "$root\bundle\t7kb.exe" "binary"
 Compress-Archive -Path "$root\bundle\*" -DestinationPath "$root\t7kb_windows_amd64.zip"
@@ -34,7 +34,7 @@ function curl.exe {
 
 function Invoke-RestMethod {
     if ($global:Release.apiFails) { throw "API rate limit exceeded" }
-    [pscustomobject]@{ assets = @(
+    [pscustomobject]@{ tag_name = $global:Release.tag; assets = @(
         [pscustomobject]@{ name = "t7kb_windows_amd64.zip"; digest = "sha256:0123" },
         [pscustomobject]@{ name = "t7kb.db.zip"; digest = $global:Release.digest }) }
 }
@@ -43,11 +43,13 @@ function Get-Digest([string]$path) { "sha256:" + (Get-FileHash $path -Algorithm 
 
 # What an earlier install leaves: t7kb.exe, the zip of $zip's version, and a
 # t7kb.db unpacked from it an hour later, or one an hour older ("older": not
-# unpacked from this zip).
-function New-Install([string]$name, [string]$zip, [string]$dbAge = "newer") {
+# unpacked from this zip). $tag is the release it stamped; an install from
+# before the stamp has none, and its fake t7kb.exe can't say its version.
+function New-Install([string]$name, [string]$zip, [string]$dbAge = "newer", [string]$tag = "") {
     $dir = Join-Path $root $name
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     Set-Content "$dir\t7kb.exe" "old binary"
+    if ($tag) { Set-Content "$dir\release.txt" $tag }
     Copy-Item $global:Release[$zip] "$dir\t7kb.db.zip"
     Set-Content "$dir\t7kb.db" "unpacked"
     $zipTime = (Get-Date).AddHours(-2)
@@ -79,6 +81,7 @@ $cases = [ordered]@{
         Assert ((Get-Content "$dir\t7kb.exe" -Raw).Trim() -eq "binary") "t7kb.exe isn't the release's"
         Assert ((Get-Content "$dir\t7kb.db.zip" -Raw) -eq "database new") "t7kb.db.zip isn't the release's"
         Assert ($out -match "t7kb installed") "printed: $out"
+        Assert ((Get-Content "$dir\release.txt" -Raw).Trim() -eq "v4.3.0") "the install didn't stamp its release"
     }
     "an update keeps the database when its zip is the release's" = {
         $global:Release.digest = Get-Digest $global:Release.new
@@ -122,12 +125,47 @@ $cases = [ordered]@{
         Assert (-not (Test-Path "$dir\t7kb.db")) "the stale t7kb.db stayed"
         Assert ($out -match "unpacks the new database") "printed: $out"
     }
-    "without -Force, an existing install downloads nothing" = {
+    "without -Force, the latest release installed downloads nothing" = {
         $global:Release.digest = Get-Digest $global:Release.new
-        $dir = New-Install "inplace" "old"
-        Invoke-Install $dir | Out-Null
+        $dir = New-Install "latest" "new" "newer" "v4.3.0"
+        $out = Invoke-Install $dir
         Assert-Downloads ""
         Assert (Test-Path "$dir\t7kb.db") "t7kb.db was deleted"
+        Assert ($out -match "the latest release, is already installed") "printed: $out"
+    }
+    "without -Force, an older release installed updates" = {
+        $global:Release.digest = Get-Digest $global:Release.new
+        $dir = New-Install "older" "old" "newer" "v4.1.0"
+        $out = Invoke-Install $dir
+        Assert-Downloads "t7kb_windows_amd64.zip,t7kb.db.zip"
+        Assert ((Get-Content "$dir\t7kb.exe" -Raw).Trim() -eq "binary") "t7kb.exe wasn't updated"
+        Assert ((Get-Content "$dir\release.txt" -Raw).Trim() -eq "v4.3.0") "the stamp wasn't updated"
+        Assert ($out -match "t7kb updated") "printed: $out"
+    }
+    "without -Force, an install from before the stamp updates" = {
+        $global:Release.digest = Get-Digest $global:Release.new
+        $dir = New-Install "unstamped" "new"
+        Invoke-Install $dir | Out-Null
+        Assert-Downloads "t7kb_windows_amd64.zip"
+        Assert ((Get-Content "$dir\release.txt" -Raw).Trim() -eq "v4.3.0") "the install didn't stamp its release"
+    }
+    "without -Force, nothing changes when GitHub can't say the latest release" = {
+        $global:Release.apiFails = $true
+        try {
+            $dir = New-Install "unknown" "old" "newer" "v4.1.0"
+            $out = Invoke-Install $dir
+        } finally { $global:Release.apiFails = $false }
+        Assert-Downloads ""
+        Assert (Test-Path "$dir\t7kb.db") "t7kb.db was deleted"
+        Assert ($out -match "nothing changed") "printed: $out"
+    }
+    "a forced install the API can't describe drops the stamp" = {
+        $global:Release.apiFails = $true
+        try {
+            $dir = New-Install "forced" "new" "newer" "v4.1.0"
+            Invoke-Install $dir -Force | Out-Null
+        } finally { $global:Release.apiFails = $false }
+        Assert (-not (Test-Path "$dir\release.txt")) "a stamp says a release nobody knows"
     }
 }
 
