@@ -1,7 +1,0 @@
-[
-  {
-    "name": "bo3",
-    "command": "sh \"${CLAUDE_PLUGIN_ROOT}/monitors/watch.sh\"",
-    "description": "BO3 game, builds, Radiant"
-  }
-]

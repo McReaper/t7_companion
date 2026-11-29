@@ -31,7 +31,10 @@ export type T7kbBuild = {
 
 declare module 'claude-code' {
   interface PluginState {
-    /** `notice`: what the person must act on, drawn above the prompt; null for nothing. */
-    't7kb': { build: Shaped<T7kbBuild | null>; notice: Shaped<string | null>; tick: number }
+    /**
+     * `notice`: what the person must act on, drawn above the prompt; null for
+     * nothing. `watch`: the session hears `t7kb watch`.
+     */
+    't7kb': { build: Shaped<T7kbBuild | null>; notice: Shaped<string | null>; tick: number; watch: boolean }
   }
 }

@@ -22,7 +22,7 @@ It builds each answer with the same functions the MCP handlers use and counts to
 
 ## Tokens per tool answer
 
-16 queries phrased the way a modder asks (`benchQueries` in `internal/cli/tokens_report_test.go`); the `gdt_*` rows use one real material, its image and its GDT; the `zone_*` rows the first linked map of the install (12k packed assets). The tools that act on the install are measured by answers that change nothing: `gdt_edit` as a dry run, `build` by its answer on a start (the build itself reports through the plugin's monitor), `game_log` on the game's current `console_mp.log`, `shader_decompile` on the `emissive_add` material type.
+16 queries phrased the way a modder asks (`benchQueries` in `internal/cli/tokens_report_test.go`); the `gdt_*` rows use one real material, its image and its GDT; the `zone_*` rows the first linked map of the install (12k packed assets). The tools that act on the install are measured by answers that change nothing: `gdt_edit` as a dry run, `build` by its answer on a start (the build itself reports through the plugin's watch), `game_log` on the game's current `console_mp.log`, `shader_decompile` on the `emissive_add` material type.
 
 The default `search` row was measured again on 2026-11-23, same database, after search gained its code part. The two headings and the three code files' snippets cost 63 tokens at p50 (730 → 793).
 

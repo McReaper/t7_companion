@@ -109,7 +109,7 @@
 //
 // # Watching Radiant
 //
-// A Watcher (t7kb watch, which the t7kb plugin's monitor runs) follows each
+// A Watcher (t7kb watch, which the t7kb plugin runs) follows each
 // Radiant whose bridge already listens, with a connection of its own
 // subscribed to the console and map events; it never loads the bridge, and
 // leaves for 30 s a bridge that refused it. What a Radiant has open when the

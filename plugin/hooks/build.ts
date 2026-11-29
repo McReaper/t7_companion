@@ -149,7 +149,8 @@ export const BRAND = 'T7 Companion'
  * The warning above the prompt, for what needs the person to act; null for
  * none. `binary` is the installed t7kb's version (null: not installed),
  * `plugin` the plugin's (null: unknown). A t7kb that isn't installed is said
- * inside the BO3 root only, where the monitor needs it too.
+ * inside the BO3 root only: elsewhere, the watch says it once the session
+ * works on the game.
  */
 export function noticeText(binary: string | null, plugin: string | null, isInsideRoot: boolean): string | null {
   if (binary === null) return isInsideRoot ? 't7kb binary is not installed. Run /t7kb:setup-or-update.' : null

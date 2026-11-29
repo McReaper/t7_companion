@@ -213,7 +213,7 @@ test('a build whose state never shows up is dropped after a minute', async ($, o
 
 test('a build the agent waits for is followed too, and a refused call starts nothing', async ($, on) => {
   const clock = mock.clock(on, { now: NOW })
-  mock.env(on, { LOCALAPPDATA: 'C:\Users\me\AppData\Local', TA_TOOLS_PATH: 'D:\BO3' })
+  mock.env(on, { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local', TA_TOOLS_PATH: 'D:\\BO3' })
   on('process.run', (_, e) =>
     e.argv[1] === '--version' ? ran('t7kb version 4.3.0\n') : ran(JSON.stringify(RUNNING)),
   )
@@ -223,7 +223,7 @@ test('a build the agent waits for is followed too, and a refused call starts not
     (e as unknown as { name: string }).name === 'zm_refused' ? { deny: 'no' } : { result: { content: 'ok' } },
   )
 
-  await $.session.start({ cwd: 'D:\BO3', surface: 'terminal', isInteractive: true })
+  await $.session.start({ cwd: 'D:\\BO3', surface: 'terminal', isInteractive: true })
   await $.tool.call({ tool: 'mcp__t7kb__build', name: 'zm_mymap', wait: true } as never)
   await clock.advance(3000)
   let ui = await $.ui.mount({ ...ABOVE, surface: 'terminal' })
@@ -259,7 +259,7 @@ test('a build call that fails keeps the build already followed', async ($, on) =
     return { result: { content: 'started' } }
   })
 
-  await $.session.start({ cwd: 'D:\BO3', surface: 'terminal', isInteractive: true })
+  await $.session.start({ cwd: 'D:\\BO3', surface: 'terminal', isInteractive: true })
   await $.tool.call({ tool: 'mcp__t7kb__build', name: 'zm_mymap' } as never)
   await clock.advance(3000)
   await $.tool.call({ tool: 'mcp__t7kb__build', name: 'zm_mymap', stages: 'link' } as never)
@@ -267,4 +267,112 @@ test('a build call that fails keeps the build already followed', async ($, on) =
   const ui = await $.ui.mount({ ...ABOVE, surface: 'terminal' })
   expect((await ui.find({ type: 'Text', text: /light/ }))?.text).toBe('zm_mymap · light 0:03')
   await ui.unmount()
+})
+
+// Stands for `t7kb watch`'s output: what the test writes, the mod reads.
+function pipe() {
+  const items: (string | null)[] = []
+  let wake: (() => void) | undefined
+  const push = (item: string | null) => {
+    items.push(item)
+    wake?.()
+  }
+  return {
+    write: (text: string) => push(text),
+    close: () => push(null),
+    async *read(): AsyncGenerator<string> {
+      for (;;) {
+        while (items.length === 0) await new Promise<void>(resolve => (wake = resolve))
+        const item = items.shift()
+        if (item === null || item === undefined) return
+        yield item
+      }
+    },
+  }
+}
+
+test('a session that works on no game, build or Radiant starts no watch', async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  mock.env(on, { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local', TA_TOOLS_PATH: 'D:\\BO3' })
+  on('process.run', () => ran('t7kb version 4.3.0\n'))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('tool.call', () => ({ result: { content: 'ok' } }))
+  on('skill.prompt', (_, e) => ({ text: e.text }))
+  const spawns: string[][] = []
+  on('process.spawn', async function* (_, e) {
+    spawns.push([...e.argv])
+    return { value: { code: 0, signal: null } }
+  })
+
+  await $.session.start({ cwd: 'D:\\BO3', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: 'mcp__t7kb__search', query: 'perks' } as never)
+  await $.skill.prompt({ skill: 't7kb:knowledge-base', text: 'how to search' } as never)
+  await clock.settle()
+  expect(spawns).toEqual([])
+
+  // a skill on the work is enough: the person may build from the Launcher
+  await $.skill.prompt({ skill: 't7kb:compiling', text: 'how to build' } as never)
+  await clock.settle()
+  expect(spawns).toEqual([['C:/Users/me/AppData/Local/t7kb/t7kb.exe', 'watch']])
+})
+
+test('the watch starts with the first build, and its lines reach the agent idle or mid-turn', async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  mock.env(on, { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local' })
+  on('process.run', (_, e) =>
+    e.argv[1] === '--version' ? ran('t7kb version 4.3.0\n') : ran(JSON.stringify(RUNNING)),
+  )
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('ui.status', () => ({ value: undefined }))
+  on('tool.call', () => ({ result: { content: 'started' } }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', () => ({ text: '' }))
+  const child = pipe()
+  const spawns: string[][] = []
+  on('process.spawn', async function* (_, e) {
+    spawns.push([...e.argv])
+    for await (const text of child.read()) yield { stream: 'stdout' as const, text }
+    return { value: { code: 0, signal: null } }
+  })
+  const prompts: string[] = []
+  on('prompt.submit', (_, e) => {
+    prompts.push(e.text)
+    return { text: e.text }
+  })
+  const rows: string[] = []
+  on('session.append', (_, e, next) => {
+    rows.push(e.message.content.map(block => String(block.text)).join(''))
+    return next(e)
+  })
+
+  // opened outside the BO3 folder: the build is what starts it
+  await $.session.start({ cwd: 'C:/work/other-project', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  expect(spawns).toEqual([])
+  await $.tool.call({ tool: 'mcp__plugin_t7kb_t7kb__build', name: 'zm_mymap' } as never)
+  await $.tool.call({ tool: 'mcp__t7kb__build', name: 'zm_mymap', status: true } as never)
+  await clock.settle()
+  // one watch for the session, the path in forward slashes
+  expect(spawns).toEqual([['C:/Users/me/AppData/Local/t7kb/t7kb.exe', 'watch']])
+
+  // idle: the lines said together, in pieces, start a turn as one message
+  child.write('build of zm_mymap failed at link after 3s: 2 errors\nthe map links with')
+  child.write(' lighting baked before its last compile\n')
+  await clock.advance(500)
+  expect(prompts).toEqual([
+    't7kb watch:\nbuild of zm_mymap failed at link after 3s: 2 errors\nthe map links with lighting baked before its last compile',
+  ])
+
+  // mid-turn: a row the turn's next request carries, not a prompt
+  await $.turn.start({ text: 'fix it', turnId: 'turn-1' })
+  child.write('the game crashed\n')
+  await clock.advance(500)
+  expect(rows).toEqual(['t7kb watch:\nthe game crashed'])
+  expect(prompts).toHaveLength(1)
+
+  // the turn ended with no request after it: the row would wait, so it starts one
+  await $.turn.complete({ turnId: 'turn-1', answer: '', durationMs: 1, isAborted: false, reason: 'answer' } as never)
+  await clock.settle()
+  expect(prompts.at(-1)).toBe('t7kb watch:\nthe game crashed')
+  child.close()
 })

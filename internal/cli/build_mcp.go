@@ -25,7 +25,7 @@ func buildToolDef() mcp.Tool {
 		mcp.WithDescription("Headlessly compile/light/link a Black Ops 3 map or mod by driving the "+
 			"mod-tools pipeline (gdtdb, cod2map64, radiant light, linker). The build runs on its own, minutes "+
 			"(link) up to 20-30 min (full compile+light), and this answers at once with its stages: in Claude Code "+
-			"the t7kb plugin's monitor tells you each link and compile verdict and when the build ends; status "+
+			"the t7kb plugin's watch tells you each link and compile verdict and when the build ends; status "+
 			"reads how far it got, and its report once done. One build of a target runs at a time. The report "+
 			"is per stage: a failing stage's errors and, for the link, every error and warning the "+
 			"linker logged (it exits non-zero on warnings too) and `missing`: what it looked up and found in "+
@@ -39,7 +39,7 @@ func buildToolDef() mcp.Tool {
 		mcp.WithBoolean("wait",
 			mcp.Description("Run the build within this call and answer its report; set a long client timeout (default false).")),
 		mcp.WithString("stages",
-			mcp.Description("Comma list of stages to run: compile,light,link,run (default \"compile,light,link\"). Use \"link\" alone for a script-only change. run starts the game with logfile 2 and watches its start (8 s): a dialog it opens there, or the game quitting at once (Steam not attached), fails the stage. What the game does next, its load included, the t7kb plugin's monitor tells you as it happens, and game_log investigates.")),
+			mcp.Description("Comma list of stages to run: compile,light,link,run (default \"compile,light,link\"). Use \"link\" alone for a script-only change. run starts the game with logfile 2 and watches its start (8 s): a dialog it opens there, or the game quitting at once (Steam not attached), fails the stage. What the game does next, its load included, the t7kb plugin's watch tells you as it happens, and game_log investigates.")),
 		mcp.WithBoolean("mod",
 			mcp.Description("Target is a mod (mods/<name>) instead of a usermap; skips compile+light (default false).")),
 		mcp.WithString("light",
