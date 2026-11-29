@@ -5,5 +5,6 @@
   "author": { "name": "McReaper", "url": "https://github.com/McReaper" },
   "homepage": "https://github.com/McReaper/t7_companion",
   "repository": "https://github.com/McReaper/t7_companion",
-  "license": "MIT"
+  "license": "MIT",
+  "types": "./types/index.d.ts"
 }

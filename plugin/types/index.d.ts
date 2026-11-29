@@ -1,0 +1,37 @@
+/** One stage of a followed build, in the order the build runs them. */
+export type T7kbStage = {
+  name: string
+  state: 'done' | 'failed' | 'running' | 'planned'
+  /** How long it took, or has run so far; null while planned. */
+  seconds: number | null
+  errors: number
+  warnings: number
+  /** Link: assets looked up, found in no GDT, linked without. */
+  missing: number
+}
+
+/** The build the agent started last, as `t7kb build <name> --status` reads it. */
+export type T7kbBuild = {
+  target: string
+  isMod: boolean
+  toolsPath: string | null
+  /** When the agent's build call began: a state started before it is the previous build's. */
+  sinceMs: number
+  /** False until the build's own state has been read. */
+  isStarted: boolean
+  /** When the state was last read: a running stage's seconds count on from there. */
+  polledMs: number
+  stages: T7kbStage[]
+  isDone: boolean
+  /** Its process ended before the build did. */
+  isLost: boolean
+  isOk: boolean
+  totalSeconds: number
+}
+
+declare module 'claude-code' {
+  interface PluginState {
+    /** `notice`: what the person must act on, drawn above the prompt; null for nothing. */
+    't7kb': { build: Shaped<T7kbBuild | null>; notice: Shaped<string | null>; tick: number }
+  }
+}

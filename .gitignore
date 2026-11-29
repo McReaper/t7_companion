@@ -15,6 +15,9 @@
 .DS_Store
 Thumbs.db
 
+# The types Claude Code lays beside a mod it loads from this folder
+plugin/.claude-plugin/types/
+
 # Eval run output (claude plugin eval)
 plugin/evals/results/
 plugin/evals-holdout/results/

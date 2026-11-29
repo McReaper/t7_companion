@@ -1,0 +1,209 @@
+import type { T7kbBuild, T7kbStage } from '../types'
+
+/**
+ * The t7kb `build` tool under any server name: `mcp__t7kb__build` as
+ * `claude mcp add t7kb` registers it, or the plugin's own server's name.
+ */
+export const BUILD_TOOL = /^mcp__.*t7kb.*__build$/
+
+/** One stage's result, as internal/build's StageResult writes it. */
+type StageResult = {
+  name: string
+  ok: boolean
+  seconds: number
+  errors?: string[] | null
+  warnings?: string[] | null
+  missing?: string[] | null
+}
+
+/** A build's state, as `t7kb build <name> --status` prints it (internal/build's State). */
+export type BuildState = {
+  target: string
+  started: string
+  planned?: string[] | null
+  running?: string
+  done: boolean
+  lost?: boolean
+  report?: { ok: boolean; failed_stage?: string; stages?: StageResult[] | null }
+}
+
+const RFC3339 = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.(\d+))?(Z|([+-])(\d\d):(\d\d))$/
+
+/** Milliseconds since the epoch of a Go time as JSON writes it; null when it isn't one. */
+export function parseTime(s: string | undefined): number | null {
+  const m = s ? RFC3339.exec(s) : null
+  if (!m) return null
+  const [, y = '', mo = '', d = '', h = '', mi = '', sec = '', frac = '0', zone, sign, oh = '0', om = '0'] = m
+  const ms = Number(frac.padEnd(3, '0').slice(0, 3))
+  const utc = Date.UTC(+y, +mo - 1, +d, +h, +mi, +sec, ms)
+  if (zone === 'Z') return utc
+  const offset = (+oh * 60 + +om) * 60_000
+  return sign === '+' ? utc - offset : utc + offset
+}
+
+const count = (list: readonly unknown[] | null | undefined) => list?.length ?? 0
+
+/** The followed build once its state is read at `nowMs`. */
+export function toBuild(s: BuildState, nowMs: number, base: T7kbBuild): T7kbBuild {
+  const ended = s.report?.stages ?? []
+  const names = [...(s.planned ?? [])]
+  for (const r of ended) if (!names.includes(r.name)) names.push(r.name)
+  const endedSeconds = ended.reduce((sum, r) => sum + r.seconds, 0)
+  const startedMs = parseTime(s.started) ?? nowMs
+  const stages = names.map((name): T7kbStage => {
+    const r = ended.find(one => one.name === name)
+    if (r) {
+      return {
+        name,
+        state: r.ok ? 'done' : 'failed',
+        seconds: r.seconds,
+        errors: count(r.errors),
+        warnings: count(r.warnings),
+        missing: count(r.missing),
+      }
+    }
+    const isRunning = !s.done && s.running === name
+    return {
+      name,
+      state: isRunning ? 'running' : 'planned',
+      seconds: isRunning ? Math.max(0, (nowMs - startedMs) / 1000 - endedSeconds) : null,
+      errors: 0,
+      warnings: 0,
+      missing: 0,
+    }
+  })
+  return {
+    ...base,
+    isStarted: true,
+    polledMs: nowMs,
+    stages,
+    isDone: s.done,
+    isLost: s.lost === true,
+    isOk: s.done && s.report?.ok === true,
+    totalSeconds: s.done ? endedSeconds : Math.max(0, (nowMs - startedMs) / 1000),
+  }
+}
+
+/** A stage's mark: its state as a shape, so color is never the only cue. */
+export const MARK: Record<T7kbStage['state'], string> = {
+  // text glyphs: the heavy ✔ and ✘ draw as two-column emoji in some terminals
+  done: '✓',
+  failed: '✗',
+  running: '●',
+  planned: '○',
+}
+
+/** A stage's seconds at `nowMs`: a running one counts on from the last read. */
+export function liveSeconds(s: T7kbStage, b: T7kbBuild, nowMs: number): number {
+  const seconds = s.seconds ?? 0
+  return s.state === 'running' ? seconds + Math.max(0, nowMs - b.polledMs) / 1000 : seconds
+}
+
+/** 62 → "1:02", 3725 → "1:02:05". */
+export function clock(seconds: number): string {
+  const s = Math.floor(seconds)
+  const two = (n: number) => String(n).padStart(2, '0')
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  return h > 0 ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`
+}
+
+/** 432 → "7 min 12 s", 45 → "45 s". */
+export function duration(seconds: number): string {
+  const s = Math.round(seconds)
+  const m = Math.floor(s / 60)
+  return m > 0 ? `${m} min ${s % 60} s` : `${s} s`
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+/** "t7kb build zm_mymap: link ✘ 3 errors", once the build ended or was lost. */
+export function finishedText(b: T7kbBuild): string {
+  const head = `t7kb build ${b.target}:`
+  if (b.isLost) return `${head} stopped before its end`
+  const failed = b.stages.find(s => s.state === 'failed')
+  if (failed) {
+    const why = failed.errors > 0 ? ` ${plural(failed.errors, 'error')}` : ''
+    return `${head} ${failed.name} ${MARK.failed}${why}`
+  }
+  const warnings = b.stages.reduce((n, s) => n + s.warnings, 0)
+  const missing = b.stages.reduce((n, s) => n + s.missing, 0)
+  const notes = [warnings > 0 && plural(warnings, 'warning'), missing > 0 && `${plural(missing, 'missing asset')}`]
+    .filter(Boolean)
+    .join(', ')
+  return `${head} ${MARK.done} in ${duration(b.totalSeconds)}${notes ? `, ${notes}` : ''}`
+}
+
+/** "t7kb build zm_mymap: light 2:10": the followed build, running or ended. */
+export function buildText(b: T7kbBuild, nowMs: number): string {
+  if (b.isDone || b.isLost) return finishedText(b)
+  const running = b.stages.find(s => s.state === 'running')
+  if (!running) return `t7kb build ${b.target}: starting`
+  return `t7kb build ${b.target}: ${running.name} ${clock(liveSeconds(running, b, nowMs))}`
+}
+
+/** What the warning above the prompt starts with, after its mark. */
+export const BRAND = 'T7 Companion'
+
+/**
+ * The warning above the prompt, for what needs the person to act; null for
+ * none. `binary` is the installed t7kb's version (null: not installed),
+ * `plugin` the plugin's (null: unknown). A t7kb that isn't installed is said
+ * inside the BO3 root only, where the monitor needs it too.
+ */
+export function noticeText(binary: string | null, plugin: string | null, isInsideRoot: boolean): string | null {
+  if (binary === null) return isInsideRoot ? 't7kb binary is not installed. Run /t7kb:setup-or-update.' : null
+  if (plugin === null || binary === 'dev' || binary === plugin) return null
+  return `t7kb binary is ${binary} while plugin version is ${plugin}. Run /t7kb:setup-or-update.`
+}
+
+/** A version as `t7kb --version` prints it ("t7kb version 4.1.0"); null for none. */
+export function versionOf(stdout: string): string | null {
+  return /^t7kb version v?(\S+)/m.exec(stdout)?.[1] ?? null
+}
+
+/** A path as Windows compares it: either slash, any case, no slash at the end. */
+export function samePathKey(p: string): string {
+  return p.replaceAll('\\', '/').toLowerCase().replace(/\/+$/, '')
+}
+
+/** Whether `dir` is `root` or inside it. */
+export function isInside(dir: string, root: string): boolean {
+  const d = samePathKey(dir)
+  const r = samePathKey(root)
+  return r !== '' && (d === r || d.startsWith(`${r}/`))
+}
+
+/** The cells of a bar `width` wide: the stages done, the one running, those to come. */
+export function barCells(b: T7kbBuild, width: number): { done: number; running: number; planned: number } {
+  const total = b.stages.length
+  if (total === 0) return { done: 0, running: width, planned: 0 }
+  const per = width / total
+  const doneStages = b.stages.filter(s => s.state === 'done').length
+  const isRunning = b.stages.some(s => s.state === 'running')
+  const done = Math.round(doneStages * per)
+  const running = isRunning ? Math.round((doneStages + 1) * per) - done : 0
+  return { done, running, planned: width - done - running }
+}
+
+/**
+ * The comet that sweeps the running stage (drawn ▒): denser cells, so their
+ * shade, not their color, tells it from the stage under it.
+ */
+export const COMET = '▓▓███▓▓'
+
+/**
+ * The running stage's `n` cells around the comet at `phase`: the cells before
+ * it, the part of it on screen (it enters on the left and leaves on the right,
+ * two cells a phase), and the cells after it.
+ */
+export function cometAt(n: number, phase: number): { before: number; comet: string; after: number } {
+  if (n <= 0) return { before: 0, comet: '', after: 0 }
+  const size = COMET.length
+  const lap = n + size
+  const head = ((phase * 2) % lap + lap) % lap // the comet's right end, 0..lap-1
+  const tail = head - size
+  const start = Math.min(n, Math.max(0, tail))
+  const end = Math.min(n, head)
+  return { before: start, comet: COMET.slice(start - tail, end - tail), after: n - end }
+}

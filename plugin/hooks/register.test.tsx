@@ -1,0 +1,270 @@
+import { expect, mock, test } from 'claude-code/testing'
+
+const MOD = 't7kb'
+const NOW = Date.UTC(2026, 10, 29, 14, 0, 0)
+
+// What `t7kb build zm_mymap --status` prints, at three moments.
+const PREVIOUS = {
+  target: 'zm_mymap',
+  started: '2026-11-28T11:00:00.5+01:00',
+  planned: ['link'],
+  done: true,
+  report: { ok: true, stages: [{ name: 'link', ok: true, seconds: 90 }] },
+}
+const RUNNING = {
+  target: 'zm_mymap',
+  started: '2026-11-29T15:00:00.1234567+01:00',
+  planned: ['compile', 'light', 'link'],
+  running: 'light',
+  done: false,
+  report: { ok: false, stages: [{ name: 'compile', ok: true, seconds: 2 }] },
+}
+const FAILED = {
+  ...RUNNING,
+  running: undefined,
+  done: true,
+  report: {
+    ok: false,
+    failed_stage: 'link',
+    stages: [
+      { name: 'compile', ok: true, seconds: 2 },
+      { name: 'light', ok: true, seconds: 5 },
+      { name: 'link', ok: false, seconds: 3, errors: ['a', 'b', 'c'] },
+    ],
+  },
+}
+
+const ABOVE = {
+  plugin: MOD,
+  component: 'AbovePrompt',
+  props: {
+    hasSurvey: false,
+    isCollapsed: false,
+    isWorking: true,
+    maxRows: 3,
+    bodyColumns: 100,
+    scroll: { offset: 0, bodyRows: 3 },
+    view: {},
+  },
+} as const
+
+const HINT = {
+  plugin: MOD,
+  component: 'PromptHint',
+  props: { isDraft: false, isWorking: false, hint: 'auto mode on' },
+} as const
+
+const ran = (stdout: string, exitCode = 0) => ({
+  value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
+})
+
+test('a build the agent starts shows its stages, then its verdict', async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  mock.env(on, { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local', TA_TOOLS_PATH: 'D:\\BO3' })
+  let state: object = PREVIOUS
+  const runs: string[][] = []
+  on('process.run', (_, e) => {
+    runs.push([...e.argv])
+    return ran(e.argv[1] === '--version' ? 't7kb version 4.3.0\n' : JSON.stringify(state))
+  })
+  const notices: (string | undefined)[] = []
+  on('ui.status', (_, e) => {
+    notices.push(e.text)
+    return { value: undefined }
+  })
+  const toasts: string[] = []
+  on('ui.toast', (_, e) => {
+    toasts.push(e.text)
+    return { value: undefined }
+  })
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('tool.call', () => ({ result: { content: 'build started' } }))
+  // Stands for the engine: draws the hint line's end as the mod left it.
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>{e.component === 'PromptHint' ? `tail|${e.props.tail ?? ''}` : 'engine'}</Text>
+  })
+  const tail = async () => {
+    const ui = await $.ui.mount({ ...HINT, surface: 'terminal' })
+    const text = (await ui.find({ type: 'Text', text: /^tail\|/ }))?.text
+    await ui.unmount()
+    return text
+  }
+
+  await $.session.start({ cwd: 'd:/bo3/usermaps/zm_mymap', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  // no build yet: the line says nothing, and nothing needs fixing
+  expect(await tail()).toBe('tail|')
+  expect(notices).toEqual([])
+  const quiet = await $.ui.mount({ ...ABOVE, surface: 'terminal' })
+  expect(await quiet.find({ type: 'Text', text: /T7 Companion/ })).toBeFalsy()
+  await quiet.unmount()
+
+  await $.tool.call({ tool: 'mcp__t7kb__build', name: 'zm_mymap' } as never)
+  await clock.settle()
+  expect(runs.at(-1)).toEqual(['C:\\Users\\me\\AppData\\Local\\t7kb\\t7kb.exe', 'build', 'zm_mymap', '--status'])
+  // the state still read is the previous build's: this one is starting
+  expect(await tail()).toBe('tail|t7kb build zm_mymap: starting')
+
+  state = RUNNING
+  await clock.advance(6000)
+  expect(await tail()).toBe('tail|t7kb build zm_mymap: light 0:03')
+  const terminal = await $.ui.mount({ ...ABOVE, surface: 'terminal' })
+  // the bar fills the band: 100 columns less the label (21), its gap (2) and
+  // ' stage 2 of 3' (13) leaves 64 cells, about a third per stage
+  expect((await terminal.find({ type: 'Text', text: /light/ }))?.text).toBe('zm_mymap · light 0:03')
+  expect((await terminal.find({ type: 'Text', text: /^░+$/ }))?.text).toBe('░'.repeat(21))
+  expect((await terminal.find({ type: 'Text', text: /stage/ }))?.text).toBe(' stage 2 of 3')
+  await terminal.unmount()
+  // elsewhere, Claude Code's own progress bar, a third full
+  const desktop = await $.ui.mount({ ...ABOVE, surface: 'desktop' })
+  expect((await desktop.find({ type: 'Text', text: /light/ }))?.text).toBe('zm_mymap · light 0:03 stage 2 of 3')
+  await desktop.unmount()
+
+  state = FAILED
+  await clock.advance(3000)
+  expect(toasts).toEqual(['t7kb build zm_mymap: link ✗ 3 errors'])
+  expect(await tail()).toBe('tail|t7kb build zm_mymap: link ✗ 3 errors')
+  const ui = await $.ui.mount({ ...ABOVE, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /zm_mymap/ })).toBeFalsy()
+  await ui.unmount()
+
+  // the build ended: nothing more is read
+  const reads = runs.length
+  await clock.advance(30_000)
+  expect(runs.length).toBe(reads)
+})
+
+test('inside the BO3 root, a missing t7kb is a pinned warning', async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  mock.env(on, { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local', TA_TOOLS_PATH: 'D:\\BO3' })
+  on('process.run', () => ({ deny: 'not found' }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  const notices: (string | undefined)[] = []
+  on('ui.status', (_, e) => {
+    notices.push(e.text)
+    return { value: undefined }
+  })
+
+  await $.session.start({ cwd: 'D:\\BO3', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  // drawn by the plugin, not as Claude Code's pinned line, which names the plugin's id
+  expect(notices).toEqual([])
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ ...ABOVE, surface })
+    expect((await ui.find({ type: 'Text', text: /T7 Companion/ }))?.text).toBe(
+      '⚠ T7 Companion: t7kb binary is not installed. Run /t7kb:setup-or-update.',
+    )
+    await ui.unmount()
+  }
+})
+
+test('a binary that differs from its plugin is a pinned warning, anywhere', async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  mock.env(on, { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local' })
+  on('process.run', () => ran('t7kb version 4.1.0\n'))
+  const reads: string[] = []
+  on('fs.read', (_, e) => {
+    reads.push(e.path)
+    return { value: JSON.stringify({ name: 't7kb', version: '4.3.0' }) }
+  })
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  const notices: (string | undefined)[] = []
+  on('ui.status', (_, e) => {
+    notices.push(e.text)
+    return { value: undefined }
+  })
+
+  await $.session.start({ cwd: 'C:/work/other-project', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  // the plugin's own manifest
+  expect(reads).toHaveLength(1)
+  expect(reads[0]).toMatch(/[\\/]\.claude-plugin[\\/]plugin\.json$/)
+  expect(notices).toEqual([])
+  const ui = await $.ui.mount({ ...ABOVE, surface: 'terminal' })
+  expect((await ui.find({ type: 'Text', text: /T7 Companion/ }))?.text).toBe(
+    '⚠ T7 Companion: t7kb binary is 4.1.0 while plugin version is 4.3.0. Run /t7kb:setup-or-update.',
+  )
+  await ui.unmount()
+})
+
+test('a build whose state never shows up is dropped after a minute', async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  mock.env(on, { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local', TA_TOOLS_PATH: 'D:\\BO3' })
+  on('process.run', (_, e) =>
+    e.argv[1] === '--version' ? ran('t7kb version 4.3.0\n') : ran('', 1),
+  )
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('tool.call', () => ({ result: { content: 'build started' } }))
+  on('ui.status', () => ({ value: undefined }))
+
+  await $.session.start({ cwd: 'D:\\BO3', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: 'mcp__t7kb__build', name: 'zm_new' } as never)
+  await clock.settle()
+  let ui = await $.ui.mount({ ...ABOVE, surface: 'terminal' })
+  expect((await ui.find({ type: 'Text', text: /starting/ }))?.text).toBe('zm_new · starting')
+  await ui.unmount()
+
+  await clock.advance(63_000)
+  ui = await $.ui.mount({ ...ABOVE, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /zm_new|starting/ })).toBeFalsy()
+  await ui.unmount()
+})
+
+test('a build the agent waits for is followed too, and a refused call starts nothing', async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  mock.env(on, { LOCALAPPDATA: 'C:\Users\me\AppData\Local', TA_TOOLS_PATH: 'D:\BO3' })
+  on('process.run', (_, e) =>
+    e.argv[1] === '--version' ? ran('t7kb version 4.3.0\n') : ran(JSON.stringify(RUNNING)),
+  )
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('ui.status', () => ({ value: undefined }))
+  on('tool.call', (_, e) =>
+    (e as unknown as { name: string }).name === 'zm_refused' ? { deny: 'no' } : { result: { content: 'ok' } },
+  )
+
+  await $.session.start({ cwd: 'D:\BO3', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: 'mcp__t7kb__build', name: 'zm_mymap', wait: true } as never)
+  await clock.advance(3000)
+  let ui = await $.ui.mount({ ...ABOVE, surface: 'terminal' })
+  expect((await ui.find({ type: 'Text', text: /light/ }))?.text).toBe('zm_mymap · light 0:00')
+  await ui.unmount()
+  // the time counts on every second between two reads
+  await clock.advance(2000)
+  ui = await $.ui.mount({ ...ABOVE, surface: 'terminal' })
+  expect((await ui.find({ type: 'Text', text: /light/ }))?.text).toBe('zm_mymap · light 0:02')
+  await ui.unmount()
+
+  await $.tool.call({ tool: 'mcp__t7kb__build', name: 'zm_refused' } as never)
+  await clock.settle()
+  ui = await $.ui.mount({ ...ABOVE, surface: 'terminal' })
+  // refused: it started nothing, and the build followed before stays
+  expect(await ui.find({ type: 'Text', text: /zm_refused/ })).toBeFalsy()
+  expect((await ui.find({ type: 'Text', text: /light/ }))?.text).toMatch(/^zm_mymap · light /)
+  await ui.unmount()
+})
+
+test('a build call that fails keeps the build already followed', async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  mock.env(on, { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local', TA_TOOLS_PATH: 'D:\\BO3' })
+  on('process.run', (_, e) =>
+    e.argv[1] === '--version' ? ran('t7kb version 4.3.0\n') : ran(JSON.stringify(RUNNING)),
+  )
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('ui.status', () => ({ value: undefined }))
+  let isRunning = false
+  on('tool.call', () => {
+    if (isRunning) return { result: { content: 'a build of zm_mymap runs already' }, isError: true }
+    isRunning = true
+    return { result: { content: 'started' } }
+  })
+
+  await $.session.start({ cwd: 'D:\BO3', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: 'mcp__t7kb__build', name: 'zm_mymap' } as never)
+  await clock.advance(3000)
+  await $.tool.call({ tool: 'mcp__t7kb__build', name: 'zm_mymap', stages: 'link' } as never)
+  await clock.advance(3000)
+  const ui = await $.ui.mount({ ...ABOVE, surface: 'terminal' })
+  expect((await ui.find({ type: 'Text', text: /light/ }))?.text).toBe('zm_mymap · light 0:03')
+  await ui.unmount()
+})

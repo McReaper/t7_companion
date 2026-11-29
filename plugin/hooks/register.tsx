@@ -1,0 +1,255 @@
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, Register, Timer } from 'claude-code'
+
+import type { T7kbBuild } from '../types'
+import {
+  BRAND,
+  BUILD_TOOL,
+  buildText,
+  clock,
+  finishedText,
+  isInside,
+  liveSeconds,
+  barCells,
+  cometAt,
+  noticeText,
+  parseTime,
+  toBuild,
+  versionOf,
+} from './build'
+import type { BuildState } from './build'
+
+const POLL_MS = 3000
+// The comet sweeps the running stage, and its time counts on, at each tick.
+const TICK_MS = 250
+// The bar takes the band's width left by its text, never under this.
+const MIN_BAR_CELLS = 10
+// A started build's own process writes its state within seconds: past this,
+// the call started none.
+const GIVE_UP_MS = 60_000
+// The build's start is another process's reading of the clock.
+const SLACK_MS = 2000
+
+// Change the tag when T7kbBuild's fields change: it declines what an earlier
+// version stored, which outlives a reload.
+const followed = atom({ plugin: 't7kb', key: 'build' } as const, null, { shape: 'build-2' })
+const notice = atom({ plugin: 't7kb', key: 'notice' } as const, null, { shape: 'notice-1' })
+// Counts the seconds while a build runs: the drawings that read it redraw.
+const tick = atom({ plugin: 't7kb', key: 'tick' } as const, 0)
+
+type BuildArgs = { name?: unknown; status?: unknown; wait?: unknown; mod?: unknown; tools_path?: unknown }
+
+// The module's own state: a reload starts it over, the atoms stay.
+const live: { timer: Timer | undefined; ticker: Timer | undefined; isPolling: boolean } = {
+  timer: undefined,
+  ticker: undefined,
+  isPolling: false,
+}
+
+async function binary($: EngineInterface): Promise<string> {
+  const pinned = await $.env.get('T7KB_BIN')
+  if (pinned) return pinned
+  const local = await $.env.get('LOCALAPPDATA')
+  return local ? `${local}\\t7kb\\t7kb.exe` : 't7kb'
+}
+
+async function readVersion($: EngineInterface): Promise<string | null> {
+  try {
+    const ran = await $.process.run([await binary($), '--version'], { timeoutMs: 10_000 })
+    return versionOf(ran.stdout)
+  } catch {
+    return null
+  }
+}
+
+// The plugin's version, from its own manifest, as binary-version.sh reads it.
+async function pluginVersion($: EngineInterface): Promise<string | null> {
+  try {
+    const manifest = (await $.fs.read(`${$.plugin.root}/.claude-plugin/plugin.json`)) as string
+    return (JSON.parse(manifest) as { version?: string }).version ?? null
+  } catch {
+    return null
+  }
+}
+
+async function readState($: EngineInterface, b: T7kbBuild): Promise<BuildState | null> {
+  const argv = [await binary($), 'build', b.target, '--status']
+  if (b.isMod) argv.push('--mod')
+  if (b.toolsPath) argv.push('--tools-path', b.toolsPath)
+  try {
+    const ran = await $.process.run(argv, { timeoutMs: 20_000 })
+    return ran.exitCode === 0 ? (JSON.parse(ran.stdout) as BuildState) : null
+  } catch {
+    return null // t7kb missing or slow: the next period tries again
+  }
+}
+
+function stop(): void {
+  live.timer?.cancel()
+  live.timer = undefined
+  live.ticker?.cancel()
+  live.ticker = undefined
+}
+
+async function poll($: EngineInterface): Promise<void> {
+  if (live.isPolling) return
+  live.isPolling = true
+  try {
+    const b = await read($, followed)
+    if (!b || b.isDone || b.isLost) {
+      stop()
+      return
+    }
+    const now = await $.clock.now()
+    const state = await readState($, b)
+    const started = state ? parseTime(state.started) : null
+    if (!state || started === null || started < b.sinceMs - SLACK_MS) {
+      // no state yet, or the previous build's
+      if (now - b.sinceMs > GIVE_UP_MS) {
+        stop()
+        await update($, followed, () => null)
+      }
+      return
+    }
+    const seen = toBuild(state, now, b)
+    await update($, followed, () => seen)
+    if (seen.isDone || seen.isLost) {
+      stop()
+      $.ui.toast(finishedText(seen), { timeoutMs: 10_000 })
+    }
+  } finally {
+    live.isPolling = false
+  }
+}
+
+function follow($: EngineInterface): void {
+  stop()
+  live.timer = $.clock.every(POLL_MS, () => void poll($))
+  live.ticker = $.clock.every(TICK_MS, () => void update($, tick, n => n + 1))
+  void poll($)
+}
+
+async function start($: EngineInterface, cwd: string): Promise<void> {
+  const roots = [await $.env.get('TA_GAME_PATH'), await $.env.get('TA_TOOLS_PATH')]
+  const isInsideRoot = roots.some(root => root !== undefined && isInside(cwd, root))
+  // drawn above the prompt, not as Claude Code's pinned status line, which
+  // shows the plugin's id before it
+  const text = noticeText(await readVersion($), await pluginVersion($), isInsideRoot)
+  await update($, notice, () => text)
+  // a reload during a build: follow it on
+  const b = await read($, followed)
+  if (b && !b.isDone && !b.isLost) follow($)
+}
+
+export const register: Register = on => {
+  on('session.start', async ($, e, next) => {
+    const started = await next(e)
+    void start($, e.cwd)
+    return started
+  })
+
+  on('tool.call', { tool: BUILD_TOOL }, async ($, e, next) => {
+    const args = e as unknown as BuildArgs
+    const sinceMs = await $.clock.now()
+    const target = args.name
+    // status reads a build; any other call starts one, wait too, whose call
+    // returns only once it ended: follow it from the start
+    if (typeof target !== 'string' || args.status === true) return next(e)
+    const previous = await read($, followed)
+    const b: T7kbBuild = {
+      target,
+      isMod: args.mod === true,
+      toolsPath: typeof args.tools_path === 'string' ? args.tools_path : null,
+      sinceMs,
+      isStarted: false,
+      polledMs: sinceMs,
+      stages: [],
+      isDone: false,
+      isLost: false,
+      isOk: false,
+      totalSeconds: 0,
+    }
+    await update($, followed, () => b)
+    follow($)
+    const ran = await next(e)
+    const answer = ran as { deny?: string; isError?: boolean }
+    if (answer.deny !== undefined || answer.isError === true) {
+      // refused, or it failed before starting (t7kb runs one build of a map at
+      // a time): this call started nothing, and the build followed before it
+      // is followed on
+      stop()
+      await update($, followed, () => previous)
+      if (previous && !previous.isDone && !previous.isLost) follow($)
+    }
+    return ran
+  }).catch(($, e, next) => next(e))
+
+  // The end of the dim hint line under the prompt; the terminal alone draws it.
+  on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
+    const b = await read($, followed)
+    if (!b) return next(e)
+    await read($, tick)
+    const text = buildText(b, await $.clock.now())
+    const tail = e.props.tail ? `${e.props.tail} · ${text}` : text
+    return next({ ...e, props: { ...e.props, tail } })
+  })
+
+  // Above the prompt, on every surface: the warning, then the running build.
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const warning = await read($, notice)
+    const b = await read($, followed)
+    const isBuilding = b !== null && !b.isDone && !b.isLost
+    if (e.props.hasSurvey || (warning === null && !isBuilding)) return next(e)
+    await read($, tick)
+    const now = await $.clock.now()
+    const { Box, Text } = $.ui.resolve(e)
+    const rows = []
+    if (warning !== null) rows.push(<Text color="warning">{`⚠ ${BRAND}: ${warning}`}</Text>)
+    if (isBuilding) {
+      const phase = await read($, tick)
+      const running = b.stages.find(s => s.state === 'running')
+      const total = b.stages.length
+      const done = b.stages.filter(s => s.state === 'done').length
+      const label = running
+        ? `${b.target} · ${running.name} ${clock(liveSeconds(running, b, now))}`
+        : `${b.target} · starting`
+      const suffix = total > 0 ? ` stage ${Math.min(done + 1, total)} of ${total}` : ''
+      if (e.surface !== 'terminal') {
+        // Text in a proportional font wraps where the terminal's cells don't:
+        // Claude Code's own progress bar, drawn each surface's way
+        const { Progress } = $.ui.resolve(e)
+        rows.push(
+          total === 0 ? (
+            <Progress label={label} color="claude" />
+          ) : (
+            <Progress label={label} value={done} max={total} valueText={suffix.trim()} color="claude" />
+          ),
+        )
+        return rows.length === 1 && rows[0] !== undefined ? rows[0] : <Box flexDirection="column">{rows}</Box>
+      }
+      // The terminal: a bar of our own, whose comet moves while a stage runs,
+      // where Progress stands still.
+      const width = Math.max(MIN_BAR_CELLS, e.props.bodyColumns - label.length - '  '.length - suffix.length)
+      const cells = barCells(b, width)
+      const comet = cometAt(cells.running, phase)
+      rows.push(
+        <Box>
+          <Text bold>{label}</Text>
+          <Text>{'  '}</Text>
+          {/* cells of one height, told apart by their shade, so the bar reads
+              without its colors: done is solid, the running stage medium with a
+              denser comet sweeping it, what is to come light */}
+          <Text color="success">{'█'.repeat(cells.done)}</Text>
+          <Text color="claude">{'▒'.repeat(comet.before)}</Text>
+          <Text color="claude">{comet.comet}</Text>
+          <Text color="claude">{'▒'.repeat(comet.after)}</Text>
+          <Text dimColor>{'░'.repeat(cells.planned)}</Text>
+          {suffix !== '' && <Text dimColor>{suffix}</Text>}
+        </Box>,
+      )
+    }
+    // one row stands alone: a column around it may draw a blank row under it
+    const [only, ...more] = rows
+    return only !== undefined && more.length === 0 ? only : <Box flexDirection="column">{rows}</Box>
+  })
+}

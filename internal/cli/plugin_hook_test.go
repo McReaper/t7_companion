@@ -73,6 +73,25 @@ func hookMessage(t *testing.T, out string) string {
 	return v.SystemMessage
 }
 
+// agentMessage decodes what the hook printed for the agent alone: the user
+// sees it from the plugin's on-screen module instead.
+func agentMessage(t *testing.T, out string) string {
+	t.Helper()
+	var v struct {
+		SystemMessage *string `json:"systemMessage"`
+		Hook          struct {
+			AdditionalContext string `json:"additionalContext"`
+		} `json:"hookSpecificOutput"`
+	}
+	if err := json.Unmarshal([]byte(out), &v); err != nil {
+		t.Fatalf("the hook printed no valid JSON: %v\n%s", err, out)
+	}
+	if v.SystemMessage != nil || v.Hook.AdditionalContext == "" {
+		t.Fatalf("the message is the agent's alone:\n%s", out)
+	}
+	return v.Hook.AdditionalContext
+}
+
 // The hook says a newer release is out once the binary and the plugin agree,
 // and asks nothing when they don't (that message already sends the user to
 // update), for a dev build, or when the user turned non-essential traffic off.
@@ -87,7 +106,7 @@ func TestSessionStartHook(t *testing.T) {
 	}
 
 	out, asked = hookRun(t, "4.2.0", "v4.1.0", "v4.2.0")
-	if msg := hookMessage(t, out); asked || !strings.Contains(msg, "binary is 4.1.0 but the t7kb plugin (its skills) is 4.2.0") {
+	if msg := agentMessage(t, out); asked || !strings.Contains(msg, "binary is 4.1.0 but the t7kb plugin (its skills) is 4.2.0") {
 		t.Errorf("a version mismatch is said alone, without asking GitHub: %q (asked %v)", msg, asked)
 	}
 

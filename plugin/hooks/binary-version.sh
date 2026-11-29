@@ -25,13 +25,19 @@ fi
 binary="$("$bin" --version 2>/dev/null | sed -n 's/^t7kb version v*//p')"
 [ -n "$binary" ] && [ "$binary" != "dev" ] || exit 0
 
-# say tells the user and the agent; its text must hold no `"` or `\`.
+# say tells the user and the agent, tell_agent the agent alone; their text
+# must hold no `"` or `\`.
 say() {
   printf '{"systemMessage":"%s","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"%s"}}\n' "$1" "$1"
 }
+tell_agent() {
+  printf '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"%s"}}\n' "$1"
+}
 
+# The user sees this one from register.tsx, the plugin's on-screen module,
+# above the prompt for the whole session.
 if [ "$binary" != "$plugin" ]; then
-  say "t7kb: the installed t7kb binary is $binary but the t7kb plugin (its skills) is $plugin, so tools a skill names may be missing from the t7kb MCP server, or skills may not know a tool it has. Run /t7kb:setup-or-update to update the binary, or run t7kb update-check for the plugin update commands."
+  tell_agent "t7kb: the installed t7kb binary is $binary but the t7kb plugin (its skills) is $plugin, so tools a skill names may be missing from the t7kb MCP server, or skills may not know a tool it has. Run /t7kb:setup-or-update to update the binary, or run t7kb update-check for the plugin update commands."
   exit 0
 fi
 
