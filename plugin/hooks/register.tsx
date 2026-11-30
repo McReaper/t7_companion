@@ -9,6 +9,7 @@ import {
   clock,
   finishedText,
   isInside,
+  samePathKey,
   liveSeconds,
   barCells,
   cometAt,
@@ -18,7 +19,7 @@ import {
   versionOf,
 } from './build'
 import type { BuildState } from './build'
-import { GAME_TOOL, WAKE, endedBuild, isGameSkill, splitLines, watchMessage } from './watch'
+import { GAME_TOOL, TEXT_EDIT_TOOL, WAKE, endedBuild, isGameSkill, mapEditAdvice, splitLines, watchMessage } from './watch'
 
 const POLL_MS = 3000
 // The comet sweeps the running stage, and its time counts on, at each tick.
@@ -61,6 +62,8 @@ const live: {
   unread: string[]
   /** The maps whose build the agent waited for: their report is its answer. */
   reported: Set<string>
+  /** The maps edited as text that the agent was told about. */
+  advised: Set<string>
 } = {
   timer: undefined,
   ticker: undefined,
@@ -71,6 +74,7 @@ const live: {
   turn: undefined,
   unread: [],
   reported: new Set(),
+  advised: new Set(),
 }
 
 async function binary($: EngineInterface): Promise<string> {
@@ -282,6 +286,19 @@ export const register: Register = on => {
     await wantWatch($)
     return next(e)
   }).catch(($, e, next) => next(e))
+  // A map edited as text: not refused, the way through Radiant recommended,
+  // once per map and session
+  on('tool.call', { tool: TEXT_EDIT_TOOL }, async ($, e, next) => {
+    const done = await next(e)
+    const path = (e as unknown as { file_path?: unknown }).file_path
+    const advice = typeof path === 'string' ? mapEditAdvice(path) : null
+    if (advice === null || done.deny !== undefined || done.isError === true) return done
+    const key = samePathKey(path as string)
+    if (live.advised.has(key)) return done
+    live.advised.add(key)
+    return { ...done, context: [...(done.context ?? []), advice] }
+  })
+
   on('skill.prompt', async ($, e, next) => {
     if (isGameSkill(e.skill, e.pluginName)) await wantWatch($)
     return next(e)
