@@ -26,7 +26,7 @@ The right-hand Build Options are four independent checkboxes run by the **Build*
 
 A normal first build ticks all four; day-to-day you re-tick only what changed (see *Iterate fast* below). In Claude Code, the plugin's watch also says each link the mapper runs from the Launcher, once its tool quits: its errors, that it stopped before it finished (a fatal error: ask the mapper for the Launcher console's last lines, or relink with `t7kb:build`, which reports the error), or that it built, naming the warnings and assets in no GDT the last link didn't have; and a compile's leak or one that stopped before it finished (same fatal-error rule: the console or `t7kb:build`). So after asking them to build, wait for the link's line, rather than for a paste of the Launcher's console; a Compile or Light run with no link after it says nothing when it goes fine.
 
-**The plugin starts its watch (`t7kb watch`) once the session works on the game**, wherever it was opened: at the first `t7kb:build`, `t7kb:game_log`, `t7kb:radiant_open` or `t7kb:map_*` call, or when this skill, **t7kb:debugging**, **t7kb:mapping** or **t7kb:lighting** loads. Its lines then reach you on their own, between two tool calls too. Never start `t7kb watch` yourself: each line would come twice.
+**The plugin starts its watch (`t7kb watch`) once the session works on the game**, wherever it was opened: at the first `t7kb:build`, `t7kb:game_log`, `t7kb:radiant_open` or map tool (`map_edit`, `map_view`, `map_find`, `map_command`) call, or when this skill, **t7kb:debugging**, **t7kb:mapping** or **t7kb:lighting** loads. Its lines then reach you on their own, between two tool calls too. Never start `t7kb watch` yourself: each line would come twice.
 
 ## Assets must be converted before you link
 
