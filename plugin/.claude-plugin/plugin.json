@@ -2,9 +2,20 @@
   "name": "t7kb",
   "description": "Black Ops 3 modding for your agent over MCP: a local knowledge base, GDT checking and editing, and a headless map build. Run /t7kb:setup-or-update once to download the tool + database and register the MCP server.",
   "version": "4.3.0",
-  "author": { "name": "McReaper", "url": "https://github.com/McReaper" },
+  "author": {
+    "name": "McReaper",
+    "url": "https://github.com/McReaper"
+  },
   "homepage": "https://github.com/McReaper/t7_companion",
   "repository": "https://github.com/McReaper/t7_companion",
   "license": "MIT",
-  "types": "./types/index.d.ts"
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "vector_index": {
+      "type": "boolean",
+      "title": "Keep the search vectors in memory",
+      "description": "On: each search answers at once, and the server holds about 650 MB while in use. Off, for a machine short of memory: each search reads the vectors from the database, about 2 s, with no extra memory.",
+      "default": true
+    }
+  }
 }

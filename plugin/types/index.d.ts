@@ -33,8 +33,15 @@ declare module 'claude-code' {
   interface PluginState {
     /**
      * `notice`: what the person must act on, drawn above the prompt; null for
-     * nothing. `watch`: the session hears `t7kb watch`.
+     * nothing. `watch`: the session hears `t7kb watch`. `twice`: t7kb's MCP
+     * server runs twice, the plugin's and one added by hand.
      */
-    't7kb': { build: Shaped<T7kbBuild | null>; notice: Shaped<string | null>; tick: number; watch: boolean }
+    't7kb': {
+      build: Shaped<T7kbBuild | null>
+      notice: Shaped<string | null>
+      tick: number
+      watch: boolean
+      twice: boolean
+    }
   }
 }

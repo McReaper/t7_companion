@@ -143,7 +143,7 @@ https://github.com/user-attachments/assets/0d533897-fd35-4f0d-9774-948546c0af6b
 
 Pick the **User** scope: a project-scope install doesn't load in `usermaps/<map>`.
 
-`/t7kb:setup-or-update` downloads `t7kb` and its database, registers the MCP server, records your BO3 mod-tools root, and offers git tracking for it and plugin auto-update.
+`/t7kb:setup-or-update` downloads `t7kb` and its database, which the plugin's MCP server runs, records your BO3 mod-tools root, and offers git tracking for it and plugin auto-update.
 
 ### Other MCP clients (Codex, OpenCode, Cursor, Copilot…)
 
