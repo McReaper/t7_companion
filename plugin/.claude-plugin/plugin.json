@@ -9,6 +9,9 @@
   "homepage": "https://github.com/McReaper/t7_companion",
   "repository": "https://github.com/McReaper/t7_companion",
   "license": "MIT",
+  "engines": {
+    "claude-code": ">=2.1.332"
+  },
   "types": "./types/index.d.ts",
   "userConfig": {
     "vector_index": {

@@ -141,7 +141,7 @@ https://github.com/user-attachments/assets/0d533897-fd35-4f0d-9774-948546c0af6b
 /t7kb:setup-or-update
 ```
 
-Pick the **User** scope: a project-scope install doesn't load in `usermaps/<map>`.
+It needs Claude Code 2.1.332 or later. Pick the **User** scope: a project-scope install doesn't load in `usermaps/<map>`.
 
 `/t7kb:setup-or-update` downloads `t7kb` and its database, which the plugin's MCP server runs, records your BO3 mod-tools root, and offers git tracking for it and plugin auto-update.
 
