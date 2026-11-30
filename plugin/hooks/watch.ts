@@ -27,6 +27,21 @@ export function splitLines(rest: string, text: string): { lines: string[]; rest:
   return { lines: parts.filter(line => line.trim() !== ''), rest: last }
 }
 
+/**
+ * The map whose build `line` says ended, ok or failed, as internal/build's
+ * watch words it ("build of zm_mymap failed at link after 3s: ..."); null for
+ * any other line.
+ */
+export function endedBuild(line: string): string | null {
+  return /^build of (\S+) (?:finished ok in|failed at) /.exec(line)?.[1] ?? null
+}
+
+/**
+ * The prompt that starts a turn for lines the last one got after its last
+ * request: Claude Code puts them, held, beside it.
+ */
+export const WAKE = 't7kb watch said more after your last answer: its note is with this message.'
+
 /** What the agent reads for lines the watch said together. */
 export function watchMessage(lines: readonly string[]): string {
   return `t7kb watch:\n${lines.join('\n')}`
