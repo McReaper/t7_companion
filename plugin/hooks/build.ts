@@ -1,8 +1,9 @@
 import type { T7kbBuild, T7kbStage } from '../types'
 
 /**
- * The t7kb `build` tool under any server name: `mcp__t7kb__build` as
- * `claude mcp add t7kb` registers it, or the plugin's own server's name.
+ * The t7kb `build` tool under any server name: the plugin's own
+ * (`mcp__plugin_t7kb_t7kb__build`), or `mcp__t7kb__build` as `claude mcp add
+ * t7kb` registers it.
  */
 export const BUILD_TOOL = /^mcp__.*t7kb.*__build$/
 
@@ -149,11 +150,10 @@ export const BRAND = 'T7 Companion'
  * The warning above the prompt, for what needs the person to act; null for
  * none. `binary` is the installed t7kb's version (null: not installed),
  * `plugin` the plugin's (null: unknown). A t7kb that isn't installed is said
- * inside the BO3 root only: elsewhere, the watch says it once the session
- * works on the game.
+ * everywhere: the plugin's MCP server runs it in every session.
  */
-export function noticeText(binary: string | null, plugin: string | null, isInsideRoot: boolean): string | null {
-  if (binary === null) return isInsideRoot ? 't7kb binary is not installed. Run /t7kb:setup-or-update.' : null
+export function noticeText(binary: string | null, plugin: string | null): string | null {
+  if (binary === null) return 't7kb binary is not installed. Run /t7kb:setup-or-update.'
   if (plugin === null || binary === 'dev' || binary === plugin) return null
   return `t7kb binary is ${binary} while plugin version is ${plugin}. Run /t7kb:setup-or-update.`
 }
@@ -168,12 +168,16 @@ export function samePathKey(p: string): string {
   return p.replaceAll('\\', '/').toLowerCase().replace(/\/+$/, '')
 }
 
-/** Whether `dir` is `root` or inside it. */
-export function isInside(dir: string, root: string): boolean {
-  const d = samePathKey(dir)
-  const r = samePathKey(root)
-  return r !== '' && (d === r || d.startsWith(`${r}/`))
+/**
+ * Whether a session's tools hold t7kb's twice: the plugin's server's, and a
+ * server's of the same binary added by hand with `claude mcp add t7kb`.
+ */
+export function isServedTwice(tools: readonly string[]): boolean {
+  return tools.includes('mcp__plugin_t7kb_t7kb__search') && tools.includes('mcp__t7kb__search')
 }
+
+/** The warning for a server registered twice: setup removes the hand one. */
+export const TWICE = "t7kb's MCP server runs twice, the plugin's and one added with claude mcp add, so each tool comes twice. Run /t7kb:setup-or-update."
 
 /** The cells of a bar `width` wide: the stages done, the one running, those to come. */
 export function barCells(b: T7kbBuild, width: number): { done: number; running: number; planned: number } {

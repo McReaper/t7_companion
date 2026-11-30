@@ -8,12 +8,13 @@ import {
   buildText,
   clock,
   finishedText,
-  isInside,
+  isServedTwice,
   samePathKey,
   liveSeconds,
   barCells,
   cometAt,
   noticeText,
+  TWICE,
   parseTime,
   toBuild,
   versionOf,
@@ -43,6 +44,8 @@ const tick = atom({ plugin: 't7kb', key: 'tick' } as const, 0)
 // Whether this session works on the game, its builds or Radiant: from then on
 // it hears `t7kb watch`, after a reload too.
 const watching = atom({ plugin: 't7kb', key: 'watch' } as const, false)
+// t7kb's tools come from the plugin's server and from one added by hand.
+const twice = atom({ plugin: 't7kb', key: 'twice' } as const, false)
 
 type BuildArgs = { name?: unknown; status?: unknown; wait?: unknown; mod?: unknown; tools_path?: unknown }
 
@@ -220,23 +223,33 @@ async function wantWatch($: EngineInterface): Promise<void> {
   void watch($)
 }
 
-async function start($: EngineInterface, cwd: string): Promise<void> {
-  const roots = [await $.env.get('TA_GAME_PATH'), await $.env.get('TA_TOOLS_PATH')]
-  const isInsideRoot = roots.some(root => root !== undefined && isInside(cwd, root))
+// The session's tools, its MCP servers' once connected, which a turn's start
+// reads again: a server registered twice shows there.
+async function checkTwice($: EngineInterface): Promise<void> {
+  try {
+    const isTwice = isServedTwice((await $.tool.list()).map(tool => tool.name))
+    if (isTwice !== (await read($, twice))) await update($, twice, () => isTwice)
+  } catch {
+    // the next turn tries again
+  }
+}
+
+async function start($: EngineInterface): Promise<void> {
   // drawn above the prompt, not as Claude Code's pinned status line, which
   // shows the plugin's id before it
-  const text = noticeText(await readVersion($), await pluginVersion($), isInsideRoot)
+  const text = noticeText(await readVersion($), await pluginVersion($))
   await update($, notice, () => text)
   // a reload during a build: follow it on
   const b = await read($, followed)
   if (b && !b.isDone && !b.isLost) follow($)
   if (await read($, watching)) void watch($)
+  await checkTwice($)
 }
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
-    void start($, e.cwd)
+    void start($)
     return started
   })
 
@@ -305,7 +318,10 @@ export const register: Register = on => {
   })
 
   on('turn.start', async ($, e, next) => {
-    if (e.agentId === undefined) live.turn = e.turnId
+    if (e.agentId === undefined) {
+      live.turn = e.turnId
+      void checkTwice($)
+    }
     return next(e)
   })
   // each request of the turn carries the rows added before it
@@ -339,15 +355,17 @@ export const register: Register = on => {
 
   // Above the prompt, on every surface: the warning, then the running build.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const warning = await read($, notice)
+    const warnings = [await read($, notice), (await read($, twice)) ? TWICE : null].filter(
+      (text): text is string => text !== null,
+    )
     const b = await read($, followed)
     const isBuilding = b !== null && !b.isDone && !b.isLost
-    if (e.props.hasSurvey || (warning === null && !isBuilding)) return next(e)
+    if (e.props.hasSurvey || (warnings.length === 0 && !isBuilding)) return next(e)
     await read($, tick)
     const now = await $.clock.now()
     const { Box, Text } = $.ui.resolve(e)
     const rows = []
-    if (warning !== null) rows.push(<Text color="warning">{`⚠ ${BRAND}: ${warning}`}</Text>)
+    for (const warning of warnings) rows.push(<Text color="warning">{`⚠ ${BRAND}: ${warning}`}</Text>)
     if (isBuilding) {
       const phase = await read($, tick)
       const running = b.stages.find(s => s.state === 'running')

@@ -1,11 +1,11 @@
 ---
 name: setup-or-update
-description: How to install, update, or repair the t7kb Black Ops 3 knowledge-base tool — downloads the binary and database, registers the `t7kb` MCP server via `claude mcp add`, records the BO3 mod-tools root in a short `CLAUDE.md` there (replacing the old `AGENTS.md` primer), offers MTPlugins (Radiant's plugin host, which loads the bridge the map tools drive Radiant through), and offers to turn on the plugin's auto-update. Run once right after installing the plugin, invoked explicitly as `/t7kb:setup-or-update` — but also use whenever the user asks to install, set up, reinstall, update or upgrade t7kb, when the SessionStart hook reports the t7kb binary and plugin versions differ or a newer release is out, when the user wants its MCP server (re)registered, or reports the `search`/`get` tools are missing, unavailable, or won't connect, and when `radiant_open` or a `map_*` tool answers that the map tools need MTPlugins.
+description: How to install, update, or repair the t7kb Black Ops 3 knowledge-base tool — downloads the binary and database, removes a `t7kb` MCP server registered by hand (the plugin starts its own), records the BO3 mod-tools root in a short `CLAUDE.md` there (replacing the old `AGENTS.md` primer), offers MTPlugins (Radiant's plugin host, which loads the bridge the map tools drive Radiant through), and offers to turn on the plugin's auto-update. Run once right after installing the plugin, invoked explicitly as `/t7kb:setup-or-update` — but also use whenever the user asks to install, set up, reinstall, update or upgrade t7kb, when the SessionStart hook reports the t7kb binary and plugin versions differ or a newer release is out, when the user wants its MCP server (re)registered, or reports the `search`/`get` tools are missing, unavailable, won't connect, or listed twice, and when `radiant_open` or a `map_*` tool answers that the map tools need MTPlugins.
 ---
 
 # Install or update t7kb
 
-Download the t7kb tool + database, register it as an MCP server so it auto-starts in future sessions, record the BO3 root, and keep the plugin current. Do these steps for the user's OS, reporting what you run. On an update, every step still applies: each one checks what is already in place.
+Download the t7kb tool + database, which the plugin's MCP server runs, record the BO3 root, and keep the plugin current. Do these steps for the user's OS, reporting what you run. On an update, every step still applies: each one checks what is already in place.
 
 ## 1. Run the installer — it installs, updates, or does nothing
 
@@ -29,25 +29,20 @@ irm https://raw.githubusercontent.com/McReaper/t7_companion/main/install/install
 
 It installs to `%LOCALAPPDATA%\t7kb`; the binary is `%LOCALAPPDATA%\t7kb\t7kb.exe`. Only to reinstall the latest release over itself, when the user asks for it, pass `-Force` to the same script: `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/McReaper/t7_companion/main/install/install.ps1))) -Force`. Never save the script and run it with `-ExecutionPolicy Bypass`.
 
-**Validate before moving on:** check the command's output for an error (network failure, permission denied, disk space) rather than assuming success. If it failed, stop and report the exact error — don't proceed to step 2 and register an MCP server for a binary that was never installed.
+**Validate before moving on:** check the command's output for an error (network failure, permission denied, disk space) rather than assuming success. If it failed, stop and report the exact error — don't proceed to step 2: the plugin's MCP server can't start without the binary.
 
-## 2. Register the MCP server — always double-quote the path
+## 2. The plugin starts the MCP server — remove one registered by hand
 
-Skip this step when `claude mcp list` already shows `t7kb` with the installed binary's full path. Otherwise use the **absolute path** to `t7kb.exe` from step 1, `.exe` included: a path without it fails to spawn. **Always double-quote the path**, even if it looks safe unquoted:
+The plugin declares the `t7kb` server itself (`.mcp.json`): Claude Code starts `%LOCALAPPDATA%\t7kb\t7kb.exe mcp` in every session where the plugin is on, and its tools are named `mcp__plugin_t7kb_t7kb__<tool>`. Nothing to register.
 
-```bash
-claude mcp add t7kb -- "C:\Users\<you>\AppData\Local\t7kb\t7kb.exe" mcp
-```
+**A server registered by hand** with `claude mcp add t7kb` (every setup before this one did) runs beside it, and each tool then comes twice. Run `claude mcp get t7kb`. If it finds one, remove it with `claude mcp remove t7kb -s <scope>`, the scope it printed, and tell the user; no need to ask, since the plugin's server replaces it. Then, from what it printed:
 
-This command runs through a POSIX-style shell (the Bash tool is git-bash), which treats an unquoted backslash as an escape character and silently drops it before a non-special letter — `C:\Users\<you>\AppData\Local\t7kb\t7kb.exe` becomes `C:Users<you>AppDataLocalt7kbt7kb.exe`, a path that can't spawn. Double-quoting the argument (as above) prevents this.
+- **`T7KB_VECTOR_INDEX=0` in its environment:** the user turned the search vectors off to save memory. Tell them the plugin keeps that as a setting: `/config`, search `t7kb`: *Keep the search vectors in memory · t7kb*, off.
+- **Permission rules naming `mcp__t7kb__`** in their settings' `permissions` lists: those no longer match. Show them, and offer to rewrite each as `mcp__plugin_t7kb_t7kb__`; edit only on the user's yes.
 
-**Memory:** from the first search until it has sat idle 10 minutes, the server keeps the knowledge base's vectors in memory, about 650 MB, so a search answers in ~0.1 s instead of ~2 s. On a machine short of memory (8 GB, with the game and the mod tools open), or if the user asks for it, register it with that turned off — searches then read the vectors from the database:
+**Memory:** from the first search until it has sat idle 10 minutes, the server keeps the knowledge base's vectors in memory, about 650 MB, so a search answers in ~0.1 s instead of ~2 s. On a machine short of memory (8 GB, with the game and the mod tools open), or if the user asks for it, have them turn *Keep the search vectors in memory · t7kb* off in `/config` (search `t7kb`): searches then read the vectors from the database.
 
-```bash
-claude mcp add t7kb -e T7KB_VECTOR_INDEX=0 -- "C:\Users\<you>\AppData\Local\t7kb\t7kb.exe" mcp
-```
-
-**Validate the registration before moving on:** run `claude mcp list` and confirm the `t7kb` entry shows the full path with backslashes intact. If the server fails to connect, check this first — re-run the `claude mcp add` command above with the quoted path to fix it.
+**Validate before moving on:** after a first install, the server starts in the next session, or now from `/mcp`, where the plugin's t7kb server has a Reconnect action. If it fails there, check that `%LOCALAPPDATA%\t7kb\t7kb.exe` exists: the plugin starts it from that path only.
 
 ## 3. Record the BO3 mod-tools root in a `CLAUDE.md` there — t7kb:knowledge-base reads it
 

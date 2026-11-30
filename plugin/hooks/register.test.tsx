@@ -135,7 +135,7 @@ test('a build the agent starts shows its stages, then its verdict', async ($, on
   expect(runs.length).toBe(reads)
 })
 
-test('inside the BO3 root, a missing t7kb is a pinned warning', async ($, on) => {
+test('a missing t7kb is a pinned warning, anywhere: the plugin runs its MCP server', async ($, on) => {
   const clock = mock.clock(on, { now: NOW })
   mock.env(on, { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local', TA_TOOLS_PATH: 'D:\\BO3' })
   on('process.run', () => ({ deny: 'not found' }))
@@ -146,7 +146,7 @@ test('inside the BO3 root, a missing t7kb is a pinned warning', async ($, on) =>
     return { value: undefined }
   })
 
-  await $.session.start({ cwd: 'D:\\BO3', surface: 'terminal', isInteractive: true })
+  await $.session.start({ cwd: 'C:/work/other-project', surface: 'terminal', isInteractive: true })
   await clock.settle()
   // drawn by the plugin, not as Claude Code's pinned line, which names the plugin's id
   expect(notices).toEqual([])
@@ -387,6 +387,41 @@ test('the watch starts with the first build, and its lines reach the agent idle 
   await clock.advance(500)
   expect(prompts.at(-1)).toBe('t7kb watch:\nbuild of zm_waited finished ok in 9s: link')
   child.close()
+})
+
+test("t7kb's MCP server registered twice is a pinned warning, gone once one is removed", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  mock.env(on, { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local' })
+  on('process.run', () => ran('t7kb version 4.3.0\n'))
+  on('fs.read', () => ({ value: JSON.stringify({ name: 't7kb', version: '4.3.0' }) }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  const tool = (name: string) => ({ name, description: '', isMcp: true }) as never
+  let tools = [tool('Read'), tool('mcp__plugin_t7kb_t7kb__search'), tool('mcp__t7kb__search')]
+  on('tool.list', () => ({ value: tools }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  let turns = 0
+  // a turn's start reads the session's tools again
+  const list = () => $.turn.start({ text: '', turnId: `turn-${++turns}` })
+  const warning = async () => {
+    const ui = await $.ui.mount({ ...ABOVE, surface: 'terminal' })
+    const text = (await ui.find({ type: 'Text', text: /T7 Companion/ }))?.text
+    await ui.unmount()
+    return text
+  }
+
+  await $.session.start({ cwd: 'C:/work/other-project', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  expect(await warning()).toMatch(/runs twice/)
+
+  tools = [tool('Read'), tool('mcp__plugin_t7kb_t7kb__search')]
+  await list()
+  await clock.settle()
+  expect(await warning()).toBeUndefined()
+
+  tools = [tool('Read'), tool('mcp__plugin_t7kb_t7kb__search'), tool('mcp__t7kb__search')]
+  await list()
+  await clock.settle()
+  expect(await warning()).toMatch(/^⚠ T7 Companion: t7kb's MCP server runs twice, .*Run \/t7kb:setup-or-update\.$/)
 })
 
 test('a map edited as text is not refused: the agent is told of map_edit, once per map', async ($, on) => {

@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "t7kb": {
+      "command": "${LOCALAPPDATA}/t7kb/t7kb.exe",
+      "args": ["mcp"],
+      "env": { "T7KB_VECTOR_INDEX": "${user_config.vector_index}" }
+    }
+  }
+}
