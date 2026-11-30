@@ -370,9 +370,21 @@ test('the watch starts with the first build, and its lines reach the agent idle 
   expect(rows).toEqual(['t7kb watch:\nthe game crashed'])
   expect(prompts).toHaveLength(1)
 
-  // the turn ended with no request after it: the row would wait, so it starts one
+  // the turn ended with no request after it: the row waits for the next turn,
+  // so a prompt starts one, without saying the lines twice
   await $.turn.complete({ turnId: 'turn-1', answer: '', durationMs: 1, isAborted: false, reason: 'answer' } as never)
   await clock.settle()
-  expect(prompts.at(-1)).toBe('t7kb watch:\nthe game crashed')
+  expect(prompts).toHaveLength(2)
+  expect(prompts[1]).toMatch(/^t7kb watch said more after your last answer/)
+
+  // a build the agent waited for: its call answered the report, and the
+  // watch's line on its end is dropped, once
+  await $.tool.call({ tool: 'mcp__t7kb__build', name: 'zm_Waited', wait: true } as never)
+  child.write("build of zm_waited failed at link after 3s: 2 errors; build's status has the report\n")
+  await clock.advance(500)
+  expect(prompts).toHaveLength(2)
+  child.write('build of zm_waited finished ok in 9s: link\n')
+  await clock.advance(500)
+  expect(prompts.at(-1)).toBe('t7kb watch:\nbuild of zm_waited finished ok in 9s: link')
   child.close()
 })

@@ -18,7 +18,7 @@ import {
   versionOf,
 } from './build'
 import type { BuildState } from './build'
-import { GAME_TOOL, isGameSkill, splitLines, watchMessage } from './watch'
+import { GAME_TOOL, WAKE, endedBuild, isGameSkill, splitLines, watchMessage } from './watch'
 
 const POLL_MS = 3000
 // The comet sweeps the running stage, and its time counts on, at each tick.
@@ -59,6 +59,8 @@ const live: {
   turn: string | undefined
   /** Lines added to the running turn that no request of it has carried yet. */
   unread: string[]
+  /** The maps whose build the agent waited for: their report is its answer. */
+  reported: Set<string>
 } = {
   timer: undefined,
   ticker: undefined,
@@ -68,6 +70,7 @@ const live: {
   isGathering: false,
   turn: undefined,
   unread: [],
+  reported: new Set(),
 }
 
 async function binary($: EngineInterface): Promise<string> {
@@ -174,6 +177,8 @@ async function tell($: EngineInterface): Promise<void> {
 }
 
 function hear($: EngineInterface, line: string): void {
+  const ended = endedBuild(line)
+  if (ended !== null && live.reported.delete(ended.toLowerCase())) return
   live.heard.push(line)
   if (live.isGathering) return
   live.isGathering = true
@@ -263,6 +268,10 @@ export const register: Register = on => {
       stop()
       await update($, followed, () => previous)
       if (previous && !previous.isDone && !previous.isLost) follow($)
+    } else if (args.wait === true) {
+      // its answer is the build's report: the watch's line on its end would
+      // only repeat it
+      live.reported.add(target.toLowerCase())
     }
     return ran
   }).catch(($, e, next) => next(e))
@@ -291,9 +300,11 @@ export const register: Register = on => {
     const done = await next(e)
     if (e.agentId === undefined) {
       live.turn = undefined
-      // added after the turn's last request: they would wait for the next
-      // turn, so they start one
-      live.heard.unshift(...live.unread.splice(0))
+      // added after the turn's last request: Claude Code holds them for the
+      // next one, so a prompt starts it, without repeating them
+      if (live.unread.splice(0).length > 0) {
+        void $.prompt.submit({ text: WAKE }).catch(() => undefined)
+      }
       void tell($)
     }
     return done
