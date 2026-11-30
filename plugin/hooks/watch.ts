@@ -42,6 +42,24 @@ export function endedBuild(line: string): string | null {
  */
 export const WAKE = 't7kb watch said more after your last answer: its note is with this message.'
 
+/** Claude Code's tools that write a file as text. */
+export const TEXT_EDIT_TOOL = /^(Edit|MultiEdit|Write)$/
+
+/**
+ * What the agent reads after it edited a Radiant map as text: the way through
+ * Radiant, and where to take an edit map_edit can't make. Null for any other file.
+ */
+export function mapEditAdvice(path: string): string | null {
+  if (!/\.map$/i.test(path)) return null
+  const name = path.split(/[\\/]/).pop() ?? path
+  return (
+    `${name} was edited as text. A Radiant that has this map open doesn't see the edit, and its next save ` +
+    'writes over it. t7kb:map_edit makes the edit through the running Radiant instead (t7kb:mapping says how; ' +
+    't7kb:radiant_open opens the map). If map_edit cannot express this edit, tell the person, and offer to ' +
+    'send the missing case upstream with t7kb:contribute.'
+  )
+}
+
 /** What the agent reads for lines the watch said together. */
 export function watchMessage(lines: readonly string[]): string {
   return `t7kb watch:\n${lines.join('\n')}`

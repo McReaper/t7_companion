@@ -388,3 +388,23 @@ test('the watch starts with the first build, and its lines reach the agent idle 
   expect(prompts.at(-1)).toBe('t7kb watch:\nbuild of zm_waited finished ok in 9s: link')
   child.close()
 })
+
+test('a map edited as text is not refused: the agent is told of map_edit, once per map', async ($, on) => {
+  mock.env(on, { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local' })
+  on('process.run', () => ran('t7kb version 4.3.0\n'))
+  on('tool.call', () => ({ result: { success: true } }) as never)
+  const edit = (file_path: string) =>
+    $.tool.call({ tool: 'Edit', file_path, old_string: 'a', new_string: 'b' } as never) as Promise<{
+      deny?: string
+      context?: readonly string[]
+    }>
+
+  const first = await edit('D:/BO3/map_source/zm/zm_mymap.map')
+  expect(first.deny).toBeUndefined()
+  expect(first.context).toHaveLength(1)
+  expect(first.context?.[0]).toMatch(/^zm_mymap\.map was edited as text\. .*t7kb:map_edit.*t7kb:contribute/)
+  // the same map, written another way: said already
+  expect((await edit('d:\\BO3\\map_source\\zm\\ZM_MYMAP.map')).context).toBeUndefined()
+  // any other file: nothing said
+  expect((await edit('D:/BO3/usermaps/zm_mymap/scripts/zm/zm_mymap.gsc')).context).toBeUndefined()
+})
