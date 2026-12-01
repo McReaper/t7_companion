@@ -241,7 +241,7 @@ async function checkTwice($: EngineInterface): Promise<void> {
 
 // The BO3 look, which the desktop and mobile apps draw; the terminal draws
 // none, and shows it on the build bar alone.
-async function applyLook($: EngineInterface, isOn: boolean): Promise<void> {
+async function applyLook($: EngineInterface, isOn: boolean, joined?: string): Promise<void> {
   try {
     if (!isOn) {
       if (await read($, looking)) {
@@ -251,14 +251,17 @@ async function applyLook($: EngineInterface, isOn: boolean): Promise<void> {
       return
     }
     if (UNPAINTED !== null) $.ui.log(`BO3 look: ${UNPAINTED}`, { to: 'debug' })
+    let set
     try {
-      await $.theme.set(LOOK)
+      set = await $.theme.set(LOOK)
     } catch (err) {
       // a build that doesn't take the conversation's style: the rest of it
       $.ui.log(`BO3 look without its style: ${String(err)}`, { to: 'debug' })
-      await $.theme.set(PLAIN_LOOK)
+      set = await $.theme.set(PLAIN_LOOK)
     }
     await update($, looking, () => true)
+    // a phone or the desktop app that joined and still draws none: say why
+    if (joined !== undefined && !set.isDrawn) $.ui.toast(`BO3 look not drawn on ${joined}: ${set.reason}`)
   } catch (err) {
     $.ui.log(`BO3 look not set: ${String(err)}`, { to: 'debug' })
   }
@@ -287,6 +290,14 @@ export const register: Register = (on, options) => {
     void start($)
     void applyLook($, isLookOn)
     return started
+  })
+
+  // A phone or the desktop app joining the session after it started, through
+  // Remote Control: the look again, for it.
+  on('session.attach', async ($, e, next) => {
+    const joined = await next(e)
+    if (isLookOn && (e.surface === 'mobile' || e.surface === 'desktop')) void applyLook($, true, e.surface)
+    return joined
   })
 
   // The look's scene, behind the conversation in the desktop and mobile apps.
