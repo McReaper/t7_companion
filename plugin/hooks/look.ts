@@ -57,8 +57,8 @@ export const UNPAINTED = problems.find(line => line.startsWith("Desktop won't pa
 
 // T7 Companion's logo in the top right corner, as docs/media/logo.svg draws it
 // in a 256-unit square: three panels, the outer two notched like the menus'
-// frames, and a circuit traced across them. Lights run round each panel's
-// outline, as karts round a track.
+// frames, and a circuit traced across them, along which pulses of light run.
+// Lights run round each panel's outline, as karts round a track.
 const LOGO_X = 1308
 const LOGO_Y = 125
 const PANELS = [
@@ -70,13 +70,31 @@ const TRACES =
   'M96 272L24 272L-24 224M240 168L216 144L192 144L96 48L72 48L8 -16M-16 112L40 56L40 40M112 120L144 120M184 48L216 48L264 0L264 -24M72 184L88 200L128 200L200 272M104 240L120 256L120 280M152 152L128 152L104 176L88 176L24 112M168 24L136 -8L112 -8L104 -16M24 24L0 24L-16 40L-16 64L-8 72M72 136L32 96M16 152L0 152L-24 128M240 120L200 120M232 72L280 24M144 40L184 80L200 80L224 104M8 216L24 200L64 200M272 128L272 160L280 168M96 80L64 80L56 88M160 256L144 240L128 240M24 168L56 168M264 232L248 232L224 256L208 256M224 216L264 176M144 -24L176 -24L208 8L192 24L184 24M104 24L56 -24M160 208L176 208L208 240M64 256L40 256L16 232M88 224L112 224L120 216M280 56L240 96M232 280L264 248M72 104L112 104M8 280L-24 280M64 8L32 -24M168 176L184 192L224 192L232 184M280 80L280 112M8 184L-16 208L-24 208M208 32L232 8L232 -16L224 -24M-24 -8L-24 24M152 80L184 112M216 168L192 168L176 152L168 152M144 136L120 136L104 152L88 152M96 256L56 216M152 184L120 184M248 216L280 184M-24 168L8 168M256 144L256 104M112 8L128 24L128 56'
 const NODES: readonly (readonly [number, number])[] = [[-24, -8], [-24, 24], [-24, 128], [-24, 168], [-24, 208], [-24, 224], [-24, 280], [-16, 112], [-8, 72], [8, -16], [8, 168], [8, 184], [8, 216], [8, 280], [16, 152], [16, 232], [24, 24], [24, 112], [24, 168], [32, -24], [32, 96], [40, 40], [56, -24], [56, 88], [56, 168], [56, 216], [64, 8], [64, 200], [64, 256], [72, 104], [72, 136], [72, 184], [88, 152], [88, 224], [96, 80], [96, 256], [96, 272], [104, -16], [104, 24], [104, 240], [112, 8], [112, 104], [112, 120], [120, 184], [120, 216], [120, 280], [128, 56], [128, 240], [144, -24], [144, 40], [144, 120], [144, 136], [152, 80], [152, 152], [152, 184], [160, 208], [160, 256], [168, 24], [168, 152], [168, 176], [184, 24], [184, 48], [184, 112], [200, 120], [200, 272], [208, 32], [208, 240], [208, 256], [216, 168], [224, -24], [224, 104], [224, 216], [232, 72], [232, 184], [232, 280], [240, 96], [240, 120], [240, 168], [248, 216], [256, 104], [256, 144], [264, -24], [264, 176], [264, 232], [264, 248], [272, 128], [280, 24], [280, 56], [280, 80], [280, 112], [280, 168], [280, 184]]
 
+// Pulses of light run along the circuit's longest traces, one after another:
+// each crosses its trace in a third of its period, then waits for the next.
+const PULSES = 12
+
+function pulses(): string {
+  const traces = TRACES.split('M')
+    .filter(d => d !== '')
+    .map(d => `M${d}`)
+    .sort((a, b) => b.length - a.length)
+    .slice(0, PULSES)
+  return traces
+    .map(
+      (d, i) =>
+        `<path class="pulse" d="${d}" pathLength="100" style="animation-duration:${4 + (i % 4)}s;animation-delay:${-((i * 1.7) % 6).toFixed(1)}s"/>`,
+    )
+    .join('')
+}
+
 function logo(): string {
   const nodes = NODES.map(([x, y]) => `<circle class="node" cx="${x}" cy="${y}" r="2.6"/>`).join('')
   const outlines = PANELS.flatMap((d, i) => [
     `<path class="track" d="${d}" pathLength="1000"/>`,
     `<path class="kart" d="${d}" pathLength="1000" style="animation-duration:${7 + i}s;animation-delay:${-i * 2.5}s"/>`,
   ])
-  return `<g transform="translate(${LOGO_X} ${LOGO_Y}) scale(.85)"><path class="bar" d="${PANELS.join('')}"/><g clip-path="url(#panels)"><path class="trace" d="${TRACES}"/>${nodes}</g><g filter="url(#halo)">${outlines.join('')}</g></g>`
+  return `<g transform="translate(${LOGO_X} ${LOGO_Y}) scale(.85)"><path class="bar" d="${PANELS.join('')}"/><g clip-path="url(#panels)"><path class="trace" d="${TRACES}"/>${nodes}<g filter="url(#halo)">${pulses()}</g></g><g filter="url(#halo)">${outlines.join('')}</g></g>`
 }
 
 // Embers rise along both edges, away from the words in the middle: x, y, size,
@@ -125,6 +143,7 @@ export const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 
 .major{fill:none;stroke:#9aa3ad;stroke-opacity:.16}
 .track{fill:none;stroke:${ORANGE};stroke-opacity:.7;stroke-width:3;stroke-linejoin:miter}
 .trace{fill:none;stroke:${ORANGE};stroke-opacity:.35;stroke-width:1.6;stroke-linejoin:round}
+.pulse{fill:none;stroke:#ffc27a;stroke-width:3.2;stroke-linecap:round;stroke-dasharray:18 282;stroke-dashoffset:18;animation:flow linear infinite}
 .node{fill:#0e1013;stroke:${ORANGE};stroke-opacity:.7;stroke-width:1.4}
 .bar{fill:${ORANGE};fill-opacity:.07}
 .kart{fill:none;stroke:#ffb15c;stroke-width:3;stroke-linecap:round;stroke-dasharray:70 930;animation:lap linear infinite}
@@ -133,6 +152,7 @@ export const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 
 .band{stop-color:${ORANGE}}
 @keyframes rise{0%{transform:translate(0,0);opacity:0}12%{opacity:1}80%{opacity:.6}100%{transform:translate(var(--drift),-640px);opacity:0}}
 @keyframes scan{0%{transform:translateY(0)}100%{transform:translateY(1480px)}}
+@keyframes flow{0%{stroke-dashoffset:18}100%{stroke-dashoffset:-282}}
 @keyframes lap{0%{stroke-dashoffset:1000}100%{stroke-dashoffset:0}}
 @media (prefers-color-scheme: light){
 .ground{fill:#e7e4df}
@@ -143,6 +163,7 @@ export const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 
 .track{stroke:#b96500;stroke-opacity:.75}
 .trace{stroke:#b96500;stroke-opacity:.4}
 .node{fill:#e7e4df;stroke:#b96500}
+.pulse{stroke:#e37800}
 .bar{fill:#b96500;fill-opacity:.08}
 .kart{stroke:#e37800}
 .ember{fill:#c86400}
