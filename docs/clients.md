@@ -8,6 +8,8 @@ claude mcp add t7kb -- "/path/to/t7kb" mcp
 ```
 Always quote the path, even on one line — on Windows this command runs through a POSIX-style shell, which silently drops backslashes before non-special letters in an unquoted argument (`C:\Users\you\t7kb.exe` becomes `C:Usersyout7kb.exe`), registering a broken command.
 
+The plugin also dresses Claude Code in Black Ops III's look: the desktop and mobile apps' colors, a scene behind the conversation and framed messages; in the terminal, embers behind the window, its own welcome and working words, framed prompts, replies and code, and a status line. `/config`, search `t7kb`: *BO3 look · t7kb* turns it off. `/theme` lists its two terminal themes, *Black Ops III* and *Black Ops III (light)*, which color Claude Code's own accent, borders and spinner; inline code keeps the built-in theme's color, as Claude Code reads it from the built-in presets alone.
+
 **Codex** — `~/.codex/config.toml`:
 ```toml
 [mcp_servers.t7kb]
