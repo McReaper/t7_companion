@@ -20,6 +20,7 @@ import {
   versionOf,
 } from './build'
 import type { BuildState } from './build'
+import { lookTerminal } from './terminal-look'
 import { LOOK, ORANGE, PLAIN_LOOK, SCENE, SCENE_NAME, TERMINAL_ORANGE, UNPAINTED } from './look'
 import { GAME_TOOL, TEXT_EDIT_TOOL, WAKE, endedBuild, isGameSkill, mapEditAdvice, splitLines, watchMessage } from './watch'
 
@@ -36,15 +37,15 @@ const SLACK_MS = 2000
 // Lines the watch says together reach the agent as one message.
 const GATHER_MS = 500
 
-// Change the tag when T7kbBuild's fields change: it declines what an earlier
-// version stored, which outlives a reload.
-const followed = atom({ plugin: 't7kb', key: 'build' } as const, null, { shape: 'build-2' })
 const notice = atom({ plugin: 't7kb', key: 'notice' } as const, null, { shape: 'notice-1' })
-// Counts the seconds while a build runs: the drawings that read it redraw.
-const tick = atom({ plugin: 't7kb', key: 'tick' } as const, 0)
+// Change the tag when T7kbBuild's fields change, here and in terminal-look.tsx:
+// it declines what an earlier version stored, which outlives a reload.
+const followed = atom({ plugin: 't7kb', key: 'build' } as const, null, { shape: 'build-2' })
 // Whether this session works on the game, its builds or Radiant: from then on
 // it hears `t7kb watch`, after a reload too.
 const watching = atom({ plugin: 't7kb', key: 'watch' } as const, false)
+// Counts the seconds while a build runs: the drawings that read it redraw.
+const tick = atom({ plugin: 't7kb', key: 'tick' } as const, 0)
 // t7kb's tools come from the plugin's server and from one added by hand.
 const twice = atom({ plugin: 't7kb', key: 'twice' } as const, false)
 // Whether this session wears the BO3 look this plugin set: turned off, the
@@ -277,6 +278,9 @@ async function start($: EngineInterface): Promise<void> {
 
 export const register: Register = (on, options) => {
   const isLookOn = options.bo3_look !== false
+
+  // The look in the terminal, which draws no theme: its own sites, redrawn.
+  lookTerminal(on, isLookOn)
 
   on('session.start', async ($, e, next) => {
     const started = await next(e)

@@ -35,7 +35,8 @@ declare module 'claude-code' {
      * `notice`: what the person must act on, drawn above the prompt; null for
      * nothing. `watch`: the session hears `t7kb watch`. `twice`: t7kb's MCP
      * server runs twice, the plugin's and one added by hand. `look`: the
-     * session wears the BO3 look this plugin set.
+     * session wears the BO3 look this plugin set. `glow`: the step the
+     * terminal's underlay lights and embers have moved to.
      */
     't7kb': {
       build: Shaped<T7kbBuild | null>
@@ -44,6 +45,7 @@ declare module 'claude-code' {
       watch: boolean
       twice: boolean
       look: boolean
+      glow: number
     }
   }
 }
