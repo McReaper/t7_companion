@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { On, ThemeSetArgs } from 'claude-code'
 
 import { checkColors } from './make-colors.js'
-import { DONE, WORKING } from './terminal-look'
+import { DONE, LOGO_OUTLINE, outlineLaps, WORKING } from './terminal-look'
 
 const MOD = 't7kb'
 const NOW = Date.UTC(2026, 10, 29, 14, 0, 0)
@@ -624,5 +624,18 @@ test('the BO3 look turned off leaves the terminal as Claude Code draws it', { op
     expect(more).toEqual([])
     expect(only?.text).toBe(`${component}|${component === 'UserMessage' ? 'build zm_mymap' : SITES[component].word}`)
     await ui.unmount()
+  }
+})
+
+test("a light runs round each panel of the logo cell by cell, corners and notches too", () => {
+  const laps = outlineLaps()
+  const outline = LOGO_OUTLINE.flatMap((line, row) => [...line].flatMap((ch, col) => (ch === ' ' ? [] : [`${row},${col}`])))
+  expect(laps.flat().map(([row, col]) => `${row},${col}`).sort()).toEqual([...outline].sort())
+  for (const lap of laps) {
+    lap.forEach(([row, col], i) => {
+      const [nextRow, nextCol] = lap[(i + 1) % lap.length] ?? [row, col]
+      // the next cell, the first one after the last, touches this one
+      expect(Math.abs(nextRow - row) + Math.abs(nextCol - col)).toBe(1)
+    })
   }
 })

@@ -33,22 +33,36 @@ function panelOf(col: number): number {
   return col <= 5 ? 0 : col <= 11 ? 1 : 2
 }
 
+// Where each line character of the outline joins its neighbours.
+const JOINS: Record<string, readonly (readonly [number, number])[]> = {
+  '┌': [[0, 1], [1, 0]],
+  '┐': [[0, -1], [1, 0]],
+  '└': [[-1, 0], [0, 1]],
+  '┘': [[-1, 0], [0, -1]],
+  '─': [[0, -1], [0, 1]],
+  '│': [[-1, 0], [1, 0]],
+}
+
 /**
- * Each panel's outline cells in the order a light runs round them: sorted by
- * their angle around the panel's centre, which walks a notched panel too.
+ * Each panel's outline cells in the order a light runs round them: from its
+ * top left corner, one joined cell to the next, back to the corner.
  */
 export function outlineLaps(): [number, number][][] {
-  const laps: [number, number][][] = [[], [], []]
-  LOGO_OUTLINE.forEach((line, row) => {
-    ;[...line].forEach((ch, col) => {
-      if (ch !== ' ') laps[panelOf(col)]?.push([row, col])
-    })
-  })
-  return laps.map(cells => {
-    const cy = cells.reduce((s, [r]) => s + r, 0) / cells.length
-    const cx = cells.reduce((s, [, c]) => s + c, 0) / cells.length
-    // rows are about twice as tall as columns are wide
-    return [...cells].sort((a, b) => Math.atan2((a[0] - cy) * 2, a[1] - cx) - Math.atan2((b[0] - cy) * 2, b[1] - cx))
+  const charAt = (row: number, col: number) => LOGO_OUTLINE[row]?.[col] ?? ' '
+  return [0, 1, 2].map(panel => {
+    const top = LOGO_OUTLINE[0]
+    const first = [...top].findIndex((ch, col) => ch === '┌' && panelOf(col) === panel)
+    const lap: [number, number][] = []
+    let [row, col] = [0, first]
+    let [fromRow, fromCol] = [0, first - 1]
+    do {
+      lap.push([row, col])
+      const exit = (JOINS[charAt(row, col)] ?? []).find(([dr, dc]) => row + dr !== fromRow || col + dc !== fromCol)
+      if (exit === undefined) break
+      ;[fromRow, fromCol] = [row, col]
+      ;[row, col] = [row + exit[0], col + exit[1]]
+    } while ((row !== 0 || col !== first) && lap.length < 200)
+    return lap
   })
 }
 
