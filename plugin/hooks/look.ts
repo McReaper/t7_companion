@@ -101,12 +101,18 @@ const EMBERS: readonly (readonly [number, number, number, number, number])[] = [
   [1540, 860, 1.3, 49, -9],
   [1250, 1000, 1.7, 40, -35],
   [1440, 1010, 2.8, 31, -15],
+  [200, 1020, 3.2, 27, -3],
+  [40, 990, 2.4, 35, -22],
+  [350, 1000, 1.6, 43, -38],
+  [1360, 1020, 3.0, 28, -11],
+  [1520, 1000, 2.2, 37, -24],
+  [1280, 960, 1.4, 47, -40],
 ]
 
 function embers(): string {
   return EMBERS.map(
     ([x, y, r, s, d], i) =>
-      `<circle class="ember" cx="${x}" cy="${y}" r="${r}" style="animation-duration:${s}s;animation-delay:${d}s;--drift:${i % 2 === 0 ? 24 : -18}px"/>`,
+      `<circle class="ember" cx="${x}" cy="${y}" r="${(r * 1.4).toFixed(1)}" style="animation-duration:${s}s;animation-delay:${d}s;--drift:${i % 2 === 0 ? 24 : -18}px"/>`,
   ).join('')
 }
 
@@ -121,23 +127,23 @@ export const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 
 .ground{fill:#0e1013}
 .edge{stop-color:#050607}
 .glow{stop-color:${ORANGE}}
-.grid{fill:none;stroke:#9aa3ad;stroke-opacity:.05}
-.major{fill:none;stroke:#9aa3ad;stroke-opacity:.09}
-.hex{fill:none;stroke:${ORANGE};stroke-opacity:.16;stroke-width:1.2}
+.grid{fill:none;stroke:#9aa3ad;stroke-opacity:.08}
+.major{fill:none;stroke:#9aa3ad;stroke-opacity:.16}
+.hex{fill:none;stroke:${ORANGE};stroke-opacity:.38;stroke-width:1.5}
 .lit{fill:${ORANGE};fill-opacity:.05;animation:pulse 9s ease-in-out infinite}
-.ember{fill:#ff9a3c;opacity:.45;animation:rise linear infinite}
+.ember{fill:#ffa04a;opacity:.7;animation:rise linear infinite}
 .scan{animation:scan 18s linear infinite}
 .band{stop-color:${ORANGE}}
-@keyframes rise{0%{transform:translate(0,0);opacity:0}12%{opacity:.75}80%{opacity:.4}100%{transform:translate(var(--drift),-520px);opacity:0}}
+@keyframes rise{0%{transform:translate(0,0);opacity:0}12%{opacity:1}80%{opacity:.6}100%{transform:translate(var(--drift),-640px);opacity:0}}
 @keyframes scan{0%{transform:translateY(0)}100%{transform:translateY(1480px)}}
-@keyframes pulse{0%,100%{fill-opacity:.03}50%{fill-opacity:.11}}
+@keyframes pulse{0%,100%{fill-opacity:.08}50%{fill-opacity:.28}}
 @media (prefers-color-scheme: light){
 .ground{fill:#e7e4df}
 .edge{stop-color:#cfccc6}
 .glow{stop-color:#e37800}
-.grid{stroke:#2a2f35;stroke-opacity:.06}
-.major{stroke:#2a2f35;stroke-opacity:.1}
-.hex{stroke:#b96500;stroke-opacity:.22}
+.grid{stroke:#2a2f35;stroke-opacity:.09}
+.major{stroke:#2a2f35;stroke-opacity:.16}
+.hex{stroke:#b96500;stroke-opacity:.45}
 .lit{fill:#b96500}
 .ember{fill:#c86400}
 .band{stop-color:#b96500}
@@ -145,8 +151,9 @@ export const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 
 </style>
 <defs>
 <radialGradient id="vignette" cx="50%" cy="45%" r="75%"><stop offset="55%" class="edge" stop-opacity="0"/><stop offset="100%" class="edge" stop-opacity=".9"/></radialGradient>
-<radialGradient id="glow" cx="0%" cy="100%" r="60%"><stop offset="0%" class="glow" stop-opacity=".1"/><stop offset="100%" class="glow" stop-opacity="0"/></radialGradient>
-<linearGradient id="band" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" class="band" stop-opacity="0"/><stop offset="50%" class="band" stop-opacity=".05"/><stop offset="100%" class="band" stop-opacity="0"/></linearGradient>
+<radialGradient id="glow" cx="0%" cy="100%" r="60%"><stop offset="0%" class="glow" stop-opacity=".24"/><stop offset="100%" class="glow" stop-opacity="0"/></radialGradient>
+<radialGradient id="glow2" cx="88%" cy="18%" r="35%"><stop offset="0%" class="glow" stop-opacity=".12"/><stop offset="100%" class="glow" stop-opacity="0"/></radialGradient>
+<linearGradient id="band" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" class="band" stop-opacity="0"/><stop offset="50%" class="band" stop-opacity=".1"/><stop offset="100%" class="band" stop-opacity="0"/></linearGradient>
 <pattern id="fine" width="40" height="40" patternUnits="userSpaceOnUse"><path class="grid" d="M40 0H0V40"/></pattern>
 <pattern id="coarse" width="200" height="200" patternUnits="userSpaceOnUse"><path class="major" d="M200 0H0V200"/></pattern>
 </defs>
@@ -154,6 +161,7 @@ export const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 
 <rect width="1600" height="1000" fill="url(#fine)"/>
 <rect width="1600" height="1000" fill="url(#coarse)"/>
 <rect width="1600" height="1000" fill="url(#glow)"/>
+<rect width="1600" height="1000" fill="url(#glow2)"/>
 <path class="hex" d="${honeycomb()}"/>
 <path class="lit" d="${hexagon(HONEY_X + HONEY_R * 1.5, HONEY_Y + HONEY_R * 0.866, HONEY_R)}"/>
 ${embers()}
