@@ -1,0 +1,19 @@
+{
+  "name": "Black Ops III (light)",
+  "base": "light",
+  "overrides": {
+    "claude": "#c25a00",
+    "claudeShimmer": "#e37800",
+    "permission": "#b35300",
+    "permissionShimmer": "#d06a10",
+    "promptBorder": "#c8a07a",
+    "promptBorderShimmer": "#d9893a",
+    "suggestion": "#b35300",
+    "briefLabelClaude": "#c25a00",
+    "userMessageBackground": "#efe8df",
+    "userMessageBackgroundHover": "#e7ddd1",
+    "selectionBg": "#f5d2ad",
+    "rate_limit_fill": "#c25a00",
+    "rate_limit_empty": "#d8d2ca"
+  }
+}
