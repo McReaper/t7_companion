@@ -69,12 +69,18 @@ function hexagon(cx: number, cy: number, r: number): string {
   return `M${points.map(([x, y]) => `${(x ?? 0).toFixed(1)} ${(y ?? 0).toFixed(1)}`).join('L')}Z`
 }
 
+// Down and in from the corner: a wide window crops the scene's top and
+// bottom, and the app's toolbar runs along its top.
+const HONEY_X = 1330
+const HONEY_Y = 175
+const HONEY_R = 22
+
 function honeycomb(): string {
-  const r = 26
+  const r = HONEY_R
   const cells: string[] = []
   for (let col = 0; col < 5; col++) {
     for (let row = 0; row < 4 - (col % 2); row++) {
-      cells.push(hexagon(1380 + col * r * 1.5, 70 + row * r * 1.732 + (col % 2) * r * 0.866, r))
+      cells.push(hexagon(HONEY_X + col * r * 1.5, HONEY_Y + row * r * 1.732 + (col % 2) * r * 0.866, r))
     }
   }
   return cells.join('')
@@ -106,7 +112,7 @@ function embers(): string {
 
 /**
  * The scene behind the conversation: a dark ground with a faint glow, a
- * tactical grid, a honeycomb and HUD brackets at the corners, embers rising
+ * tactical grid, a honeycomb in the top right corner, embers rising
  * along the edges and a slow scan band. Still, for a person who asked for
  * reduced motion, it keeps everything but the band, which rests off screen.
  */
@@ -119,13 +125,11 @@ export const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 
 .major{fill:none;stroke:#9aa3ad;stroke-opacity:.09}
 .hex{fill:none;stroke:${ORANGE};stroke-opacity:.16;stroke-width:1.2}
 .lit{fill:${ORANGE};fill-opacity:.05;animation:pulse 9s ease-in-out infinite}
-.hud{fill:none;stroke:${ORANGE};stroke-opacity:.32;stroke-width:2}
-.tick{fill:none;stroke:#c3bfb8;stroke-opacity:.18;stroke-width:1}
 .ember{fill:#ff9a3c;opacity:.45;animation:rise linear infinite}
 .scan{animation:scan 18s linear infinite}
 .band{stop-color:${ORANGE}}
 @keyframes rise{0%{transform:translate(0,0);opacity:0}12%{opacity:.75}80%{opacity:.4}100%{transform:translate(var(--drift),-520px);opacity:0}}
-@keyframes scan{0%{transform:translateY(0)}100%{transform:translateY(1240px)}}
+@keyframes scan{0%{transform:translateY(0)}100%{transform:translateY(1480px)}}
 @keyframes pulse{0%,100%{fill-opacity:.03}50%{fill-opacity:.11}}
 @media (prefers-color-scheme: light){
 .ground{fill:#e7e4df}
@@ -135,16 +139,14 @@ export const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 
 .major{stroke:#2a2f35;stroke-opacity:.1}
 .hex{stroke:#b96500;stroke-opacity:.22}
 .lit{fill:#b96500}
-.hud{stroke:#b96500;stroke-opacity:.4}
-.tick{stroke:#363a3f;stroke-opacity:.2}
 .ember{fill:#c86400}
 .band{stop-color:#b96500}
 }
 </style>
 <defs>
 <radialGradient id="vignette" cx="50%" cy="45%" r="75%"><stop offset="55%" class="edge" stop-opacity="0"/><stop offset="100%" class="edge" stop-opacity=".9"/></radialGradient>
-<radialGradient id="glow" cx="0%" cy="100%" r="60%"><stop offset="0%" class="glow" stop-opacity=".16"/><stop offset="100%" class="glow" stop-opacity="0"/></radialGradient>
-<linearGradient id="band" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" class="band" stop-opacity="0"/><stop offset="85%" class="band" stop-opacity=".05"/><stop offset="100%" class="band" stop-opacity=".09"/></linearGradient>
+<radialGradient id="glow" cx="0%" cy="100%" r="60%"><stop offset="0%" class="glow" stop-opacity=".1"/><stop offset="100%" class="glow" stop-opacity="0"/></radialGradient>
+<linearGradient id="band" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" class="band" stop-opacity="0"/><stop offset="50%" class="band" stop-opacity=".05"/><stop offset="100%" class="band" stop-opacity="0"/></linearGradient>
 <pattern id="fine" width="40" height="40" patternUnits="userSpaceOnUse"><path class="grid" d="M40 0H0V40"/></pattern>
 <pattern id="coarse" width="200" height="200" patternUnits="userSpaceOnUse"><path class="major" d="M200 0H0V200"/></pattern>
 </defs>
@@ -153,12 +155,9 @@ export const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 
 <rect width="1600" height="1000" fill="url(#coarse)"/>
 <rect width="1600" height="1000" fill="url(#glow)"/>
 <path class="hex" d="${honeycomb()}"/>
-<path class="lit" d="${hexagon(1419, 115, 26)}"/>
-<path class="hud" d="M40 120V40H120M1560 880V960H1480"/>
-<path class="tick" d="M40 140V180M140 40H180M1560 860V820M1460 960H1420"/>
-<path class="tick" d="M56 960H96M56 952V968M1504 40H1544M1544 32V48"/>
+<path class="lit" d="${hexagon(HONEY_X + HONEY_R * 1.5, HONEY_Y + HONEY_R * 0.866, HONEY_R)}"/>
 ${embers()}
-<rect class="scan" y="-140" width="1600" height="140" fill="url(#band)"/>
+<rect class="scan" y="-240" width="1600" height="240" fill="url(#band)"/>
 <rect width="1600" height="1000" fill="url(#vignette)"/>
 </svg>`
 
@@ -169,10 +168,10 @@ const CHAMFER = 'M10 0H64V54L54 64H0V10Z'
 export const STYLE: ThemeStyle = {
   // headings in the orange, spaced like the menus' titles
   Heading: { color: 'text-accent', fontWeight: 'semibold', letterSpacing: 1 },
-  // the person's message: a panel with cut corners, an orange bar down its
-  // left edge, as a selected menu row
+  // the person's message: a panel with cut corners, an orange edge down its
+  // left side and along the cut, as a selected menu row
   UserMessage: {
-    backgroundColor: 'surface-2',
+    backgroundColor: 'surface-3',
     paddingY: 12,
     paddingLeft: 18,
     paddingRight: 14,
@@ -181,9 +180,8 @@ export const STYLE: ThemeStyle = {
         viewBox: 64,
         slice: 16,
         paths: [
-          { d: CHAMFER, color: 'surface-2' },
-          { d: 'M0 12H3V64H0Z', color: 'fill-accent' },
-          { d: 'M0 10L10 0', strokeWidth: 2, color: 'fill-accent' },
+          { d: CHAMFER, color: 'surface-3' },
+          { d: 'M0 10L10 0H13.5L3 10.5V64H0Z', color: 'fill-accent' },
         ],
       },
     },
