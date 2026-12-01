@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { On, ThemeSetArgs } from 'claude-code'
 
 import { checkColors } from './make-colors.js'
-import { DONE, LOGO_OUTLINE, outlineLaps, WORKING } from './terminal-look'
+import { DONE, WORKING } from './terminal-look'
 
 const MOD = 't7kb'
 const NOW = Date.UTC(2026, 10, 29, 14, 0, 0)
@@ -601,18 +601,15 @@ test('the BO3 look redraws the terminal: underlay, welcome, working words, rows,
   expect((await status.find({ type: 'Text', text: /T7 Companion/ }))?.text).toBe('◢ T7 Companion')
   await status.unmount()
 
-  // the underlay's logo, a light running round each panel
+  // the underlay's embers, orange, rising as the steps go by
   const underlay = await site('Underlay')
-  // where the lights' heads are: one a panel, and on a step they move
-  const heads = async () =>
-    (await underlay.findAll({ type: 'Text' })).flatMap((text, i) => (text.props.bold === true ? [i] : []))
-  const before = await heads()
-  expect(before).toHaveLength(3)
-  await clock.advance(400)
-  const after = await heads()
-  expect(after).toHaveLength(3)
-  expect(after).not.toEqual(before)
-  expect((await underlay.findAll({ type: 'Text', text: '┌' })).length).toBeGreaterThan(0)
+  const embers = async () =>
+    (await underlay.findAll({ type: 'Text' })).filter(text => text.props.color === '#e37800').map(text => text.text)
+  expect(await embers()).toHaveLength(20)
+  const tops = async () => (await underlay.findAll({ type: 'Box' })).map(box => box.props.top)
+  const before = await tops()
+  await clock.advance(400 * 7)
+  expect(await tops()).not.toEqual(before)
   await underlay.unmount()
 })
 
@@ -627,15 +624,3 @@ test('the BO3 look turned off leaves the terminal as Claude Code draws it', { op
   }
 })
 
-test("a light runs round each panel of the logo cell by cell, corners and notches too", () => {
-  const laps = outlineLaps()
-  const outline = LOGO_OUTLINE.flatMap((line, row) => [...line].flatMap((ch, col) => (ch === ' ' ? [] : [`${row},${col}`])))
-  expect(laps.flat().map(([row, col]) => `${row},${col}`).sort()).toEqual([...outline].sort())
-  for (const lap of laps) {
-    lap.forEach(([row, col], i) => {
-      const [nextRow, nextCol] = lap[(i + 1) % lap.length] ?? [row, col]
-      // the next cell, the first one after the last, touches this one
-      expect(Math.abs(nextRow - row) + Math.abs(nextCol - col)).toBe(1)
-    })
-  }
-})

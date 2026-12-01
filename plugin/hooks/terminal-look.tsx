@@ -28,65 +28,6 @@ export const LOGO_CIRCUIT = [
   '                   ',
 ] as const
 
-/** Which panel a column of the logo is in: 0, 1 or 2. */
-function panelOf(col: number): number {
-  return col <= 5 ? 0 : col <= 11 ? 1 : 2
-}
-
-// Where each line character of the outline joins its neighbours.
-const JOINS: Record<string, readonly (readonly [number, number])[]> = {
-  '┌': [[0, 1], [1, 0]],
-  '┐': [[0, -1], [1, 0]],
-  '└': [[-1, 0], [0, 1]],
-  '┘': [[-1, 0], [0, -1]],
-  '─': [[0, -1], [0, 1]],
-  '│': [[-1, 0], [1, 0]],
-}
-
-/**
- * Each panel's outline cells in the order a light runs round them: from its
- * top left corner, one joined cell to the next, back to the corner.
- */
-export function outlineLaps(): [number, number][][] {
-  const charAt = (row: number, col: number) => LOGO_OUTLINE[row]?.[col] ?? ' '
-  return [0, 1, 2].map(panel => {
-    const top = LOGO_OUTLINE[0]
-    const first = [...top].findIndex((ch, col) => ch === '┌' && panelOf(col) === panel)
-    const lap: [number, number][] = []
-    let [row, col] = [0, first]
-    let [fromRow, fromCol] = [0, first - 1]
-    do {
-      lap.push([row, col])
-      const exit = (JOINS[charAt(row, col)] ?? []).find(([dr, dc]) => row + dr !== fromRow || col + dc !== fromCol)
-      if (exit === undefined) break
-      ;[fromRow, fromCol] = [row, col]
-      ;[row, col] = [row + exit[0], col + exit[1]]
-    } while ((row !== 0 || col !== first) && lap.length < 200)
-    return lap
-  })
-}
-
-const LAPS = outlineLaps()
-
-/** How bright a logo cell is at `phase`: 2 a light's head, 1 its tail, 0 none. */
-export function glowAt(row: number, col: number, phase: number): 0 | 1 | 2 {
-  const lap = LAPS[panelOf(col)] ?? []
-  const at = lap.findIndex(([r, c]) => r === row && c === col)
-  if (at < 0) return 0
-  // each panel's light runs at its own pace, from its own place
-  const panel = panelOf(col)
-  const head = Math.floor(phase / (panel + 1)) % lap.length
-  const behind = (head - at + lap.length) % lap.length
-  return behind === 0 ? 2 : behind <= 2 ? 1 : 0
-}
-
-/** A light's head draws its cell in heavy lines: it reads by its shape too. */
-const HEAVY: Record<string, string> = { '┌': '┏', '┐': '┓', '└': '┗', '┘': '┛', '─': '━', '│': '┃' }
-
-// The welcome's frame holds the window's first rows: the logo sits below it,
-// halfway down the right edge.
-const BELOW_WELCOME = 10
-
 /** The working line's words while a turn runs, for Claude Code's own. */
 export const WORKING = [
   'Compiling',
@@ -112,14 +53,32 @@ export function pick<T extends string>(words: readonly T[], seed: string): T {
   return words[h % words.length] as T
 }
 
-/** The embers rising at the window's edges: column from the edge, pace, start. */
-const EMBERS: readonly (readonly [number, number, number])[] = [
-  [2, 3, 0],
-  [5, 4, 7],
-  [3, 5, 13],
-  [-3, 3, 4],
-  [-6, 5, 10],
-  [-2, 4, 16],
+/**
+ * The embers rising across the window, thicker at its edges: where across it
+ * (a share of its width), how many steps a row takes, where in its climb it
+ * starts, and which way it drifts.
+ */
+const EMBERS: readonly (readonly [number, number, number, number])[] = [
+  [0.01, 3, 0, 1],
+  [0.03, 4, 21, -1],
+  [0.05, 5, 9, 1],
+  [0.08, 3, 33, -1],
+  [0.11, 6, 14, 1],
+  [0.15, 4, 40, -1],
+  [0.2, 5, 5, 1],
+  [0.27, 6, 27, -1],
+  [0.35, 7, 12, 1],
+  [0.44, 6, 36, -1],
+  [0.52, 7, 2, 1],
+  [0.6, 6, 24, -1],
+  [0.68, 5, 17, 1],
+  [0.75, 6, 31, -1],
+  [0.81, 4, 7, 1],
+  [0.86, 5, 38, -1],
+  [0.9, 3, 19, 1],
+  [0.93, 4, 3, -1],
+  [0.96, 5, 28, 1],
+  [0.98, 3, 11, -1],
 ]
 
 // The build followed and the watch, as register.tsx keeps them: the same
@@ -127,7 +86,7 @@ const EMBERS: readonly (readonly [number, number, number])[] = [
 const followed = atom({ plugin: 't7kb', key: 'build' } as const, null, { shape: 'build-2' })
 const watching = atom({ plugin: 't7kb', key: 'watch' } as const, false)
 
-// The phase the underlay's lights and embers move by, a step each STEP_MS,
+// The phase the underlay's embers move by, a step each STEP_MS,
 // counted while a terminal in its fullscreen layout draws the underlay.
 const glow = atom({ plugin: 't7kb', key: 'glow' } as const, 0)
 const STEP_MS = 400
@@ -159,9 +118,8 @@ async function statusFacts($: EngineInterface): Promise<StatusFacts> {
 export function lookTerminal(on: On, isLookOn: boolean): void {
   if (!isLookOn) return
 
-  // The window's underlay, fullscreen only: a grid of dots, the logo halfway
-  // down the right edge with a light running round each panel, embers at the
-  // edges.
+  // The window's underlay, fullscreen only: a grid of dots, and embers rising
+  // across it, drifting as they go.
   on('ui.render', { component: 'Underlay' }, async ($, e, next) => {
     if (e.plugin !== 't7kb') return next(e)
     startGlow($)
@@ -177,29 +135,17 @@ export function lookTerminal(on: On, isLookOn: boolean): void {
         </Box>,
       )
     }
-    const logo = LOGO_OUTLINE.map((line, row) => (
-      <Box>
-        {[...line].map((ch, col) => {
-          const lit = glowAt(row, col, phase)
-          const inner = LOGO_CIRCUIT[row]?.[col] ?? ' '
-          if (ch === ' ') return <Text color={TERMINAL_ORANGE} dimColor>{inner}</Text>
-          return (
-            <Text color={TERMINAL_ORANGE} bold={lit === 2} dimColor={lit === 0}>
-              {lit === 2 ? (HEAVY[ch] ?? ch) : ch}
-            </Text>
-          )
-        })}
-      </Box>
-    ))
-    const embers = EMBERS.map(([edge, pace, start]) => {
-      const height = Math.max(rows - 2, 1)
-      const climbed = Math.floor((phase + start * pace) / pace) % height
-      const col = edge >= 0 ? edge : columns + edge
-      // bright and round low down, a dim dot as it rises
+    const height = Math.max(rows - 1, 1)
+    const embers = EMBERS.map(([across, pace, start, drift]) => {
+      const climbed = (Math.floor(phase / pace) + start) % height
+      // it sways a cell aside every few rows as it climbs
+      const col = Math.min(columns - 1, Math.max(0, Math.round(across * (columns - 1)) + drift * (Math.floor(climbed / 4) % 2)))
+      // a bright round ember low down, a dim dot high up
+      const isHigh = climbed > height / 2
       return (
         <Box position="absolute" top={rows - 1 - climbed} left={col}>
-          <Text color={TERMINAL_ORANGE} dimColor={climbed > height / 2}>
-            {climbed > height / 3 ? '·' : '•'}
+          <Text color={TERMINAL_ORANGE} dimColor={isHigh}>
+            {climbed < height / 4 ? '•' : '·'}
           </Text>
         </Box>
       )
@@ -207,9 +153,6 @@ export function lookTerminal(on: On, isLookOn: boolean): void {
     return (
       <Box width={columns} height={rows}>
         {grid}
-        <Box position="absolute" top={Math.max(BELOW_WELCOME, Math.floor(rows / 2) - 3)} right={3} flexDirection="column">
-          {logo}
-        </Box>
         {embers}
       </Box>
     )
