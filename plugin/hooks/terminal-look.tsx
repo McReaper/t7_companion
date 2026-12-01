@@ -66,6 +66,13 @@ export function glowAt(row: number, col: number, phase: number): 0 | 1 | 2 {
   return behind === 0 ? 2 : behind <= 2 ? 1 : 0
 }
 
+/** A light's head draws its cell in heavy lines: it reads by its shape too. */
+const HEAVY: Record<string, string> = { '┌': '┏', '┐': '┓', '└': '┗', '┘': '┛', '─': '━', '│': '┃' }
+
+// The welcome's frame holds the window's first rows: the logo sits below it,
+// halfway down the right edge.
+const BELOW_WELCOME = 10
+
 /** The working line's words while a turn runs, for Claude Code's own. */
 export const WORKING = [
   'Compiling',
@@ -138,8 +145,9 @@ async function statusFacts($: EngineInterface): Promise<StatusFacts> {
 export function lookTerminal(on: On, isLookOn: boolean): void {
   if (!isLookOn) return
 
-  // The window's underlay, fullscreen only: a grid of dots, the logo at the
-  // top right with a light running round each panel, embers at the edges.
+  // The window's underlay, fullscreen only: a grid of dots, the logo halfway
+  // down the right edge with a light running round each panel, embers at the
+  // edges.
   on('ui.render', { component: 'Underlay' }, async ($, e, next) => {
     if (e.plugin !== 't7kb') return next(e)
     startGlow($)
@@ -163,7 +171,7 @@ export function lookTerminal(on: On, isLookOn: boolean): void {
           if (ch === ' ') return <Text color={TERMINAL_ORANGE} dimColor>{inner}</Text>
           return (
             <Text color={TERMINAL_ORANGE} bold={lit === 2} dimColor={lit === 0}>
-              {ch}
+              {lit === 2 ? (HEAVY[ch] ?? ch) : ch}
             </Text>
           )
         })}
@@ -185,7 +193,7 @@ export function lookTerminal(on: On, isLookOn: boolean): void {
     return (
       <Box width={columns} height={rows}>
         {grid}
-        <Box position="absolute" top={1} right={3} flexDirection="column">
+        <Box position="absolute" top={Math.max(BELOW_WELCOME, Math.floor(rows / 2) - 3)} right={3} flexDirection="column">
           {logo}
         </Box>
         {embers}
