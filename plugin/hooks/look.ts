@@ -74,6 +74,35 @@ const NODES: readonly (readonly [number, number])[] = [[-24, -8], [-24, 24], [-2
 // each crosses its trace in a third of its period, then waits for the next.
 const PULSES = 12
 
+// A light that moves is a comet: a bright head, and behind it a tail that
+// fades out, drawn as dashes of one path whose heads meet, each longer and
+// fainter than the last. `cycle`: a dash and its gap, in the path's length.
+const COMETS = {
+  pulse: { cycle: 300, tail: [4, 9, 16, 26] },
+  kart: { cycle: 1000, tail: [14, 36, 70, 120] },
+} as const
+const FADE = [1, 0.5, 0.24, 0.1]
+
+function comet(kind: keyof typeof COMETS, d: string, pathLength: number, timing: string): string {
+  return COMETS[kind].tail
+    .map((_, i) => `<path class="${kind} ${kind}${i}" d="${d}" pathLength="${pathLength}" style="${timing}"/>`)
+    .join('')
+}
+
+// Each dash's head starts at the path's start and ends one cycle on; the head
+// sits at its length less the offset.
+function cometRules(): string {
+  return Object.entries(COMETS)
+    .flatMap(([kind, { cycle, tail }]) =>
+      tail.map(
+        (length, i) =>
+          `.${kind}${i}{stroke-dasharray:${length} ${cycle - length};stroke-dashoffset:${length};stroke-opacity:${FADE[i]};animation-name:${kind}${i}}` +
+          `@keyframes ${kind}${i}{0%{stroke-dashoffset:${length}}100%{stroke-dashoffset:${length - cycle}}}`,
+      ),
+    )
+    .join('')
+}
+
 function pulses(): string {
   const traces = TRACES.split('M')
     .filter(d => d !== '')
@@ -83,7 +112,7 @@ function pulses(): string {
   return traces
     .map(
       (d, i) =>
-        `<path class="pulse" d="${d}" pathLength="100" style="animation-duration:${4 + (i % 4)}s;animation-delay:${-((i * 1.7) % 6).toFixed(1)}s"/>`,
+        comet('pulse', d, 100, `animation-duration:${4 + (i % 4)}s;animation-delay:${-((i * 1.7) % 6).toFixed(1)}s`),
     )
     .join('')
 }
@@ -92,7 +121,7 @@ function logo(): string {
   const nodes = NODES.map(([x, y]) => `<circle class="node" cx="${x}" cy="${y}" r="2.6"/>`).join('')
   const outlines = PANELS.flatMap((d, i) => [
     `<path class="track" d="${d}" pathLength="1000"/>`,
-    `<path class="kart" d="${d}" pathLength="1000" style="animation-duration:${7 + i}s;animation-delay:${-i * 2.5}s"/>`,
+    comet('kart', d, 1000, `animation-duration:${7 + i}s;animation-delay:${-i * 2.5}s`),
   ])
   return `<g transform="translate(${LOGO_X} ${LOGO_Y}) scale(.85)"><path class="bed" d="${PANELS.join('')}" filter="url(#soft)"/><path class="bar" d="${PANELS.join('')}"/><g clip-path="url(#panels)"><path class="trace" d="${TRACES}"/>${nodes}<g filter="url(#halo)">${pulses()}</g></g><g filter="url(#halo)">${outlines.join('')}</g></g>`
 }
@@ -147,20 +176,19 @@ export const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 
 .e0{stop-color:${ORANGE};stop-opacity:.8}
 .e1{stop-color:#a84a00;stop-opacity:.3}
 .trace{fill:none;stroke:${ORANGE};stroke-opacity:.26;stroke-width:1.6;stroke-linejoin:round}
-.pulse{fill:none;stroke:#ffc27a;stroke-width:3.2;stroke-linecap:round;stroke-dasharray:18 282;stroke-dashoffset:18;animation:flow linear infinite}
+.pulse{fill:none;stroke:#ffc27a;stroke-width:3.2;stroke-linecap:round;animation-timing-function:linear;animation-iteration-count:infinite}
 .node{fill:#0e1013;stroke:${ORANGE};stroke-opacity:.7;stroke-width:1.4}
 .bar{fill:url(#fill)}
 .f0{stop-color:${ORANGE};stop-opacity:.12}
 .f1{stop-color:${ORANGE};stop-opacity:.02}
 .bed{fill:${ORANGE};opacity:.16}
-.kart{fill:none;stroke:#ffb15c;stroke-opacity:.85;stroke-width:3;stroke-linecap:round;stroke-dasharray:70 930;animation:lap linear infinite}
+.kart{fill:none;stroke:#ffb15c;stroke-width:3;stroke-linecap:round;animation-timing-function:linear;animation-iteration-count:infinite}
+${cometRules()}
 .ember{fill:#ffa04a;opacity:.7;animation:rise linear infinite}
 .scan{animation:scan 18s linear infinite}
 .band{stop-color:${ORANGE}}
 @keyframes rise{0%{transform:translate(0,0);opacity:0}12%{opacity:1}80%{opacity:.6}100%{transform:translate(var(--drift),-640px);opacity:0}}
 @keyframes scan{0%{transform:translateY(0)}100%{transform:translateY(1480px)}}
-@keyframes flow{0%{stroke-dashoffset:18}100%{stroke-dashoffset:-282}}
-@keyframes lap{0%{stroke-dashoffset:1000}100%{stroke-dashoffset:0}}
 @media (prefers-color-scheme: light){
 .g0{stop-color:#efece7}
 .g1{stop-color:#dcd8d1}
@@ -168,15 +196,15 @@ export const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 
 .glow{stop-color:#e37800}
 .grid{stroke:#2a2f35;stroke-opacity:.09}
 .major{stroke:#2a2f35;stroke-opacity:.16}
-.e0{stop-color:#b96500;stop-opacity:.9}
-.e1{stop-color:#b96500;stop-opacity:.45}
-.trace{stroke:#b96500;stroke-opacity:.4}
-.node{fill:#e7e4df;stroke:#b96500}
-.pulse{stroke:#a84300;stroke-width:3.8}
+.e0{stop-color:#c87414;stop-opacity:.6}
+.e1{stop-color:#c87414;stop-opacity:.25}
+.trace{stroke:#c87414;stroke-opacity:.3}
+.node{fill:#ece9e4;stroke:#c87414;stroke-opacity:.55}
+.pulse{stroke:#c25a00;stroke-width:3.6}
 .f0{stop-color:#b96500;stop-opacity:.12}
 .f1{stop-color:#b96500;stop-opacity:.03}
 .bed{fill:#e37800;opacity:.14}
-.kart{stroke:#c25a00;stroke-opacity:1}
+.kart{stroke:#d06400}
 .ember{fill:#c86400}
 .band{stop-color:#b96500}
 }
