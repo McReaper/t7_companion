@@ -2,6 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { On, ThemeSetArgs } from 'claude-code'
 
 import { checkColors } from './make-colors.js'
+import { DONE, WORKING } from './terminal-look'
 
 const MOD = 't7kb'
 const NOW = Date.UTC(2026, 10, 29, 14, 0, 0)
@@ -536,4 +537,92 @@ test('the BO3 look turned off sets none, and takes away the one it set', { optio
   expect(logs).toEqual([])
   expect(seen.cleared).toBe(1)
   expect(stored.value).toBe(false)
+})
+
+// Each terminal site with Claude Code's own drawing beneath: the engine's
+// words, so a test sees what the mod handed on.
+function engineRows(on: On) {
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    const props = e.props as { word?: string; text?: string; source?: string }
+    return <Text>{`${e.component}|${props.word ?? props.text ?? props.source ?? ''}`}</Text>
+  })
+}
+
+const SITES = {
+  Welcome: { version: '2.1.332', model: 'Opus 5.5', plan: 'Claude Pro', cwd: 'D:/BO3', agent: null, isLive: true },
+  Spinner: { word: 'Sauteing', message: null, suffix: '…', mode: 'thinking' },
+  TurnDuration: { word: 'Baked', durationMs: 3000 },
+  UserMessage: { text: 'build zm_mymap', origin: { kind: 'composer' }, isExpanded: false },
+  AssistantMessage: { text: 'Built.', isFirstOfReply: true },
+  CodeBlock: { language: 'gsc', source: 'level thread main();', isClosed: true },
+  StatusLine: { text: null, isManaged: false, isWorking: false, maxRows: 3, columns: 100 },
+  Underlay: { columns: 120, rows: 40, isWorking: false, view: {} },
+} as const
+
+test('the BO3 look redraws the terminal: underlay, welcome, working words, rows, code and status', async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  engineRows(on)
+  const site = (component: keyof typeof SITES) =>
+    $.ui.mount({ plugin: MOD, surface: 'terminal', component, props: SITES[component] } as never)
+
+  const welcome = await site('Welcome')
+  expect(await welcome.find({ type: 'Text', text: 'T7 Companion' })).toBeTruthy()
+  expect(await welcome.find({ type: 'Text', text: 'Claude Code v2.1.332' })).toBeTruthy()
+  await welcome.unmount()
+
+  // Claude Code's words give way to BO3's, the same for the same word
+  const spinner = await site('Spinner')
+  const word = (await spinner.find({ type: 'Text', text: /^Spinner\|/ }))?.text.split('|')[1]
+  expect(WORKING).toContain(word)
+  await spinner.unmount()
+  const turn = await site('TurnDuration')
+  expect(DONE).toContain((await turn.find({ type: 'Text', text: /^TurnDuration\|/ }))?.text.split('|')[1])
+  await turn.unmount()
+
+  // the person's prompt keeps its row, beside a solid orange bar
+  const prompt = await site('UserMessage')
+  expect(await prompt.find({ type: 'Text', text: 'UserMessage|build zm_mymap' })).toBeTruthy()
+  expect((await prompt.findAll({ type: 'Box' })).some(box => box.props.backgroundColor === '#e37800')).toBe(true)
+  await prompt.unmount()
+
+  const reply = await site('AssistantMessage')
+  expect(await reply.find({ type: 'Text', text: '┌' })).toBeTruthy()
+  expect(await reply.find({ type: 'Text', text: '┘' })).toBeTruthy()
+  await reply.unmount()
+
+  // a code block between two rules, its lines left alone
+  const code = await site('CodeBlock')
+  expect(await code.find({ type: 'Text', text: /^╱─ gsc ─+$/ })).toBeTruthy()
+  expect(await code.find({ type: 'Text', text: 'CodeBlock|level thread main();' })).toBeTruthy()
+  await code.unmount()
+
+  const status = await site('StatusLine')
+  expect((await status.find({ type: 'Text', text: /T7 Companion/ }))?.text).toBe('◢ T7 Companion')
+  await status.unmount()
+
+  // the underlay's logo, a light running round each panel
+  const underlay = await site('Underlay')
+  // where the lights' heads are: one a panel, and on a step they move
+  const heads = async () =>
+    (await underlay.findAll({ type: 'Text' })).flatMap((text, i) => (text.props.bold === true ? [i] : []))
+  const before = await heads()
+  expect(before).toHaveLength(3)
+  await clock.advance(400)
+  const after = await heads()
+  expect(after).toHaveLength(3)
+  expect(after).not.toEqual(before)
+  expect((await underlay.findAll({ type: 'Text', text: '┌' })).length).toBeGreaterThan(0)
+  await underlay.unmount()
+})
+
+test('the BO3 look turned off leaves the terminal as Claude Code draws it', { options: { bo3_look: false } }, async ($, on) => {
+  engineRows(on)
+  for (const component of ['Spinner', 'TurnDuration', 'UserMessage'] as const) {
+    const ui = await $.ui.mount({ plugin: MOD, surface: 'terminal', component, props: SITES[component] } as never)
+    const [only, ...more] = await ui.findAll({ type: 'Text' })
+    expect(more).toEqual([])
+    expect(only?.text).toBe(`${component}|${component === 'UserMessage' ? 'build zm_mymap' : SITES[component].word}`)
+    await ui.unmount()
+  }
 })
