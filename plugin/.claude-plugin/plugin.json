@@ -13,6 +13,9 @@
     "claude-code": ">=2.1.332"
   },
   "types": "./types/index.d.ts",
+  "experimental": {
+    "themes": "./themes/"
+  },
   "userConfig": {
     "vector_index": {
       "type": "boolean",

@@ -1,0 +1,22 @@
+{
+  "name": "Black Ops III",
+  "base": "dark",
+  "overrides": {
+    "claude": "#f7861c",
+    "claudeShimmer": "#ffb15c",
+    "permission": "#f7861c",
+    "permissionShimmer": "#ffb15c",
+    "promptBorder": "#9a5a1c",
+    "promptBorderShimmer": "#d07a2a",
+    "suggestion": "#ffa04a",
+    "subtle": "#4a4f57",
+    "inactive": "#8f949c",
+    "inactiveShimmer": "#b3b8bf",
+    "briefLabelClaude": "#f7861c",
+    "userMessageBackground": "#1f1b17",
+    "userMessageBackgroundHover": "#29231d",
+    "selectionBg": "#5a3410",
+    "rate_limit_fill": "#f7861c",
+    "rate_limit_empty": "#3a3f46"
+  }
+}
