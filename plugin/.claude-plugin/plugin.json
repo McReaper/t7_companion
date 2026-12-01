@@ -19,6 +19,12 @@
       "title": "Keep the search vectors in memory",
       "description": "On: each search answers at once, and the server holds about 650 MB while in use. Off, for a machine short of memory: each search reads the vectors from the database, about 2 s, with no extra memory.",
       "default": true
+    },
+    "bo3_look": {
+      "type": "boolean",
+      "title": "BO3 look",
+      "description": "Black Ops III's colors: the whole look in the desktop and mobile apps, and the orange build bar in the terminal. Off: Claude Code's own.",
+      "default": true
     }
   }
 }
