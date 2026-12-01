@@ -94,7 +94,7 @@ function logo(): string {
     `<path class="track" d="${d}" pathLength="1000"/>`,
     `<path class="kart" d="${d}" pathLength="1000" style="animation-duration:${7 + i}s;animation-delay:${-i * 2.5}s"/>`,
   ])
-  return `<g transform="translate(${LOGO_X} ${LOGO_Y}) scale(.85)"><path class="bar" d="${PANELS.join('')}"/><g clip-path="url(#panels)"><path class="trace" d="${TRACES}"/>${nodes}<g filter="url(#halo)">${pulses()}</g></g><g filter="url(#halo)">${outlines.join('')}</g></g>`
+  return `<g transform="translate(${LOGO_X} ${LOGO_Y}) scale(.85)"><path class="bed" d="${PANELS.join('')}" filter="url(#soft)"/><path class="bar" d="${PANELS.join('')}"/><g clip-path="url(#panels)"><path class="trace" d="${TRACES}"/>${nodes}<g filter="url(#halo)">${pulses()}</g></g><g filter="url(#halo)">${outlines.join('')}</g></g>`
 }
 
 // Embers rise along both edges, away from the words in the middle: x, y, size,
@@ -136,17 +136,24 @@ function embers(): string {
  */
 export const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
 <style>
-.ground{fill:#0e1013}
+.ground{fill:url(#ground)}
+.g0{stop-color:#181b20}
+.g1{stop-color:#0b0d10}
 .edge{stop-color:#050607}
 .glow{stop-color:${ORANGE}}
-.grid{fill:none;stroke:#9aa3ad;stroke-opacity:.08}
-.major{fill:none;stroke:#9aa3ad;stroke-opacity:.16}
-.track{fill:none;stroke:${ORANGE};stroke-opacity:.7;stroke-width:3;stroke-linejoin:miter}
-.trace{fill:none;stroke:${ORANGE};stroke-opacity:.35;stroke-width:1.6;stroke-linejoin:round}
+.grid{fill:none;stroke:#9aa3ad;stroke-opacity:.06}
+.major{fill:none;stroke:#9aa3ad;stroke-opacity:.12}
+.track{fill:none;stroke:url(#edge);stroke-width:3;stroke-linejoin:miter}
+.e0{stop-color:${ORANGE};stop-opacity:.8}
+.e1{stop-color:#a84a00;stop-opacity:.3}
+.trace{fill:none;stroke:${ORANGE};stroke-opacity:.26;stroke-width:1.6;stroke-linejoin:round}
 .pulse{fill:none;stroke:#ffc27a;stroke-width:3.2;stroke-linecap:round;stroke-dasharray:18 282;stroke-dashoffset:18;animation:flow linear infinite}
 .node{fill:#0e1013;stroke:${ORANGE};stroke-opacity:.7;stroke-width:1.4}
-.bar{fill:${ORANGE};fill-opacity:.07}
-.kart{fill:none;stroke:#ffb15c;stroke-width:3;stroke-linecap:round;stroke-dasharray:70 930;animation:lap linear infinite}
+.bar{fill:url(#fill)}
+.f0{stop-color:${ORANGE};stop-opacity:.12}
+.f1{stop-color:${ORANGE};stop-opacity:.02}
+.bed{fill:${ORANGE};opacity:.16}
+.kart{fill:none;stroke:#ffb15c;stroke-opacity:.85;stroke-width:3;stroke-linecap:round;stroke-dasharray:70 930;animation:lap linear infinite}
 .ember{fill:#ffa04a;opacity:.7;animation:rise linear infinite}
 .scan{animation:scan 18s linear infinite}
 .band{stop-color:${ORANGE}}
@@ -155,27 +162,35 @@ export const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 
 @keyframes flow{0%{stroke-dashoffset:18}100%{stroke-dashoffset:-282}}
 @keyframes lap{0%{stroke-dashoffset:1000}100%{stroke-dashoffset:0}}
 @media (prefers-color-scheme: light){
-.ground{fill:#e7e4df}
+.g0{stop-color:#efece7}
+.g1{stop-color:#dcd8d1}
 .edge{stop-color:#cfccc6}
 .glow{stop-color:#e37800}
 .grid{stroke:#2a2f35;stroke-opacity:.09}
 .major{stroke:#2a2f35;stroke-opacity:.16}
-.track{stroke:#b96500;stroke-opacity:.75}
+.e0{stop-color:#b96500;stop-opacity:.9}
+.e1{stop-color:#b96500;stop-opacity:.45}
 .trace{stroke:#b96500;stroke-opacity:.4}
 .node{fill:#e7e4df;stroke:#b96500}
-.pulse{stroke:#e37800}
-.bar{fill:#b96500;fill-opacity:.08}
-.kart{stroke:#e37800}
+.pulse{stroke:#a84300;stroke-width:3.8}
+.f0{stop-color:#b96500;stop-opacity:.12}
+.f1{stop-color:#b96500;stop-opacity:.03}
+.bed{fill:#e37800;opacity:.14}
+.kart{stroke:#c25a00;stroke-opacity:1}
 .ember{fill:#c86400}
 .band{stop-color:#b96500}
 }
 </style>
 <defs>
-<radialGradient id="vignette" cx="50%" cy="45%" r="75%"><stop offset="55%" class="edge" stop-opacity="0"/><stop offset="100%" class="edge" stop-opacity=".9"/></radialGradient>
+<radialGradient id="ground" cx="55%" cy="40%" r="80%"><stop offset="0%" class="g0"/><stop offset="100%" class="g1"/></radialGradient>
+<radialGradient id="vignette" cx="50%" cy="45%" r="75%"><stop offset="45%" class="edge" stop-opacity="0"/><stop offset="100%" class="edge" stop-opacity=".55"/></radialGradient>
+<linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" class="e0"/><stop offset="100%" class="e1"/></linearGradient>
+<linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" class="f0"/><stop offset="100%" class="f1"/></linearGradient>
 <radialGradient id="glow" cx="0%" cy="100%" r="60%"><stop offset="0%" class="glow" stop-opacity=".24"/><stop offset="100%" class="glow" stop-opacity="0"/></radialGradient>
-<radialGradient id="glow2" cx="89%" cy="24%" r="30%"><stop offset="0%" class="glow" stop-opacity=".12"/><stop offset="100%" class="glow" stop-opacity="0"/></radialGradient>
+<radialGradient id="glow2" cx="89%" cy="24%" r="34%"><stop offset="0%" class="glow" stop-opacity=".16"/><stop offset="45%" class="glow" stop-opacity=".06"/><stop offset="100%" class="glow" stop-opacity="0"/></radialGradient>
 <linearGradient id="band" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" class="band" stop-opacity="0"/><stop offset="50%" class="band" stop-opacity=".1"/><stop offset="100%" class="band" stop-opacity="0"/></linearGradient>
-<filter id="halo" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur in="SourceGraphic" stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="halo" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur in="SourceGraphic" stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="16"/></filter>
 <clipPath id="panels"><path d="${PANELS.join('')}"/></clipPath>
 <pattern id="fine" width="40" height="40" patternUnits="userSpaceOnUse"><path class="grid" d="M40 0H0V40"/></pattern>
 <pattern id="coarse" width="200" height="200" patternUnits="userSpaceOnUse"><path class="major" d="M200 0H0V200"/></pattern>
