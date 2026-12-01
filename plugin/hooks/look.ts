@@ -1,9 +1,9 @@
-import type { ThemeSetArgs, ThemeStyle } from 'claude-code'
+﻿import type { ThemeSetArgs, ThemeStyle } from 'claude-code'
 
 import { makeColors } from './make-colors.js'
 
 // The look of Black Ops III's menus: dark gunmetal, an orange that marks what
-// is selected, corners cut at 45°, a tactical grid and embers. Light mode is the
+// is selected, corners cut at 45Â°, a tactical grid and embers. Light mode is the
 // same kit by day: grey concrete, a burnt orange.
 
 /** The orange of the menus, as the colors' accent seeds it. */
@@ -55,30 +55,28 @@ const { theme, problems } = makeColors({
 /** A line that would stop the desktop app painting the colors, if any. */
 export const UNPAINTED = problems.find(line => line.startsWith("Desktop won't paint")) ?? null
 
-// The emblem in the top right corner, our own: a III of three slanted bars in
-// a frame with cut corners. Lights run round each outline, as karts round a
-// track: two on the frame, one on each bar.
-const EMBLEM_X = 1335
-const EMBLEM_Y = 150
-const FRAME = 'M28 0H192L220 28V192L192 220H28L0 192V28Z'
-const BARS = [
-  'M35 172L65 48H95L65 172Z',
-  'M80 172L110 48H140L110 172Z',
-  'M125 172L155 48H185L155 172Z',
-] // in the frame's own units
+// T7 Companion's logo in the top right corner, as docs/media/logo.svg draws it
+// in a 256-unit square: three panels, the outer two notched like the menus'
+// frames, and a circuit traced across them. Lights run round each panel's
+// outline, as karts round a track.
+const LOGO_X = 1308
+const LOGO_Y = 125
+const PANELS = [
+  'M38 30L98 30L98 226L38 226L38 196L48 184L48 72L38 60Z',
+  'M106 30L150 30L150 226L106 226Z',
+  'M158 30L218 30L218 60L208 72L208 184L218 196L218 226L158 226Z',
+]
+const TRACES =
+  'M96 272L24 272L-24 224M240 168L216 144L192 144L96 48L72 48L8 -16M-16 112L40 56L40 40M112 120L144 120M184 48L216 48L264 0L264 -24M72 184L88 200L128 200L200 272M104 240L120 256L120 280M152 152L128 152L104 176L88 176L24 112M168 24L136 -8L112 -8L104 -16M24 24L0 24L-16 40L-16 64L-8 72M72 136L32 96M16 152L0 152L-24 128M240 120L200 120M232 72L280 24M144 40L184 80L200 80L224 104M8 216L24 200L64 200M272 128L272 160L280 168M96 80L64 80L56 88M160 256L144 240L128 240M24 168L56 168M264 232L248 232L224 256L208 256M224 216L264 176M144 -24L176 -24L208 8L192 24L184 24M104 24L56 -24M160 208L176 208L208 240M64 256L40 256L16 232M88 224L112 224L120 216M280 56L240 96M232 280L264 248M72 104L112 104M8 280L-24 280M64 8L32 -24M168 176L184 192L224 192L232 184M280 80L280 112M8 184L-16 208L-24 208M208 32L232 8L232 -16L224 -24M-24 -8L-24 24M152 80L184 112M216 168L192 168L176 152L168 152M144 136L120 136L104 152L88 152M96 256L56 216M152 184L120 184M248 216L280 184M-24 168L8 168M256 144L256 104M112 8L128 24L128 56'
+const NODES: readonly (readonly [number, number])[] = [[-24, -8], [-24, 24], [-24, 128], [-24, 168], [-24, 208], [-24, 224], [-24, 280], [-16, 112], [-8, 72], [8, -16], [8, 168], [8, 184], [8, 216], [8, 280], [16, 152], [16, 232], [24, 24], [24, 112], [24, 168], [32, -24], [32, 96], [40, 40], [56, -24], [56, 88], [56, 168], [56, 216], [64, 8], [64, 200], [64, 256], [72, 104], [72, 136], [72, 184], [88, 152], [88, 224], [96, 80], [96, 256], [96, 272], [104, -16], [104, 24], [104, 240], [112, 8], [112, 104], [112, 120], [120, 184], [120, 216], [120, 280], [128, 56], [128, 240], [144, -24], [144, 40], [144, 120], [144, 136], [152, 80], [152, 152], [152, 184], [160, 208], [160, 256], [168, 24], [168, 152], [168, 176], [184, 24], [184, 48], [184, 112], [200, 120], [200, 272], [208, 32], [208, 240], [208, 256], [216, 168], [224, -24], [224, 104], [224, 216], [232, 72], [232, 184], [232, 280], [240, 96], [240, 120], [240, 168], [248, 216], [256, 104], [256, 144], [264, -24], [264, 176], [264, 232], [264, 248], [272, 128], [280, 24], [280, 56], [280, 80], [280, 112], [280, 168], [280, 184]]
 
-function emblem(): string {
-  const lights = [
-    `<path class="track" d="${FRAME}" pathLength="1000"/>`,
-    `<path class="kart" d="${FRAME}" pathLength="1000" style="animation-duration:9s"/>`,
-    `<path class="kart" d="${FRAME}" pathLength="1000" style="animation-duration:9s;animation-delay:-4.5s"/>`,
-    ...BARS.flatMap((d, i) => [
-      `<path class="bar" d="${d}"/>`,
-      `<path class="track" d="${d}" pathLength="1000"/>`,
-      `<path class="kart" d="${d}" pathLength="1000" style="animation-duration:${6 + i}s;animation-delay:${-i * 2}s"/>`,
-    ]),
-  ]
-  return `<g transform="translate(${EMBLEM_X} ${EMBLEM_Y}) scale(.9)" filter="url(#halo)">${lights.join('')}</g>`
+function logo(): string {
+  const nodes = NODES.map(([x, y]) => `<circle class="node" cx="${x}" cy="${y}" r="2.6"/>`).join('')
+  const outlines = PANELS.flatMap((d, i) => [
+    `<path class="track" d="${d}" pathLength="1000"/>`,
+    `<path class="kart" d="${d}" pathLength="1000" style="animation-duration:${7 + i}s;animation-delay:${-i * 2.5}s"/>`,
+  ])
+  return `<g transform="translate(${LOGO_X} ${LOGO_Y}) scale(.85)"><path class="bar" d="${PANELS.join('')}"/><g clip-path="url(#panels)"><path class="trace" d="${TRACES}"/>${nodes}</g><g filter="url(#halo)">${outlines.join('')}</g></g>`
 }
 
 // Embers rise along both edges, away from the words in the middle: x, y, size,
@@ -113,8 +111,8 @@ function embers(): string {
 
 /**
  * The scene behind the conversation: a dark ground with a faint glow, a
- * tactical grid, an emblem in the top right corner with lights running
- * round it, embers rising
+ * tactical grid, T7 Companion's logo in the top right corner with lights
+ * running round its panels, embers rising
  * along the edges and a slow scan band. Still, for a person who asked for
  * reduced motion, it keeps everything but the band, which rests off screen.
  */
@@ -125,7 +123,9 @@ export const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 
 .glow{stop-color:${ORANGE}}
 .grid{fill:none;stroke:#9aa3ad;stroke-opacity:.08}
 .major{fill:none;stroke:#9aa3ad;stroke-opacity:.16}
-.track{fill:none;stroke:${ORANGE};stroke-opacity:.3;stroke-width:1.5}
+.track{fill:none;stroke:${ORANGE};stroke-opacity:.7;stroke-width:3;stroke-linejoin:miter}
+.trace{fill:none;stroke:${ORANGE};stroke-opacity:.35;stroke-width:1.6;stroke-linejoin:round}
+.node{fill:#0e1013;stroke:${ORANGE};stroke-opacity:.7;stroke-width:1.4}
 .bar{fill:${ORANGE};fill-opacity:.07}
 .kart{fill:none;stroke:#ffb15c;stroke-width:3;stroke-linecap:round;stroke-dasharray:70 930;animation:lap linear infinite}
 .ember{fill:#ffa04a;opacity:.7;animation:rise linear infinite}
@@ -140,7 +140,9 @@ export const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 
 .glow{stop-color:#e37800}
 .grid{stroke:#2a2f35;stroke-opacity:.09}
 .major{stroke:#2a2f35;stroke-opacity:.16}
-.track{stroke:#b96500;stroke-opacity:.4}
+.track{stroke:#b96500;stroke-opacity:.75}
+.trace{stroke:#b96500;stroke-opacity:.4}
+.node{fill:#e7e4df;stroke:#b96500}
 .bar{fill:#b96500;fill-opacity:.08}
 .kart{stroke:#e37800}
 .ember{fill:#c86400}
@@ -150,9 +152,10 @@ export const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 
 <defs>
 <radialGradient id="vignette" cx="50%" cy="45%" r="75%"><stop offset="55%" class="edge" stop-opacity="0"/><stop offset="100%" class="edge" stop-opacity=".9"/></radialGradient>
 <radialGradient id="glow" cx="0%" cy="100%" r="60%"><stop offset="0%" class="glow" stop-opacity=".24"/><stop offset="100%" class="glow" stop-opacity="0"/></radialGradient>
-<radialGradient id="glow2" cx="91%" cy="25%" r="30%"><stop offset="0%" class="glow" stop-opacity=".12"/><stop offset="100%" class="glow" stop-opacity="0"/></radialGradient>
+<radialGradient id="glow2" cx="89%" cy="24%" r="30%"><stop offset="0%" class="glow" stop-opacity=".12"/><stop offset="100%" class="glow" stop-opacity="0"/></radialGradient>
 <linearGradient id="band" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" class="band" stop-opacity="0"/><stop offset="50%" class="band" stop-opacity=".1"/><stop offset="100%" class="band" stop-opacity="0"/></linearGradient>
 <filter id="halo" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur in="SourceGraphic" stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<clipPath id="panels"><path d="${PANELS.join('')}"/></clipPath>
 <pattern id="fine" width="40" height="40" patternUnits="userSpaceOnUse"><path class="grid" d="M40 0H0V40"/></pattern>
 <pattern id="coarse" width="200" height="200" patternUnits="userSpaceOnUse"><path class="major" d="M200 0H0V200"/></pattern>
 </defs>
@@ -161,7 +164,7 @@ export const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 
 <rect width="1600" height="1000" fill="url(#coarse)"/>
 <rect width="1600" height="1000" fill="url(#glow)"/>
 <rect width="1600" height="1000" fill="url(#glow2)"/>
-${emblem()}
+${logo()}
 ${embers()}
 <rect class="scan" y="-240" width="1600" height="240" fill="url(#band)"/>
 <rect width="1600" height="1000" fill="url(#vignette)"/>
