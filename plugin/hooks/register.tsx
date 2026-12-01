@@ -20,6 +20,7 @@ import {
   versionOf,
 } from './build'
 import type { BuildState } from './build'
+import { LOOK, ORANGE, PLAIN_LOOK, SCENE, SCENE_NAME, TERMINAL_ORANGE, UNPAINTED } from './look'
 import { GAME_TOOL, TEXT_EDIT_TOOL, WAKE, endedBuild, isGameSkill, mapEditAdvice, splitLines, watchMessage } from './watch'
 
 const POLL_MS = 3000
@@ -46,6 +47,9 @@ const tick = atom({ plugin: 't7kb', key: 'tick' } as const, 0)
 const watching = atom({ plugin: 't7kb', key: 'watch' } as const, false)
 // t7kb's tools come from the plugin's server and from one added by hand.
 const twice = atom({ plugin: 't7kb', key: 'twice' } as const, false)
+// Whether this session wears the BO3 look this plugin set: turned off, the
+// look it set is taken away, and nobody else's.
+const looking = atom({ plugin: 't7kb', key: 'look' } as const, false)
 
 type BuildArgs = { name?: unknown; status?: unknown; wait?: unknown; mod?: unknown; tools_path?: unknown }
 
@@ -234,6 +238,31 @@ async function checkTwice($: EngineInterface): Promise<void> {
   }
 }
 
+// The BO3 look, which the desktop and mobile apps draw; the terminal draws
+// none, and shows it on the build bar alone.
+async function applyLook($: EngineInterface, isOn: boolean): Promise<void> {
+  try {
+    if (!isOn) {
+      if (await read($, looking)) {
+        await $.theme.clear()
+        await update($, looking, () => false)
+      }
+      return
+    }
+    if (UNPAINTED !== null) $.ui.log(`BO3 look: ${UNPAINTED}`, { to: 'debug' })
+    try {
+      await $.theme.set(LOOK)
+    } catch (err) {
+      // a build that doesn't take the conversation's style: the rest of it
+      $.ui.log(`BO3 look without its style: ${String(err)}`, { to: 'debug' })
+      await $.theme.set(PLAIN_LOOK)
+    }
+    await update($, looking, () => true)
+  } catch (err) {
+    $.ui.log(`BO3 look not set: ${String(err)}`, { to: 'debug' })
+  }
+}
+
 async function start($: EngineInterface): Promise<void> {
   // drawn above the prompt, not as Claude Code's pinned status line, which
   // shows the plugin's id before it
@@ -246,11 +275,22 @@ async function start($: EngineInterface): Promise<void> {
   await checkTwice($)
 }
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  const isLookOn = options.bo3_look !== false
+
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     void start($)
+    void applyLook($, isLookOn)
     return started
+  })
+
+  // The look's scene, behind the conversation in the desktop and mobile apps.
+  on('ui.render', { component: 'Backdrop' }, ($, e, next) => {
+    if (e.props.plugin !== 't7kb' || e.props.scene !== SCENE_NAME) return next(e)
+    if (e.surface !== 'desktop' && e.surface !== 'mobile') return next(e)
+    const { Svg } = $.ui.resolve(e)
+    return <Svg source={SCENE} alt="A dark tactical grid with embers rising along its edges" />
   })
 
   on('tool.call', { tool: BUILD_TOOL }, async ($, e, next) => {
@@ -381,9 +421,15 @@ export const register: Register = on => {
         const { Progress } = $.ui.resolve(e)
         rows.push(
           total === 0 ? (
-            <Progress label={label} color="claude" />
+            <Progress label={label} color={isLookOn ? ORANGE : 'claude'} />
           ) : (
-            <Progress label={label} value={done} max={total} valueText={suffix.trim()} color="claude" />
+            <Progress
+              label={label}
+              value={done}
+              max={total}
+              valueText={suffix.trim()}
+              color={isLookOn ? ORANGE : 'claude'}
+            />
           ),
         )
         return rows.length === 1 && rows[0] !== undefined ? rows[0] : <Box flexDirection="column">{rows}</Box>
@@ -393,6 +439,10 @@ export const register: Register = on => {
       const width = Math.max(MIN_BAR_CELLS, e.props.bodyColumns - label.length - '  '.length - suffix.length)
       const cells = barCells(b, width)
       const comet = cometAt(cells.running, phase)
+      // the BO3 look: the menus' orange, done and running alike, told apart by
+      // their shade as ever
+      const doneColor = isLookOn ? TERMINAL_ORANGE : 'success'
+      const runColor = isLookOn ? TERMINAL_ORANGE : 'claude'
       rows.push(
         <Box>
           <Text bold>{label}</Text>
@@ -400,10 +450,10 @@ export const register: Register = on => {
           {/* cells of one height, told apart by their shade, so the bar reads
               without its colors: done is solid, the running stage medium with a
               denser comet sweeping it, what is to come light */}
-          <Text color="success">{'█'.repeat(cells.done)}</Text>
-          <Text color="claude">{'▒'.repeat(comet.before)}</Text>
-          <Text color="claude">{comet.comet}</Text>
-          <Text color="claude">{'▒'.repeat(comet.after)}</Text>
+          <Text color={doneColor}>{'█'.repeat(cells.done)}</Text>
+          <Text color={runColor}>{'▒'.repeat(comet.before)}</Text>
+          <Text color={runColor}>{comet.comet}</Text>
+          <Text color={runColor}>{'▒'.repeat(comet.after)}</Text>
           <Text dimColor>{'░'.repeat(cells.planned)}</Text>
           {suffix !== '' && <Text dimColor>{suffix}</Text>}
         </Box>,

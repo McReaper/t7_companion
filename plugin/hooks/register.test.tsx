@@ -1,4 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
+import type { On, ThemeSetArgs } from 'claude-code'
+
+import { checkColors } from './make-colors.js'
 
 const MOD = 't7kb'
 const NOW = Date.UTC(2026, 10, 29, 14, 0, 0)
@@ -442,4 +445,95 @@ test('a map edited as text is not refused: the agent is told of map_edit, once p
   expect((await edit('d:\\BO3\\map_source\\zm\\ZM_MYMAP.map')).context).toBeUndefined()
   // any other file: nothing said
   expect((await edit('D:/BO3/usermaps/zm_mymap/scripts/zm/zm_mymap.gsc')).context).toBeUndefined()
+})
+
+const BACKDROP = {
+  plugin: MOD,
+  component: 'Backdrop',
+  props: { scene: 'bo3', plugin: MOD, glass: { blur: 14, opacity: 0.72 } },
+} as const
+
+// Stands for the engine's theme: keeps what the mod set and cleared.
+function themes(on: On) {
+  const seen: { set: ThemeSetArgs[]; cleared: number } = { set: [], cleared: 0 }
+  on('theme.set', (_, e) => {
+    seen.set.push(e)
+    return { value: { isDrawn: true, requestId: 'look' } }
+  })
+  on('theme.clear', () => {
+    seen.cleared += 1
+    return { value: { isDrawn: true, requestId: 'look' } }
+  })
+  return seen
+}
+
+test('the BO3 look is set as the session starts, its scene drawn in the apps, its bar orange in the terminal', async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  mock.env(on, { LOCALAPPDATA: 'C:\Users\me\AppData\Local' })
+  on('process.run', (_, e) => ran(e.argv[1] === '--version' ? 't7kb version 4.3.0\n' : JSON.stringify(RUNNING)))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('tool.call', () => ({ result: { content: 'build started' } }))
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+  const seen = themes(on)
+
+  await $.session.start({ cwd: 'd:/bo3', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  expect(seen.set.length).toBe(1)
+  const look = seen.set[0]
+  expect(look?.backdrop).toEqual({ scene: 'bo3', glass: { blur: 14, opacity: 0.72 } })
+  expect(look?.style?.UserMessage).toBeTruthy()
+  // every color is one the apps paint: a wrong name paints nothing, silently
+  const unpainted = checkColors(look?.colors).filter(
+    line => line.startsWith("Desktop won't paint") || !/ \d+(\.\d+)?:1 /.test(line),
+  )
+  expect(unpainted).toEqual([])
+
+  for (const surface of ['desktop', 'mobile'] as const) {
+    const ui = await $.ui.mount({ ...BACKDROP, surface })
+    expect(await ui.find({ type: 'Svg' })).toBeTruthy()
+    await ui.unmount()
+  }
+  // another plugin's scene is left to it
+  const other = await $.ui.mount({ ...BACKDROP, props: { ...BACKDROP.props, plugin: 'tide' }, surface: 'desktop' })
+  expect(await other.find({ type: 'Svg' })).toBeFalsy()
+  await other.unmount()
+
+  await $.tool.call({ tool: 'mcp__plugin_t7kb_t7kb__build', name: 'zm_mymap' } as never)
+  await clock.advance(6000)
+  const bar = await $.ui.mount({ ...ABOVE, surface: 'terminal' })
+  expect((await bar.find({ type: 'Text', text: /^█+$/ }))?.props.color).toBe('#e37800')
+  expect((await bar.find({ type: 'Text', text: /^░+$/ }))?.props.dimColor).toBe(true)
+  await bar.unmount()
+})
+
+test('the BO3 look turned off sets none, and takes away the one it set', { options: { bo3_look: false } }, async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  mock.env(on, { LOCALAPPDATA: 'C:\Users\me\AppData\Local' })
+  on('process.run', () => ran('t7kb version 4.3.0\n'))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  // before the setting was turned off, the session wore the look
+  let stored = { value: true as unknown, version: 1 }
+  on('state.get', (_, e, next) => (e.key === 'look' ? { value: stored } : next(e)))
+  on('state.set', (_, e, next) => {
+    if (e.key !== 'look') return next(e)
+    if (e.ifVersion !== undefined && e.ifVersion !== stored.version) return { value: { isSet: false, version: stored.version } }
+    stored = { value: e.value, version: stored.version + 1 }
+    return { value: { isSet: true, version: stored.version } }
+  })
+  const seen = themes(on)
+  const logs: string[] = []
+  on('ui.log', (_, e) => {
+    logs.push(e.text)
+    return { value: undefined }
+  })
+
+  await $.session.start({ cwd: 'd:/bo3', surface: 'desktop', isInteractive: true })
+  await clock.settle()
+  expect(seen.set).toEqual([])
+  expect(logs).toEqual([])
+  expect(seen.cleared).toBe(1)
+  expect(stored.value).toBe(false)
 })
