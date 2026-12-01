@@ -30,21 +30,36 @@ export const LOGO_CIRCUIT = [
 
 /** The working line's words while a turn runs, for Claude Code's own. */
 export const WORKING = [
-  'Compiling',
-  'Linking',
-  'Baking lights',
-  'Converting GDTs',
-  'Packing the zone',
-  'Spawning zombies',
-  'Rebuilding barriers',
+  'Turning on the power',
+  'Rolling the mystery box',
   'Pack-a-Punching',
-  'Rolling the box',
+  'Chugging Juggernog',
+  'Rebuilding barriers',
+  'Training a horde',
   'Charging the Wunderwaffe',
-  'Reading the console log',
-  'Placing probes',
+  'Dodging a Panzer',
+  'Feeding the Apothicon',
+  'Collecting souls',
+  'Riding the bus',
+  'Calling the elevator',
+  'Knifing a crawler',
+  'Hunting a BSP leak',
+  'Baking the lights',
+  'Linking the zone',
+  'Placing reflection probes',
+  'Sealing the map',
 ] as const
-/** The past-tense word of the line that closes a turn. */
-export const DONE = ['Survived', 'Compiled', 'Linked', 'Baked', 'Packed', 'Pack-a-Punched', 'Rebuilt'] as const
+/** The past-tense words of the line that closes a turn: `Survived for 9s`. */
+export const DONE = [
+  'Survived',
+  'Held out',
+  'Ran laps',
+  'Camped',
+  'Pack-a-Punched',
+  'Compiled',
+  'Linked',
+  'Baked',
+] as const
 
 /** One of `words`, the same for the same engine word: a turn keeps its own. */
 export function pick<T extends string>(words: readonly T[], seed: string): T {
