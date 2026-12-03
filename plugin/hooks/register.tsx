@@ -22,6 +22,7 @@ import {
 import type { BuildState } from './build'
 import { lookTerminal } from './terminal-look'
 import { cards, parseHits, textOf } from './cards'
+import { doneLine, runningLine, SPIN, T7KB_TOOL } from './activity'
 import { LOOK, ORANGE, PLAIN_LOOK, SCENE, SCENE_NAME, TERMINAL_ORANGE, UNPAINTED } from './look'
 import { GAME_TOOL, TEXT_EDIT_TOOL, WAKE, endedBuild, isGameSkill, mapEditAdvice, splitLines, watchMessage } from './watch'
 
@@ -51,6 +52,11 @@ const lookups = atom({ plugin: 't7kb', key: 'lookups' } as const, [])
 // Turns while a knowledge-base call runs: the cards' running marks redraw.
 const spin = atom({ plugin: 't7kb', key: 'spin' } as const, 0)
 const SPIN_MS = 150
+// The main turn's t7kb calls, one line each: the band lists them while Claude
+// works, and lets them go once it has answered.
+const activity = atom({ plugin: 't7kb', key: 'activity' } as const, [])
+const ACTIVITY_KEPT = 40
+const ACTIVITY_SHOWN = 8
 // Counts the seconds while a build runs: the drawings that read it redraw.
 const tick = atom({ plugin: 't7kb', key: 'tick' } as const, 0)
 // t7kb's tools come from the plugin's server and from one added by hand.
@@ -411,9 +417,12 @@ export const register: Register = (on, options) => {
     return { ...done, context: [...(done.context ?? []), advice] }
   })
 
-  // A knowledge-base call: its card's mark turns while it runs; a search is
-  // kept for the panel, what was asked and the first title found.
-  on('tool.call', { tool: /^mcp__.*t7kb.*__(search|get)$/ }, async ($, e, next) => {
+  // Every t7kb call, for the band above the prompt: a line while it runs,
+  // its mark turning, then what it found. A search is also kept for the
+  // panel, what was asked and the first title found.
+  on('tool.call', { tool: T7KB_TOOL }, async ($, e, next) => {
+    const id = e.tool_use_id
+    await update($, activity, lines => [...lines.filter(line => line.id !== id), runningLine(id, e.tool, e)].slice(-ACTIVITY_KEPT))
     live.kbRunning++
     live.spinner ??= $.clock.every(SPIN_MS, () => void update($, spin, n => n + 1))
     let done
@@ -426,9 +435,12 @@ export const register: Register = (on, options) => {
         live.spinner = undefined
       }
     }
+    const isError = done.deny !== undefined || done.isError === true
+    const text = typeof done.text === 'string' ? done.text : textOf(done.result)
+    const line = doneLine(id, e.tool, e, isError, text)
+    await update($, activity, lines => lines.map(one => (one.id === id ? line : one)))
     const query = (e as unknown as { query?: unknown }).query
-    if (e.tool.endsWith('__search') && typeof query === 'string' && done.deny === undefined && done.isError !== true) {
-      const text = typeof done.text === 'string' ? done.text : textOf(done.result)
+    if (e.tool.endsWith('__search') && typeof query === 'string' && !isError) {
       const top = text === null ? null : (parseHits(text)?.[0]?.title ?? null)
       await update($, lookups, list => [...list, { query, top }].slice(-12))
     }
@@ -444,6 +456,7 @@ export const register: Register = (on, options) => {
     if (e.agentId === undefined) {
       live.turn = e.turnId
       void checkTwice($)
+      void update($, activity, () => [])
     }
     return next(e)
   })
@@ -456,6 +469,8 @@ export const register: Register = (on, options) => {
     const done = await next(e)
     if (e.agentId === undefined) {
       live.turn = undefined
+      // Claude has answered: the band lets the turn's calls go
+      void update($, activity, () => [])
       // added after the turn's last request: Claude Code holds them for the
       // next one, so a prompt starts it, without repeating them
       if (live.unread.splice(0).length > 0) {
@@ -476,19 +491,44 @@ export const register: Register = (on, options) => {
     return next({ ...e, props: { ...e.props, tail } })
   })
 
-  // Above the prompt, on every surface: the warning, then the running build.
+  // Above the prompt, on every surface: the warning, the turn's t7kb calls,
+  // then the running build.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const warnings = [await read($, notice), (await read($, twice)) ? TWICE : null].filter(
       (text): text is string => text !== null,
     )
     const b = await read($, followed)
     const isBuilding = b !== null && !b.isDone && !b.isLost
-    if (e.props.hasSurvey || (warnings.length === 0 && !isBuilding)) return next(e)
+    const calls = await read($, activity)
+    if (e.props.hasSurvey || (warnings.length === 0 && !isBuilding && calls.length === 0)) return next(e)
     await read($, tick)
     const now = await $.clock.now()
     const { Box, Text } = $.ui.resolve(e)
     const rows = []
     for (const warning of warnings) rows.push(<Text color="warning">{`⚠ ${BRAND}: ${warning}`}</Text>)
+    if (calls.length > 0) {
+      const turning = SPIN[(await read($, spin)) % SPIN.length] ?? SPIN[0]
+      const shown = calls.slice(-ACTIVITY_SHOWN)
+      rows.push(
+        <Box flexDirection="column" borderStyle="single" borderColor={TERMINAL_ORANGE} paddingX={1}>
+          <Text color={TERMINAL_ORANGE} bold>
+            {`t7kb · this turn${calls.length > shown.length ? ` · ${calls.length - shown.length} earlier` : ''}`}
+          </Text>
+          {shown.map(call => (
+            <Box>
+              <Box flexGrow={1} flexShrink={1}>
+                <Text wrap="truncate-end">{`${call.isRunning ? turning : call.mark} ${call.text}`}</Text>
+              </Box>
+              {call.right !== '' && (
+                <Box flexShrink={0} marginLeft={2}>
+                  <Text dimColor>{call.right}</Text>
+                </Box>
+              )}
+            </Box>
+          ))}
+        </Box>,
+      )
+    }
     if (isBuilding) {
       const phase = await read($, tick)
       const running = b.stages.find(s => s.state === 'running')

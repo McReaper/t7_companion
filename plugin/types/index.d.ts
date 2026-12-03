@@ -38,7 +38,8 @@ declare module 'claude-code' {
      * session wears the BO3 look this plugin set. `glow`: the step the
      * terminal's underlay lights and embers have moved to. `heard`: the watch's
      * last lines; `lookups`: the last searches and their first title, for the
-     * panel. `spin`: turns while a knowledge-base call runs.
+     * panel. `spin`: turns while a t7kb call runs. `activity`: the main turn's
+     * t7kb calls, one line each, for the band above the prompt.
      */
     't7kb': {
       build: Shaped<T7kbBuild | null>
@@ -51,6 +52,7 @@ declare module 'claude-code' {
       heard: string[]
       lookups: { query: string; top: string | null }[]
       spin: number
+      activity: { id: string; tool: string; mark: string; text: string; right: string; isRunning: boolean }[]
     }
   }
 }
