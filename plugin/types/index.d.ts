@@ -54,7 +54,8 @@ declare module 'claude-code' {
      * t7kb calls, one line each, for the band above the prompt. `history`: the
      * session's, by turn, for the panel. `turnNo`: the main turns so far.
      * `tip`: the tip shown under the prompt. `toggled`: the panel's sections
-     * and calls folded or unfolded against their default.
+     * and calls folded or unfolded against their default. `paneOpen`: the
+     * panel is open, and the scene recentres on what the conversation keeps.
      */
     't7kb': {
       build: Shaped<T7kbBuild | null>
@@ -72,6 +73,7 @@ declare module 'claude-code' {
       turnNo: number
       tip: number
       toggled: string[]
+      paneOpen: boolean
     }
   }
 }
