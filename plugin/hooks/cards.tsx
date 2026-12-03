@@ -42,10 +42,16 @@ function parseJson(text: string): unknown {
 export type CardRow = {
   mark: '✓' | '✗' | '▲' | '●' | '○' | '·' | '⌕' | '▤' | '◐' | '◓' | '◑' | '◒'
   text: string
+  /** Dim words right after the text. */
   aside?: string
+  /** Dim words at the card's right edge, lined up from row to row. */
+  right?: string
+  /** A heading row, in bold; a row a step down, dim. */
+  isHead?: boolean
+  isDim?: boolean
 }
 /** A card: its title, its rows, and a line under them. */
-export type Card = { title: string; rows: CardRow[]; foot?: string }
+export type Card = { title: string; rows: CardRow[]; foot?: string; legend?: string }
 
 type Stage = { name?: unknown; ok?: unknown; seconds?: unknown; note?: unknown; errors?: unknown }
 
@@ -205,30 +211,43 @@ export function shownHits(hits: Hit[]): Hit[] {
 /** The turning mark of a call still running: its shape moves, not its color. */
 const SPIN = ['◐', '◓', '◑', '◒'] as const
 
+/** How a page read sits in its document: `page 2 of 3`; null when whole. */
+export function pageOf(r: Read): string | null {
+  if (r.of === null || r.to <= r.from) return null
+  const size = r.to - r.from
+  return `page ${Math.floor(r.from / size) + 1} of ${Math.ceil(r.of / size)}`
+}
+
+/** What the reliability cells mean, under a card that shows them. */
+export const RELIABILITY_LEGEND = '▰ reliability: stock files ▰▰▰▰▰ · forums ▰▰▰▱▱ · Discord ▰▱▱▱▱'
+
 /** The knowledge base's calls, in the order they ran. */
 export function kbRows(entries: KbEntry[], turn: number): CardRow[] {
   const turning = SPIN[turn % SPIN.length] ?? '◐'
+  // sources padded to one width, so the reliability cells line up
+  const sources = entries.flatMap(entry =>
+    entry.kind === 'search' ? shownHits(entry.hits ?? []).map(h => h.source) : entry.read === null ? [] : [entry.read.source],
+  )
+  const width = Math.max(0, ...sources.map(s => s.length))
+  const trust = (source: string, r: number) => `${source.padEnd(width)}  ${reliabilityBar(r)}`
   return entries.flatMap((entry): CardRow[] => {
     if (entry.kind === 'search') {
-      if (entry.isRunning) return [{ mark: turning, text: `search  ${entry.query}`, aside: 'searching…' }]
+      if (entry.isRunning) return [{ mark: turning, text: entry.query, right: 'searching…', isHead: true }]
       const hits = entry.hits ?? []
       const shown = shownHits(hits)
       return [
-        { mark: '⌕', text: `search  ${entry.query}`, aside: `${hits.length} hit${hits.length === 1 ? '' : 's'}` },
-        ...shown.map((h): CardRow => ({ mark: '·', text: `   ${reliabilityBar(h.reliability)} ${h.title}`, aside: h.source })),
-        ...(hits.length > shown.length ? [{ mark: '·', text: `   … ${hits.length - shown.length} more` } as CardRow] : []),
+        { mark: '⌕', text: entry.query, right: `${hits.length} hit${hits.length === 1 ? '' : 's'}`, isHead: true },
+        ...shown.map((h): CardRow => ({ mark: '·', text: h.title, right: trust(h.source, h.reliability) })),
+        ...(hits.length > shown.length ? [{ mark: '·', text: `… ${hits.length - shown.length} more`, isDim: true } as CardRow] : []),
       ]
     }
     const where = entry.find === null ? '' : `  at "${entry.find}"`
     if (entry.isRunning || entry.read === null) {
-      return [{ mark: entry.isRunning ? turning : '▤', text: `read    ${entry.docId}${where}`, aside: entry.isRunning ? 'reading…' : '' }]
+      return [{ mark: entry.isRunning ? turning : '▤', text: `${entry.docId}${where}`, right: entry.isRunning ? 'reading…' : '' }]
     }
     const r = entry.read
-    const part = r.of === null ? 'whole' : `${Math.round(((r.to - r.from) / r.of) * 100)}% of ${r.of} chars`
-    return [
-      { mark: '▤', text: `read    ${r.title}`, aside: `${r.source} ${reliabilityBar(r.reliability)}` },
-      { mark: '·', text: `   ${readBar(r)} ${part}${where}` },
-    ]
+    const page = pageOf(r)
+    return [{ mark: '▤', text: r.title, aside: `${page === null ? '' : page}${where}`.trim(), right: trust(r.source, r.reliability) }]
   })
 }
 
@@ -349,17 +368,23 @@ function cardNode({ Box, Text }: Drawn, card: Card) {
       <Text color={TERMINAL_ORANGE} bold>
         {card.title}
       </Text>
-      {card.rows.map(row =>
-        row.mark === '·' ? (
-          <Text dimColor>{row.text}</Text>
-        ) : (
-          <Text wrap="truncate-end">
-            {`${row.mark} ${row.text}`}
-            {row.aside !== undefined && row.aside !== '' && <Text dimColor>{`  ${row.aside}`}</Text>}
-          </Text>
-        ),
-      )}
+      {card.rows.map(row => (
+        <Box>
+          <Box flexGrow={1} flexShrink={1}>
+            <Text wrap="truncate-end" bold={row.isHead === true} dimColor={row.isDim === true}>
+              {row.mark === '·' ? `  ${row.text}` : `${row.mark} ${row.text}`}
+              {row.aside !== undefined && row.aside !== '' && <Text dimColor>{`  ${row.aside}`}</Text>}
+            </Text>
+          </Box>
+          {row.right !== undefined && row.right !== '' && (
+            <Box flexShrink={0} marginLeft={2}>
+              <Text dimColor>{row.right}</Text>
+            </Box>
+          )}
+        </Box>
+      ))}
       {card.foot !== undefined && <Text bold>{card.foot}</Text>}
+      {card.legend !== undefined && <Text dimColor>{card.legend}</Text>}
     </Box>
   )
 }
@@ -390,7 +415,8 @@ async function cardsOf(
   const found: Card[] = []
   if (kb.length > 0) {
     const turn = kb.some(entry => entry.isRunning) ? await read($, spin) : 0
-    found.push({ title: 'knowledge base', rows: kbRows(kb, turn) })
+    const rows = kbRows(kb, turn)
+    found.push({ title: 'knowledge base', rows, legend: rows.some(row => row.right?.includes('▰') === true) ? RELIABILITY_LEGEND : undefined })
   }
   for (const call of ours) {
     if (KB_TOOL.test(call.tool) || call.isRunning) continue

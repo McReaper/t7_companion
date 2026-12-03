@@ -731,15 +731,17 @@ test('t7kb results become cards whose marks tell each state by shape', async ($,
     ],
     1,
   )
-  expect(rows.map(r => `${r.mark} ${r.text}`)).toEqual([
-    '⌕ search  pap camo',
-    '·    ▰▰▰▱▱ Pack-a-Punch camo not showing up on custom gun when pack-a-punched',
-    '·    ▰▱▱▱▱ Creating custom pack a punch camo and perks',
-    '·    ▰▰▰▰▰ scripts/zm/_zm_pack_a_punch.gsc',
-    '▤ read    Pack-a-Punch camo not showing up on custom gun',
-    '·    ████░░░░░░░░ 33% of 48000 chars',
+  // the text at the left; at the right, lined up, the source and its
+  // reliability cells, or the hits' count
+  expect(rows.map(r => [r.mark, r.text, r.aside ?? '', r.right ?? ''])).toEqual([
+    ['⌕', 'pap camo', '', '3 hits'],
+    ['·', 'Pack-a-Punch camo not showing up on custom gun when pack-a-punched', '', 'forums-ugx           ▰▰▰▱▱'],
+    ['·', 'Creating custom pack a punch camo and perks', '', 'discord-bo3modtools  ▰▱▱▱▱'],
+    ['·', 'scripts/zm/_zm_pack_a_punch.gsc', '', 'source-scripts       ▰▰▰▰▰'],
+    // a page of a longer document says which; a whole one says nothing more
+    ['▤', 'Pack-a-Punch camo not showing up on custom gun', 'page 1 of 3', 'forums-ugx           ▰▰▰▱▱'],
     // still running: its mark turns, a quarter a step
-    '◓ search  camo material',
+    ['◓', 'camo material', '', 'searching…'],
   ])
   // not a t7kb answer: no card
   expect(buildCard('build started')).toBeNull()
@@ -784,7 +786,8 @@ test('a folded run of calls shows its t7kb calls as cards under its line', async
   const group = await $.ui.mount({ plugin: MOD, surface: 'terminal', component: 'ToolGroup', props } as never)
   expect(await group.find({ type: 'Text', text: 'Called plugin:t7kb:t7kb 2 times' })).toBeTruthy()
   expect(await group.find({ type: 'Text', text: 'knowledge base' })).toBeTruthy()
-  expect(await group.find({ type: 'Text', text: /^⌕ search {2}pap camo/ })).toBeTruthy()
+  expect(await group.find({ type: 'Text', text: '⌕ pap camo' })).toBeTruthy()
+  expect(await group.find({ type: 'Text', text: /^▰ reliability: / })).toBeTruthy()
   expect(await group.find({ type: 'Text', text: 'gdt source_data/_charred_zombies.gdt' })).toBeTruthy()
   await group.unmount()
 })
