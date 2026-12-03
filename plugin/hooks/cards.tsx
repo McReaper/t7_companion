@@ -1,14 +1,11 @@
-import { atom, read } from 'claude-code'
 import type { On } from 'claude-code'
 
-import { clock, liveSeconds } from './build'
+import { clock } from './build'
 import { doneLine, runningLine, summaryOf, T7KB_TOOL } from './activity'
 import type { ActivityLine } from './activity'
-import { gdtEditCard, gdtFindCard, gdtGetCard, gdtRefsCard, gdtSchemaCard } from './gdt-cards'
-import { TERMINAL_ORANGE } from './look'
 
-// Reading t7kb tools' answers (the band and the transcript's summary lines
-// draw from it), and the T7 Companion panel.
+// Reading t7kb tools' answers: the band, the panel and the transcript's
+// summary lines draw from it.
 // Every state reads by its shape: ✓ done, ✗ failed, ▲ warning, ● running,
 // ○ to come.
 
@@ -167,20 +164,7 @@ export function parseRead(text: string): Read | null {
 }
 
 
-// ---- the panel ----
-
-export const PANEL = 't7kb-panel'
-
-// The values the panel reads, as register.tsx keeps them (the same keys and
-// shape tags as there).
-const followed = atom({ plugin: 't7kb', key: 'build' } as const, null, { shape: 'build-2' })
-const tick = atom({ plugin: 't7kb', key: 'tick' } as const, 0)
-const heardLog = atom({ plugin: 't7kb', key: 'heard' } as const, [])
-const lookups = atom({ plugin: 't7kb', key: 'lookups' } as const, [])
-
-const STAGE_MARK = { done: '✓', failed: '✗', running: '●', planned: '○' } as const
-
-/** Hooks the cards, the panel and its command. */
+/** Hooks the transcript's summary lines. */
 export function cards(on: On): void {
   // Each run of t7kb calls keeps one line in the transcript, what they found
   // (`t7kb · 2 searches · 6 docs read · gdt_get ▲40`); the band above the
@@ -215,63 +199,6 @@ export function cards(on: On): void {
   on('ui.render', { component: 'ToolResult' }, ($, e, next) => {
     if (!T7KB_TOOL.test(e.props.tool) || e.props.isExpanded === true || e.props.isErrored) return next(e)
     return $.ui.resolve(e).Box({})
-  })
-
-  on('command.run', { command: 'panel' }, async $ => {
-    await $.ui.open({ id: PANEL, title: 'T7 Companion' })
-    return { text: 'T7 Companion panel opened.' }
-  })
-
-  on('ui.render', { component: 'Pane', requestId: PANEL }, async ($, e) => {
-    const { Box, Text } = $.ui.resolve(e)
-    const b = await read($, followed)
-    await read($, tick)
-    const now = await $.clock.now()
-    const heard = await read($, heardLog)
-    const found = await read($, lookups)
-    const head = (title: string) => (
-      <Text color={TERMINAL_ORANGE} bold>
-        {`◢ ${title}`}
-      </Text>
-    )
-    return (
-      <Box flexDirection="column" gap={1}>
-        <Box flexDirection="column">
-          {head('Build')}
-          {b === null ? (
-            <Text dimColor>No build yet.</Text>
-          ) : (
-            <>
-              <Text bold>{`${b.target}${b.isDone ? (b.isOk ? '  ✓ built' : '  ✗ failed') : b.isLost ? '  ✗ lost' : ''}`}</Text>
-              {b.stages.map(s => (
-                <Text dimColor={s.state === 'planned'}>
-                  {`${STAGE_MARK[s.state]} ${s.name.padEnd(8)} ${s.state === 'planned' ? '' : clock(liveSeconds(s, b, now))}${
-                    s.errors > 0 ? `  ${s.errors} errors` : ''
-                  }`}
-                </Text>
-              ))}
-            </>
-          )}
-        </Box>
-        <Box flexDirection="column">
-          {head('Watch')}
-          {heard.length === 0 ? <Text dimColor>Nothing heard.</Text> : heard.slice(-8).map(line => <Text wrap="truncate-end">{line}</Text>)}
-        </Box>
-        <Box flexDirection="column">
-          {head('Knowledge base')}
-          {found.length === 0 ? (
-            <Text dimColor>No search yet.</Text>
-          ) : (
-            found.slice(-6).map(f => (
-              <Text wrap="truncate-end">
-                {`○ ${f.query}`}
-                <Text dimColor>{f.top === null ? '' : `  → ${f.top}`}</Text>
-              </Text>
-            ))
-          )}
-        </Box>
-      </Box>
-    )
   })
 }
 
