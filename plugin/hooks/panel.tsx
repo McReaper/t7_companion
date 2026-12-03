@@ -8,7 +8,8 @@ import { TERMINAL_ORANGE } from './look'
 
 // The T7 Companion panel beside the conversation: this turn's t7kb calls and
 // the session's before them, each unfolding on a press into what it found; the
-// build; the watch. And the line under the prompt, with a tip each turn.
+// build; the watch. And the line under the prompt, with a tip that changes
+// every half minute.
 
 export const PANEL = 't7kb-panel'
 
@@ -27,7 +28,7 @@ const toggled = atom({ plugin: 't7kb', key: 'toggled' } as const, [])
 
 const STAGE_MARK = { done: '✓', failed: '✗', running: '●', planned: '○' } as const
 
-/** What a user can do with the plugin, one under the prompt each turn. */
+/** What a user can do with the plugin, one under the prompt at a time. */
 export const TIPS = [
   // the plugin
   "/t7kb:panel opens this session's t7kb calls, build and watch beside the chat",
@@ -177,8 +178,8 @@ export function panel(on: On, isLookOn: boolean): void {
     )
   })
 
-  // The line under the prompt: what the plugin follows, then a tip, a new one
-  // each turn. A status line of the person's own stays above it.
+  // The line under the prompt: what the plugin follows, then a tip, the next
+  // one every half minute. A status line of the person's own stays above it.
   on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
     if (e.surface !== 'terminal' || e.props.maxRows === 0) return next(e)
     const { Box, Text } = $.ui.resolve(e)

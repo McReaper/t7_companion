@@ -969,3 +969,25 @@ test("the band above the prompt lists the turn's t7kb calls while Claude works, 
   await clock.settle()
   expect(await band()).toEqual(['engine'])
 })
+
+test('the line under the prompt moves to its next tip every half minute', async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  mock.env(on, { LOCALAPPDATA: 'C:\Users\me\AppData\Local' })
+  on('process.run', () => ran('t7kb version 4.3.0\n'))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('tool.list', () => ({ value: [] }))
+  const tip = async () => {
+    const ui = await $.ui.mount({ plugin: MOD, surface: 'terminal', component: 'StatusLine', props: SITES.StatusLine } as never)
+    const text = (await ui.find({ type: 'Text', text: /tip: / }))?.text
+    await ui.unmount()
+    return text
+  }
+  await $.session.start({ cwd: 'd:/bo3', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  const first = await tip()
+  await clock.advance(29_000)
+  expect(await tip()).toBe(first)
+  await clock.advance(1_000)
+  expect(await tip()).not.toBe(first)
+})
