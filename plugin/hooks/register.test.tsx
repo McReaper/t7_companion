@@ -635,7 +635,7 @@ test('/t7kb:look sets the look again and says where the session draws and why no
   mock.env(on, { LOCALAPPDATA: 'C:\Users\me\AppData\Local' })
   on('process.run', () => ran('t7kb version 4.3.0\n'))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  on('command.register', () => ({ value: undefined }))
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
   on('session.surfaces', () => ({ value: ['terminal', 'mobile'] }))
   on('theme.set', () => ({ value: { isDrawn: false, reason: 'no client that draws themes is attached' } }))
 
