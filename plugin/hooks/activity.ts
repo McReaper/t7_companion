@@ -8,6 +8,35 @@ import { gdtEditCard, gdtFindCard, gdtGetCard, gdtRefsCard, gdtSchemaCard } from
 /** Any tool of t7kb's MCP server, under the plugin's name or a hand-registered one. */
 export const T7KB_TOOL = /^mcp__.*t7kb.*__([a-z_]+)$/
 
+/**
+ * Every tool of t7kb's MCP server, and how the band sums up a call of it:
+ * `summary`, a line of its own in `doneLine` (what it found); `generic`, the
+ * tool's name and what it was about. internal/cli/plugin_tools_test.go holds
+ * this list to the server's tools: a tool added there and not here fails CI.
+ */
+export const TOOL_LINES = {
+  build: 'summary',
+  create: 'generic',
+  game_log: 'generic',
+  gdt_check: 'summary',
+  gdt_edit: 'summary',
+  gdt_find: 'summary',
+  gdt_get: 'summary',
+  gdt_refs: 'summary',
+  gdt_schema: 'summary',
+  get: 'summary',
+  map_command: 'generic',
+  map_edit: 'generic',
+  map_find: 'generic',
+  map_view: 'generic',
+  radiant_open: 'generic',
+  search: 'summary',
+  shader_decompile: 'generic',
+  zone_check: 'generic',
+  zone_contents: 'generic',
+  zone_explain: 'generic',
+} as const satisfies Record<string, 'summary' | 'generic'>
+
 /** One call as the band lists it: its mark, what it was about, what it found. */
 export type ActivityLine = { id: string; tool: string; mark: string; text: string; right: string; isRunning: boolean }
 
