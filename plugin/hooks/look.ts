@@ -171,7 +171,13 @@ function middle(): string {
     `<g transform="translate(${SIDEBAR_HALF - COLUMN_HALF} 0)">` +
     `<svg x="50%" y="6%" width="${width}" height="88%" viewBox="0 30 ${units} 196" preserveAspectRatio="xMidYMid meet" overflow="visible">` +
     `<path class="bar" d="${d}"/>` +
-    `<clipPath id="middleClip"><path d="${d}"/></clipPath><g clip-path="url(#middleClip)" filter="url(#halo)">${motes}</g>` +
+    `<clipPath id="middleClip"><path d="${d}"/></clipPath>` +
+    // the logo's circuit runs on under the column: its field, shifted so its
+    // middle (128) falls in this panel's
+    `<g clip-path="url(#middleClip)"><g transform="translate(${(units / 2 - 128).toFixed(1)} 0)">` +
+    `<path class="trace mid" d="${TRACES}"/>${NODES.map(([cx, cy]) => `<circle class="node" cx="${cx}" cy="${cy}" r=".9"/>`).join('')}` +
+    `<g filter="url(#halo)">${pulses()}</g></g>` +
+    `<g filter="url(#halo)">${motes}</g></g>` +
     `<g filter="url(#halo)"><path class="track" d="${d}" pathLength="1000"/>${comet('kart', d, 1000, 'animation-duration:17s;animation-delay:-3s')}</g>` +
     '</svg></g>'
   )
@@ -229,6 +235,7 @@ function scene(): string {
 .e0{stop-color:${ORANGE};stop-opacity:.8}
 .e1{stop-color:#a84a00;stop-opacity:.3}
 .trace{fill:none;stroke:${ORANGE};stroke-opacity:.22;stroke-width:1.3;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.mid{stroke-opacity:.34}
 .pulse{fill:none;stroke:#ffc27a;stroke-width:.6;stroke-linecap:round;animation-timing-function:linear;animation-iteration-count:infinite}
 .node{fill:#0e1013;stroke:${ORANGE};stroke-opacity:.6;stroke-width:1.2;vector-effect:non-scaling-stroke}
 .bar{fill:url(#fill)}
