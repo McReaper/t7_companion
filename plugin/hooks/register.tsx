@@ -61,8 +61,9 @@ const ACTIVITY_KEPT = 40
 const history = atom({ plugin: 't7kb', key: 'history' } as const, [])
 const turnNo = atom({ plugin: 't7kb', key: 'turnNo' } as const, 0)
 const HISTORY_KEPT = 80
-// Which tip the line under the prompt shows: a new one each turn.
+// Which tip the line under the prompt shows: the next one every TIP_MS.
 const tipAt = atom({ plugin: 't7kb', key: 'tip' } as const, 0)
+const TIP_MS = 30_000
 const ACTIVITY_SHOWN = 8
 // Counts the seconds while a build runs: the drawings that read it redraw.
 const tick = atom({ plugin: 't7kb', key: 'tick' } as const, 0)
@@ -95,6 +96,8 @@ const live: {
   /** Knowledge-base calls running, and the timer turning their marks. */
   kbRunning: number
   spinner: Timer | undefined
+  /** Moves the line under the prompt to its next tip. */
+  tipper: Timer | undefined
 } = {
   timer: undefined,
   ticker: undefined,
@@ -108,6 +111,7 @@ const live: {
   advised: new Set(),
   kbRunning: 0,
   spinner: undefined,
+  tipper: undefined,
 }
 
 async function binary($: EngineInterface): Promise<string> {
@@ -335,8 +339,10 @@ export const register: Register = (on, options) => {
     const started = await next(e)
     void start($)
     void applyLook($, isLookOn)
-    // each session starts on its own tip
+    // each session starts on its own tip, and moves to the next every TIP_MS
     void $.clock.now().then(now => update($, tipAt, () => Math.floor(now / 1000)))
+    live.tipper?.cancel()
+    live.tipper = $.clock.every(TIP_MS, () => void update($, tipAt, n => n + 1))
     void $.command
       .register({ name: 'look', description: "Set t7kb's BO3 look again, and say which apps the session draws on" })
       .catch(() => undefined)
@@ -471,7 +477,6 @@ export const register: Register = (on, options) => {
       void checkTwice($)
       void update($, activity, () => [])
       void update($, turnNo, n => n + 1)
-      void update($, tipAt, n => n + 1)
     }
     return next(e)
   })
