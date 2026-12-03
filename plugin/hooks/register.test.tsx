@@ -432,7 +432,7 @@ test("t7kb's MCP server registered twice is a pinned warning, gone once one is r
   expect(await warning()).toMatch(/^⚠ T7 Companion: t7kb's MCP server runs twice, .*Run \/t7kb:setup-or-update\.$/)
 })
 
-test('a map edited as text is not refused: the agent is told of map_edit, once per map', async ($, on) => {
+test('a map or a GDT edited as text is not refused: the agent is told of map_edit or gdt_edit, once per file', async ($, on) => {
   mock.env(on, { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local' })
   on('process.run', () => ran('t7kb version 4.3.0\n'))
   on('tool.call', () => ({ result: { success: true } }) as never)
@@ -448,6 +448,11 @@ test('a map edited as text is not refused: the agent is told of map_edit, once p
   expect(first.context?.[0]).toMatch(/^zm_mymap\.map was edited as text\. .*t7kb:map_edit.*t7kb:contribute/)
   // the same map, written another way: said already
   expect((await edit('d:\\BO3\\map_source\\zm\\ZM_MYMAP.map')).context).toBeUndefined()
+  // a GDT: gdt_edit, and gdt_check to run now
+  const gdt = await edit('D:\\BO3\\source_data\\zm_mymap.gdt')
+  expect(gdt.deny).toBeUndefined()
+  expect(gdt.context?.[0]).toMatch(/^zm_mymap\.gdt was edited as text\. t7kb:gdt_edit .*t7kb:gdt_check .*t7kb:contribute/)
+  expect((await edit('D:/BO3/source_data/zm_mymap.gdt')).context).toBeUndefined()
   // any other file: nothing said
   expect((await edit('D:/BO3/usermaps/zm_mymap/scripts/zm/zm_mymap.gsc')).context).toBeUndefined()
 })
