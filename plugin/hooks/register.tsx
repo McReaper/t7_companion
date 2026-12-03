@@ -22,7 +22,7 @@ import {
 import type { BuildState } from './build'
 import { lookTerminal } from './terminal-look'
 import { cards, parseHits, textOf } from './cards'
-import { panel } from './panel'
+import { panel, TIPS } from './panel'
 import { doneLine, runningLine, SPIN, T7KB_TOOL } from './activity'
 import { LOOK, ORANGE, PLAIN_LOOK, SCENE, SCENE_NAME, SCENE_PANE, TERMINAL_ORANGE, UNPAINTED } from './look'
 import { GAME_TOOL, TEXT_EDIT_TOOL, WAKE, endedBuild, isGameSkill, mapEditAdvice, splitLines, watchMessage } from './watch'
@@ -515,12 +515,20 @@ export const register: Register = (on, options) => {
     const b = await read($, followed)
     const isBuilding = b !== null && !b.isDone && !b.isLost
     const calls = await read($, activity)
-    if (e.props.hasSurvey || (warnings.length === 0 && !isBuilding && calls.length === 0)) return next(e)
+    // the apps have no line under the prompt: their tip comes here
+    const isApp = e.surface !== 'terminal'
+    if (e.props.hasSurvey || (warnings.length === 0 && !isBuilding && calls.length === 0 && !isApp)) return next(e)
     await read($, tick)
     const now = await $.clock.now()
     const { Box, Text } = $.ui.resolve(e)
     const rows = []
     for (const warning of warnings) rows.push(<Text color="warning">{`⚠ ${BRAND}: ${warning}`}</Text>)
+    const tipRow = isApp ? (
+      <Text dimColor wrap="truncate-end">
+        <Text color={ORANGE}>◢ T7 Companion</Text>
+        {`  tip: ${TIPS[(await read($, tipAt)) % TIPS.length]}`}
+      </Text>
+    ) : null
     if (calls.length > 0) {
       const turning = SPIN[(await read($, spin)) % SPIN.length] ?? SPIN[0]
       const shown = calls.slice(-ACTIVITY_SHOWN)
@@ -570,6 +578,7 @@ export const register: Register = (on, options) => {
             />
           ),
         )
+        if (tipRow !== null) rows.push(tipRow)
         return rows.length === 1 && rows[0] !== undefined ? rows[0] : <Box flexDirection="column">{rows}</Box>
       }
       // The terminal: a bar of our own, whose comet moves while a stage runs,
@@ -597,6 +606,7 @@ export const register: Register = (on, options) => {
         </Box>,
       )
     }
+    if (tipRow !== null) rows.push(tipRow)
     // one row stands alone: a column around it may draw a blank row under it
     const [only, ...more] = rows
     return only !== undefined && more.length === 0 ? only : <Box flexDirection="column">{rows}</Box>

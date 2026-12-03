@@ -1013,3 +1013,16 @@ test('with the panel open the scene keeps the middle panel alone, centred on wha
   expect(await scene()).toBe(SCENE_PANE)
   // closing it brings the three panels back: ui.close, which the kit can't raise
 })
+
+test('the apps show the tip above the prompt, as they have no line under it; the terminal keeps it under', async ($, on) => {
+  mock.clock(on, { now: NOW })
+  on('ui.render', ($, e) => $.ui.resolve(e).Text({ children: 'engine' }))
+  const above = async (surface: 'terminal' | 'desktop') => {
+    const ui = await $.ui.mount({ ...ABOVE, surface })
+    const tip = await ui.find({ type: 'Text', text: /tip: / })
+    await ui.unmount()
+    return tip
+  }
+  expect((await above('desktop'))?.text).toMatch(/^◢ T7 Companion {2}tip: \S/)
+  expect(await above('terminal')).toBeFalsy()
+})
