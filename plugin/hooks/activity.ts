@@ -11,8 +11,9 @@ export const T7KB_TOOL = /^mcp__.*t7kb.*__([a-z_]+)$/
 /**
  * Every tool of t7kb's MCP server, and how the band sums up a call of it:
  * `summary`, a line of its own in `doneLine` (what it found); `generic`, the
- * tool's name and what it was about. internal/cli/plugin_tools_test.go holds
- * this list to the server's tools: a tool added there and not here fails CI.
+ * tool's name and what it was about. internal/cli/toolsets_test.go holds this
+ * list to the server's tools, as it does check_skills.py's: a tool added there
+ * and not here fails CI.
  */
 export const TOOL_LINES = {
   build: 'summary',
