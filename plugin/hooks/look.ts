@@ -117,22 +117,30 @@ function pulses(): string {
     .join('')
 }
 
-// The column the rails frame: the desktop app's conversation, about 760
-// points wide, centred in the scene.
-const COLUMN_HALF = 400
+// The desktop app's layout, as measured in its Code tab: the scene spans the
+// whole window, the sidebar its first 270 points, and the conversation's
+// column (680 points, the message box 736) is centred in what is left. So
+// the column's centre is the scene's plus half the sidebar.
+const SIDEBAR_HALF = 135
+// The rails stand on the message box's edges.
+const COLUMN_HALF = 380
+// Each outer panel stands that far out from its rail, that wide.
+const PANEL_GAP = 70
+const PANEL_WIDTH = 300
 
-/** One outer panel of the logo, large, at a side of the window. */
-function side(panel: 0 | 2, x: string): string {
+/** One outer panel of the logo, large, beside a rail. */
+function side(panel: 0 | 2): string {
   const d = PANELS[panel] ?? ''
   const box = panel === 0 ? '38 30 60 196' : '158 30 60 196'
   const clip = panel === 0 ? 'left' : 'right'
+  const shift = panel === 0 ? SIDEBAR_HALF - COLUMN_HALF - PANEL_GAP - PANEL_WIDTH : SIDEBAR_HALF + COLUMN_HALF + PANEL_GAP
   const nodes = NODES.map(([cx, cy]) => `<circle class="node" cx="${cx}" cy="${cy}" r=".9"/>`).join('')
   return (
-    `<svg x="${x}" y="6%" width="19%" height="88%" viewBox="${box}" preserveAspectRatio="xMidYMid meet" overflow="visible">` +
+    `<g transform="translate(${shift} 0)"><svg x="50%" y="6%" width="${PANEL_WIDTH}" height="88%" viewBox="${box}" preserveAspectRatio="${panel === 0 ? 'xMaxYMid' : 'xMinYMid'} meet" overflow="visible">` +
     `<path class="bed" d="${d}" filter="url(#soft)"/><path class="bar" d="${d}"/>` +
     `<g clip-path="url(#${clip})"><path class="trace" d="${TRACES}"/>${nodes}<g filter="url(#halo)">${pulses()}</g></g>` +
     `<g filter="url(#halo)"><path class="track" d="${d}" pathLength="1000"/>${comet('kart', d, 1000, `animation-duration:${panel === 0 ? 11 : 13}s;animation-delay:${panel === 0 ? 0 : -5}s`)}</g>` +
-    '</svg>'
+    '</svg></g>'
   )
 }
 
@@ -141,7 +149,7 @@ function rails(): string {
   return ([-COLUMN_HALF, COLUMN_HALF] as const)
     .map(
       (dx, i) =>
-        `<g transform="translate(${dx} 0)">` +
+        `<g transform="translate(${SIDEBAR_HALF + dx} 0)">` +
         '<line class="rail" x1="50%" y1="0" x2="50%" y2="100%"/>' +
         COMETS.kart.tail
           .map(
@@ -264,8 +272,8 @@ ${cometRules()}
 <rect width="100%" height="100%" fill="url(#coarse)"/>
 <rect width="100%" height="100%" fill="url(#glow)"/>
 <rect width="100%" height="100%" fill="url(#glow2)"/>
-${side(0, '1%')}
-${side(2, '80%')}
+${side(0)}
+${side(2)}
 ${rails()}
 ${embers()}
 <rect class="scan" y="-240" width="100%" height="240" fill="url(#band)"/>
