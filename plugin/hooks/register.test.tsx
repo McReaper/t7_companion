@@ -725,3 +725,22 @@ test('the T7 Companion panel shows the build, the watch and the last searches', 
   expect(await panel.find({ type: 'Text', text: 'No search yet.' })).toBeTruthy()
   await panel.unmount()
 })
+
+test('a folded run of calls shows its t7kb calls as cards under its line', async ($, on) => {
+  on('ui.render', ($, e) => $.ui.resolve(e).Text({ children: 'Called plugin:t7kb:t7kb 2 times' }))
+  const call = (tool: string, output: unknown) => ({ tool, input: {}, isRunning: false, isErrored: false, isInterrupted: false, output })
+  const props = {
+    calls: [
+      call('mcp__plugin_t7kb_t7kb__search', [{ type: 'text', text: SEARCH }]),
+      call('mcp__plugin_t7kb_t7kb__get', [{ type: 'text', text: '# a page' }]),
+      call('mcp__plugin_t7kb_t7kb__gdt_check', GDT_CHECK),
+    ],
+    isActive: false,
+    isExpanded: false,
+  }
+  const group = await $.ui.mount({ plugin: MOD, surface: 'terminal', component: 'ToolGroup', props } as never)
+  expect(await group.find({ type: 'Text', text: 'Called plugin:t7kb:t7kb 2 times' })).toBeTruthy()
+  expect(await group.find({ type: 'Text', text: 'search' })).toBeTruthy()
+  expect(await group.find({ type: 'Text', text: 'gdt source_data/_charred_zombies.gdt' })).toBeTruthy()
+  await group.unmount()
+})

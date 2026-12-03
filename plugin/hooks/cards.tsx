@@ -1,5 +1,5 @@
 import { atom, read } from 'claude-code'
-import type { On } from 'claude-code'
+import type { EngineInterface, On } from 'claude-code'
 
 import { clock, liveSeconds } from './build'
 import { TERMINAL_ORANGE } from './look'
@@ -151,29 +151,33 @@ const STAGE_MARK = { done: '✓', failed: '✗', running: '●', planned: '○' 
 
 /** Hooks the cards, the panel and its command. */
 export function cards(on: On): void {
-  // Under a t7kb tool's row, its result as a card; ctrl+o shows it raw.
+  // Under a t7kb tool's own row, its result as a card; ctrl+o shows it raw.
   on('ui.render', { component: 'ToolResult' }, ($, e, next) => {
     if (!CARD_TOOL.test(e.props.tool) || e.props.isExpanded === true) return next(e)
     const text = textOf(e.props.output)
     const card = text === null || e.props.isErrored ? null : cardOf(e.props.tool, text)
     if (card === null) return next(e)
-    const { Box, Text } = $.ui.resolve(e)
+    return cardNode($.ui.resolve(e), card)
+  })
+
+  // A run of calls folded into one line (`Called plugin:t7kb:t7kb`), which
+  // draws no result: its t7kb calls' cards under the line.
+  on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
+    if (e.props.isExpanded) return next(e)
+    const found = e.props.calls.flatMap(call => {
+      if (!CARD_TOOL.test(call.tool) || call.isRunning || call.isErrored) return []
+      const text = textOf(call.output)
+      const card = text === null ? null : cardOf(call.tool, text)
+      return card === null ? [] : [card]
+    })
+    if (found.length === 0) return next(e)
+    const line = await next(e)
+    const els = $.ui.resolve(e)
+    const { Box } = els
     return (
-      <Box flexDirection="column" borderStyle="single" borderColor={TERMINAL_ORANGE} paddingX={1}>
-        <Text color={TERMINAL_ORANGE} bold>
-          {card.title}
-        </Text>
-        {card.rows.map(row =>
-          row.mark === '·' ? (
-            <Text dimColor>{row.text}</Text>
-          ) : (
-            <Text wrap="truncate-end">
-              {`${row.mark} ${row.text}`}
-              {row.aside !== undefined && row.aside !== '' && <Text dimColor>{`  ${row.aside}`}</Text>}
-            </Text>
-          ),
-        )}
-        {card.foot !== undefined && <Text bold>{card.foot}</Text>}
+      <Box flexDirection="column">
+        {line}
+        {found.map(card => cardNode(els, card))}
       </Box>
     )
   })
@@ -234,4 +238,28 @@ export function cards(on: On): void {
       </Box>
     )
   })
+}
+
+type Drawn = Pick<ReturnType<EngineInterface['ui']['resolve']>, 'Box' | 'Text'>
+
+/** A card in an orange frame: its title, a row a line, its foot. */
+function cardNode({ Box, Text }: Drawn, card: Card) {
+  return (
+    <Box flexDirection="column" borderStyle="single" borderColor={TERMINAL_ORANGE} paddingX={1}>
+      <Text color={TERMINAL_ORANGE} bold>
+        {card.title}
+      </Text>
+      {card.rows.map(row =>
+        row.mark === '·' ? (
+          <Text dimColor>{row.text}</Text>
+        ) : (
+          <Text wrap="truncate-end">
+            {`${row.mark} ${row.text}`}
+            {row.aside !== undefined && row.aside !== '' && <Text dimColor>{`  ${row.aside}`}</Text>}
+          </Text>
+        ),
+      )}
+      {card.foot !== undefined && <Text bold>{card.foot}</Text>}
+    </Box>
+  )
 }
