@@ -122,8 +122,12 @@ function pulses(): string {
 // column (680 points, the message box 736) is centred in what is left. So
 // the column's centre is the scene's plus half the sidebar.
 const SIDEBAR_HALF = 135
-// The rails stand on the message box's edges.
-const COLUMN_HALF = 380
+// The rails stand just outside the column's frosted panel, which blurs what
+// lies under it: a little wider than the message box.
+const COLUMN_HALF = 415
+// Their ends turn in toward the column, as the corners of the logo's middle
+// panel, this long.
+const RAIL_SERIF = 18
 // Each outer panel stands that far out from its rail, that wide.
 const PANEL_GAP = 70
 const PANEL_WIDTH = 300
@@ -144,21 +148,26 @@ function side(panel: 0 | 2): string {
   )
 }
 
-/** The middle panel: two rails down the column's edges, a light running down each. */
+/** The middle panel: two rails down the column's edges, their ends turned in, a light running down each. */
 function rails(): string {
-  return ([-COLUMN_HALF, COLUMN_HALF] as const)
-    .map(
-      (dx, i) =>
-        `<g transform="translate(${SIDEBAR_HALF + dx} 0)">` +
-        '<line class="rail" x1="50%" y1="0" x2="50%" y2="100%"/>' +
+  return ([-1, 1] as const)
+    .map((side, i) => {
+      const x = SIDEBAR_HALF + side * COLUMN_HALF
+      const inward = -side * RAIL_SERIF
+      return (
+        `<g transform="translate(${x} 0)">` +
+        '<line class="rail" x1="50%" y1="4%" x2="50%" y2="96%"/>' +
+        `<svg x="50%" y="4%" overflow="visible"><path class="serif" d="M0 0H${inward}"/></svg>` +
+        `<svg x="50%" y="96%" overflow="visible"><path class="serif" d="M0 0H${inward}"/></svg>` +
         COMETS.kart.tail
           .map(
             (_, layer) =>
-              `<line class="kart kart${layer}" x1="50%" y1="0" x2="50%" y2="100%" pathLength="1000" style="animation-duration:${9 + i * 2}s;animation-delay:${-i * 4}s"/>`,
+              `<line class="kart kart${layer}" x1="50%" y1="4%" x2="50%" y2="96%" pathLength="1000" style="animation-duration:${9 + i * 2}s;animation-delay:${-i * 4}s"/>`,
           )
           .join('') +
-        '</g>',
-    )
+        '</g>'
+      )
+    })
     .join('')
 }
 
@@ -210,9 +219,10 @@ export const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" width="100%" heigh
 .grid{fill:none;stroke:#9aa3ad;stroke-opacity:.06}
 .major{fill:none;stroke:#9aa3ad;stroke-opacity:.12}
 .track{fill:none;stroke:url(#edge);stroke-width:2.5;stroke-linejoin:miter;vector-effect:non-scaling-stroke}
-.rail{fill:none;stroke:url(#railFade);stroke-width:1.5}
-.r0{stop-color:${ORANGE};stop-opacity:0}
-.r1{stop-color:${ORANGE};stop-opacity:.45}
+.rail{fill:none;stroke:url(#railFade);stroke-width:2.5}
+.serif{fill:none;stroke:${ORANGE};stroke-opacity:.75;stroke-width:2.5}
+.r0{stop-color:${ORANGE};stop-opacity:.35}
+.r1{stop-color:${ORANGE};stop-opacity:.75}
 .e0{stop-color:${ORANGE};stop-opacity:.8}
 .e1{stop-color:#a84a00;stop-opacity:.3}
 .trace{fill:none;stroke:${ORANGE};stroke-opacity:.22;stroke-width:1.3;stroke-linejoin:round;vector-effect:non-scaling-stroke}
@@ -247,8 +257,9 @@ ${cometRules()}
 .kart{stroke:#d06400}
 .ember{fill:#c86400}
 .band{stop-color:#b96500}
-.r0{stop-color:#b96500;stop-opacity:0}
-.r1{stop-color:#b96500;stop-opacity:.5}
+.r0{stop-color:#b96500;stop-opacity:.35}
+.r1{stop-color:#b96500;stop-opacity:.75}
+.serif{stroke:#b96500}
 }
 </style>
 <defs>
@@ -263,7 +274,7 @@ ${cometRules()}
 <filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="4"/></filter>
 <clipPath id="left"><path d="${PANELS[0]}"/></clipPath>
 <clipPath id="right"><path d="${PANELS[2]}"/></clipPath>
-<linearGradient id="railFade" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100%"><stop offset="0%" class="r0"/><stop offset="12%" class="r1"/><stop offset="88%" class="r1"/><stop offset="100%" class="r0"/></linearGradient>
+<linearGradient id="railFade" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100%"><stop offset="0%" class="r1"/><stop offset="50%" class="r0"/><stop offset="100%" class="r1"/></linearGradient>
 <pattern id="fine" width="40" height="40" patternUnits="userSpaceOnUse"><path class="grid" d="M40 0H0V40"/></pattern>
 <pattern id="coarse" width="200" height="200" patternUnits="userSpaceOnUse"><path class="major" d="M200 0H0V200"/></pattern>
 </defs>
