@@ -25,7 +25,7 @@ import { cards, parseHits, textOf } from './cards'
 import { panel, TIPS } from './panel'
 import { doneLine, runningLine, SPIN, T7KB_TOOL } from './activity'
 import { LOOK, ORANGE, PLAIN_LOOK, SCENE, SCENE_NAME, TERMINAL_ORANGE, UNPAINTED } from './look'
-import { GAME_TOOL, TEXT_EDIT_TOOL, WAKE, endedBuild, isGameSkill, mapEditAdvice, splitLines, watchMessage } from './watch'
+import { GAME_TOOL, TEXT_EDIT_TOOL, WAKE, endedBuild, gdtEditAdvice, isGameSkill, mapEditAdvice, splitLines, watchMessage } from './watch'
 
 const POLL_MS = 3000
 // The comet sweeps the running stage, and its time counts on, at each tick.
@@ -417,7 +417,7 @@ export const register: Register = (on, options) => {
   on('tool.call', { tool: TEXT_EDIT_TOOL }, async ($, e, next) => {
     const done = await next(e)
     const path = (e as unknown as { file_path?: unknown }).file_path
-    const advice = typeof path === 'string' ? mapEditAdvice(path) : null
+    const advice = typeof path === 'string' ? (mapEditAdvice(path) ?? gdtEditAdvice(path)) : null
     if (advice === null || done.deny !== undefined || done.isError === true) return done
     const key = samePathKey(path as string)
     if (live.advised.has(key)) return done

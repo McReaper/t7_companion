@@ -60,6 +60,24 @@ export function mapEditAdvice(path: string): string | null {
   )
 }
 
+/**
+ * What the agent reads after it edited a GDT as text: the gdt_* tools, which
+ * hold an edit to the install's own rules, and where to take an edit gdt_edit
+ * can't make. Null for any other file.
+ */
+export function gdtEditAdvice(path: string): string | null {
+  if (!/\.gdt$/i.test(path)) return null
+  const name = path.split(/[\\/]/).pop() ?? path
+  return (
+    `${name} was edited as text. t7kb:gdt_edit makes such an edit against the install's own rules: each ` +
+    "field checked against the deffiles and a material's techset, paths escaped, and a dry run first " +
+    '(t7kb:assets says how). Run t7kb:gdt_check on this GDT now for what a text edit can break unseen: a ' +
+    "reference to an asset in no GDT, a missing source file, a field APE doesn't declare. An APE that has " +
+    'this GDT open writes over the edit at its next save. If gdt_edit cannot express this edit, tell the ' +
+    'person, and offer to send the missing case upstream with t7kb:contribute.'
+  )
+}
+
 /** What the agent reads for lines the watch said together. */
 export function watchMessage(lines: readonly string[]): string {
   return `t7kb watch:\n${lines.join('\n')}`
