@@ -2,6 +2,7 @@ import { atom, read } from 'claude-code'
 import type { EngineInterface, On } from 'claude-code'
 
 import { clock, liveSeconds } from './build'
+import { gdtEditCard, gdtFindCard, gdtGetCard, gdtRefsCard, gdtSchemaCard } from './gdt-cards'
 import { TERMINAL_ORANGE } from './look'
 
 // Cards in place of t7kb tools' raw results, and the T7 Companion panel.
@@ -9,7 +10,7 @@ import { TERMINAL_ORANGE } from './look'
 // ○ to come.
 
 /** A t7kb tool under the plugin's server or a hand-registered one. */
-export const CARD_TOOL = /^mcp__.*t7kb.*__(build|gdt_check|search|get)$/
+export const CARD_TOOL = /^mcp__.*t7kb.*__(build|gdt_check|gdt_get|gdt_find|gdt_refs|gdt_schema|gdt_edit|search|get)$/
 /** The knowledge base's tools, drawn together as one live card. */
 const KB_TOOL = /^mcp__.*t7kb.*__(search|get)$/
 
@@ -40,7 +41,8 @@ function parseJson(text: string): unknown {
 
 /** One line of a card: its mark, its words, and dim words after them. */
 export type CardRow = {
-  mark: '✓' | '✗' | '▲' | '●' | '○' | '·' | '⌕' | '▤' | '◐' | '◓' | '◑' | '◒'
+  /** The row's mark, a shape: ✓ ✗ ▲ ● ○ ⌕ ▤ ◆ ▣ + ~ −, a turning ◐◓◑◒, or · for none. */
+  mark: string
   text: string
   /** Dim words right after the text. */
   aside?: string
@@ -254,6 +256,11 @@ export function kbRows(entries: KbEntry[], turn: number): CardRow[] {
 export function cardOf(tool: string, text: string): Card | null {
   if (tool.endsWith('__build')) return buildCard(text)
   if (tool.endsWith('__gdt_check')) return gdtCard(text)
+  if (tool.endsWith('__gdt_get')) return gdtGetCard(text)
+  if (tool.endsWith('__gdt_find')) return gdtFindCard(text)
+  if (tool.endsWith('__gdt_refs')) return gdtRefsCard(text)
+  if (tool.endsWith('__gdt_schema')) return gdtSchemaCard(text)
+  if (tool.endsWith('__gdt_edit')) return gdtEditCard(text)
   return null
 }
 
