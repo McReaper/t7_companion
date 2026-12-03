@@ -66,15 +66,8 @@ export const TIPS = [
   'an idea or a bug: github.com/McReaper/t7_companion/issues',
 ] as const
 
-/** Sections open at first; any other opens on a press. */
-const OPEN_FIRST = new Set(['turn', 'build'])
-
-/** A row cut to fit `width` cells: its text, then its right part. */
-export function fitRow(left: string, right: string, width: number): string {
-  const room = Math.max(8, width - right.length - 2)
-  const cut = left.length > room ? `${left.slice(0, room - 1)}…` : left
-  return right === '' ? cut : `${cut.padEnd(room)}  ${right}`
-}
+/** Every section opens at first; a call's detail opens on a press. */
+const OPEN_FIRST = new Set(['turn', 'session', 'build', 'watch'])
 
 export function panel(on: On, isLookOn: boolean): void {
   const accent = isLookOn ? TERMINAL_ORANGE : 'claude'
@@ -86,7 +79,6 @@ export function panel(on: On, isLookOn: boolean): void {
 
   on('ui.render', { component: 'Pane', requestId: PANEL }, async ($, e) => {
     const { Box, Text, Button } = $.ui.resolve(e)
-    const width = Math.max(30, e.props.bodyColumns - 2)
     const flipped = new Set(await read($, toggled))
     const isOpen = (key: string) => OPEN_FIRST.has(key) !== flipped.has(key)
     const flip = (key: string) => () =>
@@ -99,6 +91,23 @@ export function panel(on: On, isLookOn: boolean): void {
         <Text dimColor>{count === '' ? '' : `  ${count}`}</Text>
       </Button>
     )
+    // A row in two parts, laid out by the surface rather than counted in
+    // characters: its text grows and is cut at its end, what it found keeps to
+    // the right edge. A proportional font (the desktop app's) lines up too.
+    const row = (left: ReturnType<typeof Text>, right: string, indent = 0) => (
+      <Box paddingLeft={indent}>
+        <Box flexGrow={1} flexShrink={1}>
+          {left}
+        </Box>
+        {right !== '' && (
+          <Box flexShrink={0} marginLeft={2}>
+            <Text dimColor wrap="truncate-end">
+              {right}
+            </Text>
+          </Box>
+        )}
+      </Box>
+    )
     // a call: its line, pressed to unfold what it found
     const call = (line: ActivityLine) => {
       const key = `call:${line.id}`
@@ -106,13 +115,20 @@ export function panel(on: On, isLookOn: boolean): void {
       const hasMore = (line.detail?.length ?? 0) > 0
       return (
         <Box flexDirection="column">
-          <Button plain key={key} onPress={flip(key)}>
-            <Text>{fitRow(`${hasMore ? (open ? '▾' : '▸') : ' '} ${line.isRunning ? turning : line.mark} ${line.text}`, line.right, width)}</Text>
-          </Button>
+          {row(
+            <Button plain key={key} onPress={flip(key)}>
+              <Text wrap="truncate-end">{`${hasMore ? (open ? '▾' : '▸') : ' '} ${line.isRunning ? turning : line.mark} ${line.text}`}</Text>
+            </Button>,
+            line.right,
+          )}
           {open &&
-            (line.detail ?? []).map(row => (
-              <Text dimColor={row.mark === '·'}>{fitRow(`     ${row.mark} ${row.text}`, row.right ?? '', width)}</Text>
-            ))}
+            (line.detail ?? []).map(found =>
+              row(
+                <Text dimColor={found.mark === '·'} wrap="truncate-end">{`${found.mark} ${found.text}`}</Text>,
+                found.right ?? '',
+                5,
+              ),
+            )}
         </Box>
       )
     }
@@ -154,15 +170,13 @@ export function panel(on: On, isLookOn: boolean): void {
             (b === null ? (
               <Text dimColor>  No build yet.</Text>
             ) : (
-              b.stages.map(s => (
-                <Text dimColor={s.state === 'planned'}>
-                  {fitRow(
-                    `  ${STAGE_MARK[s.state]} ${s.name}`,
-                    `${s.state === 'planned' ? '' : clock(liveSeconds(s, b, now))}${s.errors > 0 ? `  ${s.errors} errors` : ''}`,
-                    width,
-                  )}
-                </Text>
-              ))
+              b.stages.map(s =>
+                row(
+                  <Text dimColor={s.state === 'planned'}>{`${STAGE_MARK[s.state]} ${s.name}`}</Text>,
+                  `${s.state === 'planned' ? '' : clock(liveSeconds(s, b, now))}${s.errors > 0 ? `  ${s.errors} errors` : ''}`,
+                  2,
+                ),
+              )
             ))}
         </Box>
         <Box flexDirection="column">

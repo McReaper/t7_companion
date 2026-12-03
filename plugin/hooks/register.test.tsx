@@ -789,12 +789,15 @@ test("the T7 Companion panel lists the turn's calls, each unfolding on a press i
   await $.tool.call({ tool: 'mcp__plugin_t7kb_t7kb__search', tool_use_id: 'c1', query: 'pap camo' } as never)
   await clock.settle()
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' } as never)
-  expect(await ui.find({ type: 'Text', text: /^▸ ⌕ pap camo +3 hits$/ })).toBeTruthy()
+  // the call's text, and at the right what it found
+  expect(await ui.find({ type: 'Text', text: '▸ ⌕ pap camo' })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: '3 hits' })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /Creating custom pack a punch camo/ })).toBeFalsy()
   // a press unfolds what the search found: each hit, its source and reliability
   await ui.press({ key: 'call:c1' })
   expect(await ui.find({ type: 'Text', text: /^▾ ⌕ pap camo/ })).toBeTruthy()
-  expect((await ui.find({ type: 'Text', text: /Creating custom pack a punch camo/ }))?.text).toMatch(/discord-bo3modtools ▰▱▱▱▱$/)
+  expect(await ui.find({ type: 'Text', text: '· Creating custom pack a punch camo and perks' })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: 'discord-bo3modtools ▰▱▱▱▱' })).toBeTruthy()
   // the build section folds on a press
   expect(await ui.find({ type: 'Text', text: '  No build yet.' })).toBeTruthy()
   await ui.press({ key: 'section:build' })

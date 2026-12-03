@@ -126,8 +126,8 @@ const SIDEBAR_HALF = 135
 // lies under it: a little wider than the message box.
 const COLUMN_HALF = 415
 // Their ends turn in toward the column, as the corners of the logo's middle
-// panel, this long.
-const RAIL_SERIF = 18
+// panel, this long in the logo's units (about 18 points).
+const RAIL_SERIF = 3.6
 // Each outer panel stands that far out from its rail, that wide.
 const PANEL_GAP = 70
 const PANEL_WIDTH = 300
@@ -148,24 +148,32 @@ function side(panel: 0 | 2): string {
   )
 }
 
-/** The middle panel: two rails down the column's edges, their ends turned in, a light running down each. */
+/**
+ * The middle panel: two rails down the column's edges, their ends turned in,
+ * a light running down each. Each is drawn in a box the size of an outer
+ * panel's, in the logo's units, so the three panels share their top and bottom
+ * as in the logo, at any window's size.
+ */
 function rails(): string {
   return ([-1, 1] as const)
     .map((side, i) => {
-      const x = SIDEBAR_HALF + side * COLUMN_HALF
-      const inward = -side * RAIL_SERIF
+      // the left rail at its box's left edge, the right one at its right edge
+      const shift = SIDEBAR_HALF + side * COLUMN_HALF - (side === 1 ? PANEL_WIDTH : 0)
+      const x = side === -1 ? 0 : 60
+      const serif = side === -1 ? RAIL_SERIF : -RAIL_SERIF
+      const rail = `x1="${x}" y1="30" x2="${x}" y2="226"`
       return (
-        `<g transform="translate(${x} 0)">` +
-        '<line class="rail" x1="50%" y1="4%" x2="50%" y2="96%"/>' +
-        `<svg x="50%" y="4%" overflow="visible"><path class="serif" d="M0 0H${inward}"/></svg>` +
-        `<svg x="50%" y="96%" overflow="visible"><path class="serif" d="M0 0H${inward}"/></svg>` +
+        `<g transform="translate(${shift} 0)">` +
+        `<svg x="50%" y="6%" width="${PANEL_WIDTH}" height="88%" viewBox="0 30 60 196" preserveAspectRatio="${side === -1 ? 'xMinYMid' : 'xMaxYMid'} meet" overflow="visible">` +
+        `<line class="rail" ${rail}/>` +
+        `<path class="serif" d="M${x} 30h${serif}M${x} 226h${serif}"/>` +
         COMETS.kart.tail
           .map(
             (_, layer) =>
-              `<line class="kart kart${layer}" x1="50%" y1="4%" x2="50%" y2="96%" pathLength="1000" style="animation-duration:${9 + i * 2}s;animation-delay:${-i * 4}s"/>`,
+              `<line class="kart kart${layer}" ${rail} pathLength="1000" style="animation-duration:${9 + i * 2}s;animation-delay:${-i * 4}s"/>`,
           )
           .join('') +
-        '</g>'
+        '</svg></g>'
       )
     })
     .join('')
@@ -219,20 +227,20 @@ export const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" width="100%" heigh
 .grid{fill:none;stroke:#9aa3ad;stroke-opacity:.06}
 .major{fill:none;stroke:#9aa3ad;stroke-opacity:.12}
 .track{fill:none;stroke:url(#edge);stroke-width:2.5;stroke-linejoin:miter;vector-effect:non-scaling-stroke}
-.rail{fill:none;stroke:url(#railFade);stroke-width:2.5}
-.serif{fill:none;stroke:${ORANGE};stroke-opacity:.75;stroke-width:2.5}
+.rail{fill:none;stroke:url(#railFade);stroke-width:2.5;vector-effect:non-scaling-stroke}
+.serif{fill:none;stroke:${ORANGE};stroke-opacity:.75;stroke-width:2.5;vector-effect:non-scaling-stroke}
 .r0{stop-color:${ORANGE};stop-opacity:.35}
 .r1{stop-color:${ORANGE};stop-opacity:.75}
 .e0{stop-color:${ORANGE};stop-opacity:.8}
 .e1{stop-color:#a84a00;stop-opacity:.3}
 .trace{fill:none;stroke:${ORANGE};stroke-opacity:.22;stroke-width:1.3;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.pulse{fill:none;stroke:#ffc27a;stroke-width:3;stroke-linecap:round;vector-effect:non-scaling-stroke;animation-timing-function:linear;animation-iteration-count:infinite}
+.pulse{fill:none;stroke:#ffc27a;stroke-width:.6;stroke-linecap:round;animation-timing-function:linear;animation-iteration-count:infinite}
 .node{fill:#0e1013;stroke:${ORANGE};stroke-opacity:.6;stroke-width:1.2;vector-effect:non-scaling-stroke}
 .bar{fill:url(#fill)}
 .f0{stop-color:${ORANGE};stop-opacity:.07}
 .f1{stop-color:${ORANGE};stop-opacity:.01}
 .bed{fill:${ORANGE};opacity:.07}
-.kart{fill:none;stroke:#ffb15c;stroke-width:2.5;stroke-linecap:round;vector-effect:non-scaling-stroke;animation-timing-function:linear;animation-iteration-count:infinite}
+.kart{fill:none;stroke:#ffb15c;stroke-width:.55;stroke-linecap:round;animation-timing-function:linear;animation-iteration-count:infinite}
 ${cometRules()}
 .ember{fill:#ffa04a;opacity:.7;animation:rise linear infinite}
 .scan{animation:scan 18s linear infinite}
@@ -274,7 +282,7 @@ ${cometRules()}
 <filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="4"/></filter>
 <clipPath id="left"><path d="${PANELS[0]}"/></clipPath>
 <clipPath id="right"><path d="${PANELS[2]}"/></clipPath>
-<linearGradient id="railFade" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100%"><stop offset="0%" class="r1"/><stop offset="50%" class="r0"/><stop offset="100%" class="r1"/></linearGradient>
+<linearGradient id="railFade" gradientUnits="userSpaceOnUse" x1="0" y1="30" x2="0" y2="226"><stop offset="0%" class="r1"/><stop offset="50%" class="r0"/><stop offset="100%" class="r1"/></linearGradient>
 <pattern id="fine" width="40" height="40" patternUnits="userSpaceOnUse"><path class="grid" d="M40 0H0V40"/></pattern>
 <pattern id="coarse" width="200" height="200" patternUnits="userSpaceOnUse"><path class="major" d="M200 0H0V200"/></pattern>
 </defs>
