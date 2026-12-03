@@ -178,20 +178,15 @@ export function panel(on: On, isLookOn: boolean): void {
     )
   })
 
-  // The line under the prompt: what the plugin follows, then a tip, the next
-  // one every half minute. A status line of the person's own stays above it.
+  // The line under the prompt: the plugin's name and a tip, the next one every
+  // half minute. The build and the watch have their own rows: the hint line's
+  // end and the band. A status line of the person's own stays above it.
   on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
     if (e.surface !== 'terminal' || e.props.maxRows === 0) return next(e)
     const { Box, Text } = $.ui.resolve(e)
-    const b = await read($, followed)
-    const facts = [
-      '◢ T7 Companion',
-      ...((await read($, watching)) ? ['watching the game'] : []),
-      ...(b === null ? [] : [b.isDone || b.isLost ? finishedText(b) : buildText(b, await $.clock.now())]),
-    ].join(' · ')
     const row = (
       <Text wrap="truncate-end">
-        <Text color={accent}>{facts}</Text>
+        <Text color={accent}>◢ T7 Companion</Text>
         <Text dimColor>{`  tip: ${TIPS[(await read($, tipAt)) % TIPS.length]}`}</Text>
       </Text>
     )
