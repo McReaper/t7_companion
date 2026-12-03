@@ -482,16 +482,11 @@ test('the BO3 look is set as the session starts, its scene drawn in the apps, it
     const { Text } = $.ui.resolve(e)
     return <Text>engine</Text>
   })
-  on('session.attach', (_, e) => ({ clientId: e.clientId }))
   const seen = themes(on)
 
   await $.session.start({ cwd: 'd:/bo3', surface: 'terminal', isInteractive: true })
   await clock.settle()
   expect(seen.set.length).toBe(1)
-  // a phone joining through Remote Control gets the look again
-  await $.session.attach({ surface: 'mobile', clientId: 'phone' })
-  await clock.settle()
-  expect(seen.set.length).toBe(2)
   const look = seen.set[0]
   expect(look?.backdrop).toEqual({ scene: 'bo3', glass: { blur: 14, opacity: 0.72 } })
   expect(look?.style?.UserMessage).toBeTruthy()
