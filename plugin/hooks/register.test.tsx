@@ -3,7 +3,6 @@ import type { On, ThemeSetArgs } from 'claude-code'
 
 import { checkColors } from './make-colors.js'
 import { DONE, WORKING } from './terminal-look'
-import { SCENE, SCENE_PANE } from './look'
 import { buildCard, gdtCard, parseHits, parseRead } from './cards'
 import { doneLine, runningLine, summaryOf } from './activity'
 import { gdtEditCard, gdtFindCard, gdtGetCard, gdtRefsCard, gdtSchemaCard } from './gdt-cards'
@@ -989,29 +988,6 @@ test('the line under the prompt moves to its next tip every half minute', async 
   expect(await tip()).toBe(first)
   await clock.advance(1_000)
   expect(await tip()).not.toBe(first)
-})
-
-test('with the panel open the scene keeps the middle panel alone, centred on what the conversation keeps', async ($, on) => {
-  const clock = mock.clock(on, { now: NOW })
-  mock.env(on, { LOCALAPPDATA: 'C:\Users\me\AppData\Local' })
-  on('process.run', () => ran('t7kb version 4.3.0\n'))
-  on('session.start', (_, e) => ({ cwd: e.cwd }))
-  on('command.register', (_, e) => ({ value: { command: e.name } }))
-  on('tool.list', () => ({ value: [] }))
-  on('theme.set', () => ({ value: { isDrawn: true, requestId: 'look' } }))
-  on('ui.open', () => ({ value: { isPlaced: true } }))
-  const scene = async () => {
-    const ui = await $.ui.mount({ ...BACKDROP, surface: 'desktop' })
-    const svg = await ui.find({ type: 'Svg' })
-    await ui.unmount()
-    return svg?.props.source
-  }
-  await $.session.start({ cwd: 'd:/bo3', surface: 'terminal', isInteractive: true })
-  await clock.settle()
-  expect(await scene()).toBe(SCENE)
-  await $.command.run({ command: 'panel' } as never)
-  expect(await scene()).toBe(SCENE_PANE)
-  // closing it brings the three panels back: ui.close, which the kit can't raise
 })
 
 test('the apps show the tip above the prompt, as they have no line under it; the terminal keeps it under', async ($, on) => {

@@ -151,7 +151,7 @@ function side(panel: 0 | 2): string {
  * (830 points wide at the outer panels' 5 points a unit), scaled as theirs by
  * the window's height: the three share their top and bottom, as in the logo.
  */
-function middle(centre: string, shift: number): string {
+function middle(): string {
   const width = 2 * COLUMN_HALF
   const units = width / (PANEL_WIDTH / 60)
   const d = `M0 30H${units}V226H0Z`
@@ -168,8 +168,8 @@ function middle(centre: string, shift: number): string {
     )
     .join('')
   return (
-    `<g transform="translate(${shift - COLUMN_HALF} 0)">` +
-    `<svg x="${centre}" y="6%" width="${width}" height="88%" viewBox="0 30 ${units} 196" preserveAspectRatio="xMidYMid meet" overflow="visible">` +
+    `<g transform="translate(${SIDEBAR_HALF - COLUMN_HALF} 0)">` +
+    `<svg x="50%" y="6%" width="${width}" height="88%" viewBox="0 30 ${units} 196" preserveAspectRatio="xMidYMid meet" overflow="visible">` +
     `<path class="bar" d="${d}"/>` +
     `<clipPath id="middleClip"><path d="${d}"/></clipPath><g clip-path="url(#middleClip)" filter="url(#halo)">${motes}</g>` +
     `<g filter="url(#halo)"><path class="track" d="${d}" pathLength="1000"/>${comet('kart', d, 1000, 'animation-duration:17s;animation-delay:-3s')}</g>` +
@@ -215,12 +215,7 @@ function embers(): string {
  * viewBox, so the panels keep to the column whatever the window's size. Still, for a person who asked for
  * reduced motion, it keeps everything but the band, which rests off screen.
  */
-// With the T7 Companion panel docked at the right, the conversation keeps the
-// left part of the window, about half (as measured in the desktop app): the
-// middle panel alone stands there, centred on it; the outer ones have no room.
-const PANE_CENTRE = '24%'
-
-function sceneOf(isPane: boolean): string {
+function scene(): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
 <style>
 .ground{fill:url(#ground)}
@@ -290,18 +285,18 @@ ${cometRules()}
 <rect width="100%" height="100%" fill="url(#coarse)"/>
 <rect width="100%" height="100%" fill="url(#glow)"/>
 <rect width="100%" height="100%" fill="url(#glow2)"/>
-${isPane ? middle(PANE_CENTRE, 0) : middle('50%', SIDEBAR_HALF)}
-${isPane ? '' : side(0)}
-${isPane ? '' : side(2)}
+${middle()}
+${side(0)}
+${side(2)}
 ${embers()}
 <rect class="scan" y="-240" width="100%" height="240" fill="url(#band)"/>
 <rect width="100%" height="100%" fill="url(#vignette)"/>
 </svg>`
 }
 
-export const SCENE = sceneOf(false)
-/** The scene while the T7 Companion panel is docked beside the conversation. */
-export const SCENE_PANE = sceneOf(true)
+// A pane docked at the right (a file, the T7 Companion panel) narrows the
+// scene to what is left of it, and the column with it: nothing to redraw.
+export const SCENE = scene()
 
 // A cut corner at the top left and the bottom right, as the menus' panels.
 const CHAMFER = 'M10 0H64V54L54 64H0V10Z'
