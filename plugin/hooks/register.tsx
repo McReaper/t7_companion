@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register, Timer } from 'claude-code'
+import type { EngineInterface, Register, ThemeResult, Timer } from 'claude-code'
 
 import type { T7kbBuild } from '../types'
 import {
@@ -241,14 +241,14 @@ async function checkTwice($: EngineInterface): Promise<void> {
 
 // The BO3 look, which the desktop and mobile apps draw; the terminal draws
 // none, and shows it on the build bar alone.
-async function applyLook($: EngineInterface, isOn: boolean, joined?: string): Promise<void> {
+async function applyLook($: EngineInterface, isOn: boolean, joined?: string): Promise<ThemeResult | string | null> {
   try {
     if (!isOn) {
       if (await read($, looking)) {
         await $.theme.clear()
         await update($, looking, () => false)
       }
-      return
+      return null
     }
     if (UNPAINTED !== null) $.ui.log(`BO3 look: ${UNPAINTED}`, { to: 'debug' })
     let set
@@ -262,9 +262,25 @@ async function applyLook($: EngineInterface, isOn: boolean, joined?: string): Pr
     await update($, looking, () => true)
     // a phone or the desktop app that joined and still draws none: say why
     if (joined !== undefined && !set.isDrawn) $.ui.toast(`BO3 look not drawn on ${joined}: ${set.reason}`)
+    return set
   } catch (err) {
     $.ui.log(`BO3 look not set: ${String(err)}`, { to: 'debug' })
+    return String(err)
   }
+}
+
+/** What `/t7kb:look` answers: where the session draws, and what the look got. */
+export function lookReport(surfaces: readonly string[], set: ThemeResult | string | null): string {
+  const where = surfaces.length === 0 ? 'no surface' : surfaces.join(', ')
+  const got =
+    set === null
+      ? 'the BO3 look is off (/config, search t7kb)'
+      : typeof set === 'string'
+        ? `the BO3 look could not be set: ${set}`
+        : set.isDrawn
+          ? 'the BO3 look is set, and an app that draws looks is attached (the mobile app draws its scene alone)'
+          : `the BO3 look is set, but nothing draws it: ${set.reason}`
+  return `Drawing on: ${where}. ${got[0]?.toUpperCase()}${got.slice(1)}.`
 }
 
 async function start($: EngineInterface): Promise<void> {
@@ -289,7 +305,17 @@ export const register: Register = (on, options) => {
     const started = await next(e)
     void start($)
     void applyLook($, isLookOn)
+    void $.command
+      .register({ name: 'look', description: "Set t7kb's BO3 look again, and say which apps the session draws on" })
+      .catch(() => undefined)
     return started
+  })
+
+  // Sets the look again, for an app that joined and shows none, and says why
+  // one doesn't draw it.
+  on('command.run', { command: 'look' }, async $ => {
+    const set = await applyLook($, isLookOn)
+    return { text: lookReport(await $.session.surfaces(), set) }
   })
 
   // A phone or the desktop app joining the session after it started, through
