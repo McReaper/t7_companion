@@ -21,7 +21,7 @@ import {
 } from './build'
 import type { BuildState } from './build'
 import { lookTerminal } from './terminal-look'
-import { cards, searchCard, textOf } from './cards'
+import { cards, parseHits, textOf } from './cards'
 import { LOOK, ORANGE, PLAIN_LOOK, SCENE, SCENE_NAME, TERMINAL_ORANGE, UNPAINTED } from './look'
 import { GAME_TOOL, TEXT_EDIT_TOOL, WAKE, endedBuild, isGameSkill, mapEditAdvice, splitLines, watchMessage } from './watch'
 
@@ -48,6 +48,9 @@ const watching = atom({ plugin: 't7kb', key: 'watch' } as const, false)
 // The watch's last lines and the last searches, for the T7 Companion panel.
 const heardLog = atom({ plugin: 't7kb', key: 'heard' } as const, [])
 const lookups = atom({ plugin: 't7kb', key: 'lookups' } as const, [])
+// Turns while a knowledge-base call runs: the cards' running marks redraw.
+const spin = atom({ plugin: 't7kb', key: 'spin' } as const, 0)
+const SPIN_MS = 150
 // Counts the seconds while a build runs: the drawings that read it redraw.
 const tick = atom({ plugin: 't7kb', key: 'tick' } as const, 0)
 // t7kb's tools come from the plugin's server and from one added by hand.
@@ -76,6 +79,9 @@ const live: {
   reported: Set<string>
   /** The maps edited as text that the agent was told about. */
   advised: Set<string>
+  /** Knowledge-base calls running, and the timer turning their marks. */
+  kbRunning: number
+  spinner: Timer | undefined
 } = {
   timer: undefined,
   ticker: undefined,
@@ -87,6 +93,8 @@ const live: {
   unread: [],
   reported: new Set(),
   advised: new Set(),
+  kbRunning: 0,
+  spinner: undefined,
 }
 
 async function binary($: EngineInterface): Promise<string> {
@@ -403,14 +411,26 @@ export const register: Register = (on, options) => {
     return { ...done, context: [...(done.context ?? []), advice] }
   })
 
-  // Each search, for the panel: what was asked and the first title found.
-  on('tool.call', { tool: /^mcp__.*t7kb.*__search$/ }, async ($, e, next) => {
-    const done = await next(e)
+  // A knowledge-base call: its card's mark turns while it runs; a search is
+  // kept for the panel, what was asked and the first title found.
+  on('tool.call', { tool: /^mcp__.*t7kb.*__(search|get)$/ }, async ($, e, next) => {
+    live.kbRunning++
+    live.spinner ??= $.clock.every(SPIN_MS, () => void update($, spin, n => n + 1))
+    let done
+    try {
+      done = await next(e)
+    } finally {
+      live.kbRunning--
+      if (live.kbRunning === 0) {
+        live.spinner?.cancel()
+        live.spinner = undefined
+      }
+    }
     const query = (e as unknown as { query?: unknown }).query
-    if (typeof query === 'string' && done.deny === undefined && done.isError !== true) {
+    if (e.tool.endsWith('__search') && typeof query === 'string' && done.deny === undefined && done.isError !== true) {
       const text = typeof done.text === 'string' ? done.text : textOf(done.result)
-      const first = text === null ? null : (searchCard(text)?.rows.find(row => row.mark === '○')?.text ?? null)
-      await update($, lookups, list => [...list, { query, top: first?.replace(/^\d+\. /, '') ?? null }].slice(-12))
+      const top = text === null ? null : (parseHits(text)?.[0]?.title ?? null)
+      await update($, lookups, list => [...list, { query, top }].slice(-12))
     }
     return done
   }).catch(($, e, next) => next(e))

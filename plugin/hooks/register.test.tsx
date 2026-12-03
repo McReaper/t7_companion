@@ -3,7 +3,7 @@ import type { On, ThemeSetArgs } from 'claude-code'
 
 import { checkColors } from './make-colors.js'
 import { DONE, WORKING } from './terminal-look'
-import { buildCard, gdtCard, searchCard } from './cards'
+import { buildCard, gdtCard, kbRows, parseHits, parseRead } from './cards'
 
 const MOD = 't7kb'
 const NOW = Date.UTC(2026, 10, 29, 14, 0, 0)
@@ -675,13 +675,25 @@ const GDT_CHECK = JSON.stringify({
   ],
 })
 const SEARCH = [
-  'Guides, threads and docs:',
-  ' 1. forums-ugx::ugx-forums-modding-13365  (forums-ugx)',
-  '    Pack-a-Punch camo not showing up on custom gun when pack-a-punched',
-  '    # Pack-a-Punch camo not showing up … ',
-  'Code and data files:',
-  ' 8. scripts::zm_pack_a_punch.gsc  (scripts)',
-  '    zm_pack_a_punch.gsc',
+  'Guides, threads and docs',
+  '1. forums-ugx::ugx-forums-modding-13365  (source: forums-ugx, reliability: 0.60)',
+  '   Pack-a-Punch camo not showing up on custom gun when pack-a-punched',
+  '   # Pack-a-Punch camo not showing up … ',
+  '2. discord-bo3modtools::general_1  (source: discord-bo3modtools, reliability: 0.25)',
+  '   Creating custom pack a punch camo and perks',
+  'Code and data files (scripts, mod-tools files, entity and asset definitions)',
+  '3. source-scripts::scripts/zm/_zm_pack_a_punch.gsc  (source: source-scripts, reliability: 0.95)',
+  '   scripts/zm/_zm_pack_a_punch.gsc',
+].join('\n')
+const PAGE = [
+  '# Pack-a-Punch camo not showing up on custom gun',
+  '',
+  'doc_id: forums-ugx::ugx-forums-modding-13365',
+  'source: forums-ugx  ·  reliability: 0.60',
+  '',
+  'the body',
+  '',
+  '[truncated: characters 0–16000 of 48000 shown. For the next part, call get with doc_id "x" and offset 16000.]',
 ].join('\n')
 
 test('t7kb results become cards whose marks tell each state by shape', async ($, on) => {
@@ -695,26 +707,57 @@ test('t7kb results become cards whose marks tell each state by shape', async ($,
   expect(gdt?.rows.map(r => `${r.mark} ${r.text}`)).toEqual(['✗ c_zom_charred_zombie.model', '▲ archetype_charred_zombie.painTolerance'])
   expect(gdt?.foot).toBe('31 assets · 1 error · 1 warning')
 
-  const search = searchCard(SEARCH)
-  expect(search?.rows.map(r => r.text)).toEqual([
-    'Guides, threads and docs',
-    '1. Pack-a-Punch camo not showing up on custom gun when pack-a-punched',
-    'Code and data files',
-    '8. zm_pack_a_punch.gsc',
+  // a search and a page read, as the knowledge base's card lists them
+  const hits = parseHits(SEARCH)
+  expect(hits?.map(h => [h.rank, h.source, h.reliability, h.isCode])).toEqual([
+    [1, 'forums-ugx', 0.6, false],
+    [2, 'discord-bo3modtools', 0.25, false],
+    [3, 'source-scripts', 0.95, true],
+  ])
+  const page = parseRead(PAGE)
+  expect(page).toEqual({
+    title: 'Pack-a-Punch camo not showing up on custom gun',
+    source: 'forums-ugx',
+    reliability: 0.6,
+    from: 0,
+    to: 16000,
+    of: 48000,
+  })
+  const rows = kbRows(
+    [
+      { kind: 'search', query: 'pap camo', isRunning: false, hits: hits ?? [] },
+      { kind: 'get', docId: 'forums-ugx::ugx-forums-modding-13365', find: null, isRunning: false, read: page },
+      { kind: 'search', query: 'camo material', isRunning: true, hits: null },
+    ],
+    1,
+  )
+  expect(rows.map(r => `${r.mark} ${r.text}`)).toEqual([
+    '⌕ search  pap camo',
+    '·    ▰▰▰▱▱ Pack-a-Punch camo not showing up on custom gun when pack-a-punched',
+    '·    ▰▱▱▱▱ Creating custom pack a punch camo and perks',
+    '·    ▰▰▰▰▰ scripts/zm/_zm_pack_a_punch.gsc',
+    '▤ read    Pack-a-Punch camo not showing up on custom gun',
+    '·    ████░░░░░░░░ 33% of 48000 chars',
+    // still running: its mark turns, a quarter a step
+    '◓ search  camo material',
   ])
   // not a t7kb answer: no card
   expect(buildCard('build started')).toBeNull()
 
-  // drawn under the tool's row in place of the raw JSON; ctrl+o keeps it raw
-  on('ui.render', ($, e) => $.ui.resolve(e).Text({ children: 'raw' }))
-  const props = { tool: 'mcp__plugin_t7kb_t7kb__build', output: [{ type: 'text', text: BUILD_REPORT }], isErrored: false }
-  const card = await $.ui.mount({ plugin: MOD, surface: 'terminal', component: 'ToolResult', props } as never)
-  expect(await card.find({ type: 'Text', text: 'build zm_tranzit_bus · usermap' })).toBeTruthy()
-  expect(await card.find({ type: 'Text', text: 'raw' })).toBeFalsy()
-  await card.unmount()
-  const raw = await $.ui.mount({ plugin: MOD, surface: 'terminal', component: 'ToolResult', props: { ...props, isExpanded: true } } as never)
-  expect(await raw.find({ type: 'Text', text: 'raw' })).toBeTruthy()
-  await raw.unmount()
+  // under the tool's row, the card; its raw JSON hidden; ctrl+o keeps it raw
+  on('ui.render', ($, e) => $.ui.resolve(e).Text({ children: `${e.component} raw` }))
+  const output = [{ type: 'text', text: BUILD_REPORT }]
+  const use = { tool: 'mcp__plugin_t7kb_t7kb__build', input: { name: 'zm_tranzit_bus' }, isRunning: false, isErrored: false, isInterrupted: false, output }
+  const row = await $.ui.mount({ plugin: MOD, surface: 'terminal', component: 'ToolUse', props: use } as never)
+  expect(await row.find({ type: 'Text', text: 'ToolUse raw' })).toBeTruthy()
+  expect(await row.find({ type: 'Text', text: 'build zm_tranzit_bus · usermap' })).toBeTruthy()
+  await row.unmount()
+  const result = { tool: 'mcp__plugin_t7kb_t7kb__build', output, isErrored: false }
+  const hidden = await $.ui.mount({ plugin: MOD, surface: 'terminal', component: 'ToolResult', props: result } as never)
+  expect(await hidden.find({ type: 'Text', text: 'ToolResult raw' })).toBeFalsy()
+  await hidden.unmount()
+  const raw = await $.ui.mount({ plugin: MOD, surface: 'terminal', component: 'ToolResult', props: { ...result, isExpanded: true } } as never)
+  expect(await raw.find({ type: 'Text', text: 'ToolResult raw' })).toBeTruthy()
 })
 
 test('the T7 Companion panel shows the build, the watch and the last searches', async ($, on) => {
@@ -731,8 +774,8 @@ test('a folded run of calls shows its t7kb calls as cards under its line', async
   const call = (tool: string, output: unknown) => ({ tool, input: {}, isRunning: false, isErrored: false, isInterrupted: false, output })
   const props = {
     calls: [
-      call('mcp__plugin_t7kb_t7kb__search', [{ type: 'text', text: SEARCH }]),
-      call('mcp__plugin_t7kb_t7kb__get', [{ type: 'text', text: '# a page' }]),
+      { ...call('mcp__plugin_t7kb_t7kb__search', [{ type: 'text', text: SEARCH }]), input: { query: 'pap camo' } },
+      { ...call('mcp__plugin_t7kb_t7kb__get', [{ type: 'text', text: PAGE }]), input: { doc_id: 'forums-ugx::x' } },
       call('mcp__plugin_t7kb_t7kb__gdt_check', GDT_CHECK),
     ],
     isActive: false,
@@ -740,7 +783,8 @@ test('a folded run of calls shows its t7kb calls as cards under its line', async
   }
   const group = await $.ui.mount({ plugin: MOD, surface: 'terminal', component: 'ToolGroup', props } as never)
   expect(await group.find({ type: 'Text', text: 'Called plugin:t7kb:t7kb 2 times' })).toBeTruthy()
-  expect(await group.find({ type: 'Text', text: 'search' })).toBeTruthy()
+  expect(await group.find({ type: 'Text', text: 'knowledge base' })).toBeTruthy()
+  expect(await group.find({ type: 'Text', text: /^⌕ search {2}pap camo/ })).toBeTruthy()
   expect(await group.find({ type: 'Text', text: 'gdt source_data/_charred_zombies.gdt' })).toBeTruthy()
   await group.unmount()
 })
