@@ -4,6 +4,7 @@ import type { On, ThemeSetArgs } from 'claude-code'
 import { checkColors } from './make-colors.js'
 import { DONE, WORKING } from './terminal-look'
 import { buildCard, gdtCard, kbRows, parseHits, parseRead } from './cards'
+import { gdtEditCard, gdtFindCard, gdtGetCard, gdtRefsCard, gdtSchemaCard } from './gdt-cards'
 
 const MOD = 't7kb'
 const NOW = Date.UTC(2026, 10, 29, 14, 0, 0)
@@ -790,4 +791,106 @@ test('a folded run of calls shows its t7kb calls as cards under its line', async
   expect(await group.find({ type: 'Text', text: /^▰ reliability: / })).toBeTruthy()
   expect(await group.find({ type: 'Text', text: 'gdt source_data/_charred_zombies.gdt' })).toBeTruthy()
   await group.unmount()
+})
+
+// The GDT tools' answers, as t7kb printed them on this install on 2026-12-03
+// (gdt_edit's from its code: the classifier kept even a dry run off the GDT).
+test('each GDT tool answers with a card: an asset, its GDTs, its references, its schema, an edit', () => {
+  const get = gdtGetCard(
+    JSON.stringify({
+      asset: 'archetype_charred_zombie',
+      file: 'source_data/_charred_zombies.gdt',
+      line: 2,
+      type: 'aitype',
+      stock: false,
+      own_fields: { accuracy: '1', archetype: 'zombie', behaviorTreeName: 'zm_zombie.ai_bt' },
+      hidden: '110 empty, zero or default-valued fields not shown (pass all=true)',
+      issues: [{ level: 'warning', field: 'painTolerance', message: "0 is outside APE's slider range 5000..10000" }],
+    }),
+  )
+  expect(get?.title).toBe('asset archetype_charred_zombie')
+  expect(get?.rows.map(r => [r.mark, r.text, r.right ?? ''])).toEqual([
+    ['●', 'aitype', 'source_data/_charred_zombies.gdt:2'],
+    ['·', 'accuracy          1', ''],
+    ['·', 'archetype         zombie', ''],
+    ['·', 'behaviorTreeName  zm_zombie.ai_bt', ''],
+    ['▲', 'painTolerance', ''],
+  ])
+  expect(get?.foot).toBe('0 errors · 1 warning')
+
+  const find = gdtFindCard(
+    JSON.stringify({ asset: 'c_zom_charred_zombie', definitions: [{ file: 'source_data/_charred_zombies.gdt', line: 166, type: 'character', stock: false }] }),
+  )
+  expect(find?.rows.map(r => [r.mark, r.text, r.right])).toEqual([['●', 'source_data/_charred_zombies.gdt:166', 'character']])
+  expect(gdtFindCard(JSON.stringify({ asset: 'x', definitions: [] }))?.rows[0]?.mark).toBe('✗')
+
+  const refs = gdtRefsCard(
+    JSON.stringify({
+      asset: 'c_zom_charred_zombie',
+      count: 1,
+      note: 'GDT fields, derived assets, and the materials inside xmodel LOD files; zone and script mentions are not searched',
+      referenced_by: [{ file: 'source_data/_charred_zombies.gdt', line: 2, asset: 'archetype_charred_zombie', type: 'aitype', field: 'character1' }],
+    }),
+  )
+  expect(refs?.rows.map(r => [r.mark, r.text, r.right ?? ''])).toEqual([
+    ['◆', 'referenced by 1 asset', ''],
+    ['·', 'archetype_charred_zombie.character1', 'aitype  source_data/_charred_zombies.gdt:2'],
+  ])
+
+  const schema = gdtSchemaCard(
+    JSON.stringify({
+      type: 'material',
+      count: 2,
+      deffile: 'deffiles/material.awi',
+      entries: [
+        { name: 'colorMap', kind: 'AssetCombo', asset_type: 'image', title: 'Color Map' },
+        { name: 'materialType', kind: 'Combo', default: 'lit', title: 'Material Type' },
+      ],
+      techset: {
+        material_type: 'lit',
+        category: 'Geometry',
+        textures: [{ name: 'colorMap', gdt_field: 'colorMap', default_image: '$white_diffuse', semantic: 'diffuseMap' }],
+      },
+    }),
+  )
+  expect(schema?.title).toBe('schema material · lit')
+  expect(schema?.rows.map(r => [r.mark, r.text, r.right ?? ''])).toEqual([
+    ['◆', '1 texture slot', 'Geometry'],
+    ['▣', 'colorMap', 'diffuseMap  $white_diffuse'],
+    ['◆', '2 fields', 'deffiles/material.awi'],
+    ['·', 'colorMap    ', 'AssetCombo → image'],
+    ['·', 'materialType', 'Combo = lit'],
+  ])
+
+  // a dry run says so; each change by its shape
+  const edit = gdtEditCard(
+    JSON.stringify({
+      file: 'source_data/_charred_zombies.gdt',
+      asset: 'archetype_charred_zombie',
+      type: 'aitype',
+      created: false,
+      changes: ['~ painTolerance: "0" -> "6000"', '+ accuracy = "0.8"', '- radiantModel'],
+      issues: [],
+      written: false,
+    }),
+  )
+  expect(edit?.rows.map(r => [r.mark, r.text, r.right ?? ''])).toEqual([
+    ['~', 'painTolerance', '0 → 6000'],
+    ['+', 'accuracy', '0.8'],
+    ['−', 'radiantModel', ''],
+  ])
+  expect(edit?.foot).toBe('○ dry run: nothing saved yet (write=true saves it)')
+  const batch = gdtEditCard(
+    JSON.stringify({
+      file: 'source_data/my_map.gdt',
+      errors: 0,
+      written: true,
+      results: [
+        { asset: 'mtl_wall', type: 'material', created: true, changes: ['+ asset "mtl_wall" (4 fields)'], issues: [], written: true },
+        { asset: 'i_wall_c', type: 'image', created: true, changes: ['+ asset "i_wall_c" (3 fields)'], issues: [], written: true },
+      ],
+    }),
+  )
+  expect(batch?.title).toBe('edit source_data/my_map.gdt · 2 assets')
+  expect(batch?.foot).toBe('✓ saved to source_data/my_map.gdt')
 })
