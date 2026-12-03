@@ -3,7 +3,8 @@ import type { On, ThemeSetArgs } from 'claude-code'
 
 import { checkColors } from './make-colors.js'
 import { DONE, WORKING } from './terminal-look'
-import { buildCard, gdtCard, kbRows, parseHits, parseRead } from './cards'
+import { buildCard, gdtCard, parseHits, parseRead } from './cards'
+import { doneLine, runningLine, summaryOf } from './activity'
 import { gdtEditCard, gdtFindCard, gdtGetCard, gdtRefsCard, gdtSchemaCard } from './gdt-cards'
 
 const MOD = 't7kb'
@@ -132,7 +133,8 @@ test('a build the agent starts shows its stages, then its verdict', async ($, on
   expect(toasts).toEqual(['t7kb build zm_mymap: link ✗ 3 errors'])
   expect(await tail()).toBe('tail|t7kb build zm_mymap: link ✗ 3 errors')
   const ui = await $.ui.mount({ ...ABOVE, surface: 'terminal' })
-  expect(await ui.find({ type: 'Text', text: /zm_mymap/ })).toBeFalsy()
+  // the bar is gone (the band's line for the call stays until Claude answers)
+  expect(await ui.find({ type: 'Text', text: /^zm_mymap · / })).toBeFalsy()
   await ui.unmount()
 
   // the build ended: nothing more is read
@@ -213,7 +215,7 @@ test('a build whose state never shows up is dropped after a minute', async ($, o
 
   await clock.advance(63_000)
   ui = await $.ui.mount({ ...ABOVE, surface: 'terminal' })
-  expect(await ui.find({ type: 'Text', text: /zm_new|starting/ })).toBeFalsy()
+  expect(await ui.find({ type: 'Text', text: /^zm_new · / })).toBeFalsy()
   await ui.unmount()
 })
 
@@ -245,7 +247,7 @@ test('a build the agent waits for is followed too, and a refused call starts not
   await clock.settle()
   ui = await $.ui.mount({ ...ABOVE, surface: 'terminal' })
   // refused: it started nothing, and the build followed before stays
-  expect(await ui.find({ type: 'Text', text: /zm_refused/ })).toBeFalsy()
+  expect(await ui.find({ type: 'Text', text: /^zm_refused · / })).toBeFalsy()
   expect((await ui.find({ type: 'Text', text: /light/ }))?.text).toMatch(/^zm_mymap · light /)
   await ui.unmount()
 })
@@ -697,7 +699,7 @@ const PAGE = [
   '[truncated: characters 0–16000 of 48000 shown. For the next part, call get with doc_id "x" and offset 16000.]',
 ].join('\n')
 
-test('t7kb results become cards whose marks tell each state by shape', async ($, on) => {
+test('t7kb answers read as one line each, whose marks tell each state by shape', async ($, on) => {
   const build = buildCard(BUILD_REPORT)
   expect(build?.title).toBe('build zm_tranzit_bus · usermap')
   expect(build?.rows.map(r => r.mark)).toEqual(['✓', '✓', '✓', '✓'])
@@ -724,36 +726,39 @@ test('t7kb results become cards whose marks tell each state by shape', async ($,
     to: 16000,
     of: 48000,
   })
-  const rows = kbRows(
-    [
-      { kind: 'search', query: 'pap camo', isRunning: false, hits: hits ?? [] },
-      { kind: 'get', docId: 'forums-ugx::ugx-forums-modding-13365', find: null, isRunning: false, read: page },
-      { kind: 'search', query: 'camo material', isRunning: true, hits: null },
-    ],
-    1,
-  )
-  // the text at the left; at the right, lined up, the source and its
-  // reliability cells, or the hits' count
-  expect(rows.map(r => [r.mark, r.text, r.aside ?? '', r.right ?? ''])).toEqual([
-    ['⌕', 'pap camo', '', '3 hits'],
-    ['·', 'Pack-a-Punch camo not showing up on custom gun when pack-a-punched', '', 'forums-ugx           ▰▰▰▱▱'],
-    ['·', 'Creating custom pack a punch camo and perks', '', 'discord-bo3modtools  ▰▱▱▱▱'],
-    ['·', 'scripts/zm/_zm_pack_a_punch.gsc', '', 'source-scripts       ▰▰▰▰▰'],
-    // a page of a longer document says which; a whole one says nothing more
-    ['▤', 'Pack-a-Punch camo not showing up on custom gun', 'page 1 of 3', 'forums-ugx           ▰▰▰▱▱'],
-    // still running: its mark turns, a quarter a step
-    ['◓', 'camo material', '', 'searching…'],
+  // each call as the band lists it: its mark, what it was about, what it found
+  const tool = (name: string) => `mcp__plugin_t7kb_t7kb__${name}`
+  const out = (text: string) => [{ type: 'text', text }]
+  const lines = [
+    doneLine('1', tool('search'), { query: 'pap camo' }, false, out(SEARCH)),
+    doneLine('2', tool('get'), { doc_id: 'forums-ugx::x' }, false, out(PAGE)),
+    doneLine('3', tool('gdt_check'), { file: 'source_data/_charred_zombies.gdt' }, false, out(GDT_CHECK)),
+    doneLine('4', tool('build'), { name: 'zm_tranzit_bus', wait: true }, false, out(BUILD_REPORT)),
+    doneLine('5', tool('map_find'), { query: 'zbarrier' }, true, null),
+    runningLine('6', tool('search'), { query: 'camo material' }),
+  ]
+  expect(lines.map(l => [l.mark, l.text, l.right])).toEqual([
+    ['⌕', 'pap camo', '3 hits'],
+    ['▤', 'Pack-a-Punch camo not showing up on custom gun', 'forums-ugx'],
+    ['✗', 'gdt_check source_data/_charred_zombies.gdt', '✗1 ▲1'],
+    ['✓', 'zm_tranzit_bus', '✓ built in 0:20'],
+    ['✗', 'zbarrier', 'map_find failed'],
+    ['◐', 'camo material', 'searching…'],
   ])
+  // a run of calls keeps one line in the transcript
+  expect(summaryOf(lines)).toBe(
+    't7kb · 1 search · 1 doc read · gdt_check ✗1 ▲1 · build ✓ built in 0:20 · map_find map_find failed',
+  )
   // not a t7kb answer: no card
   expect(buildCard('build started')).toBeNull()
 
-  // under the tool's row, the card; its raw JSON hidden; ctrl+o keeps it raw
+  // under the tool's row, its summary; its raw JSON hidden; ctrl+o keeps it raw
   on('ui.render', ($, e) => $.ui.resolve(e).Text({ children: `${e.component} raw` }))
   const output = [{ type: 'text', text: BUILD_REPORT }]
   const use = { tool: 'mcp__plugin_t7kb_t7kb__build', input: { name: 'zm_tranzit_bus' }, isRunning: false, isErrored: false, isInterrupted: false, output }
   const row = await $.ui.mount({ plugin: MOD, surface: 'terminal', component: 'ToolUse', props: use } as never)
   expect(await row.find({ type: 'Text', text: 'ToolUse raw' })).toBeTruthy()
-  expect(await row.find({ type: 'Text', text: 'build zm_tranzit_bus · usermap' })).toBeTruthy()
+  expect(await row.find({ type: 'Text', text: '  t7kb · build ✓ built in 0:20' })).toBeTruthy()
   await row.unmount()
   const result = { tool: 'mcp__plugin_t7kb_t7kb__build', output, isErrored: false }
   const hidden = await $.ui.mount({ plugin: MOD, surface: 'terminal', component: 'ToolResult', props: result } as never)
@@ -772,24 +777,21 @@ test('the T7 Companion panel shows the build, the watch and the last searches', 
   await panel.unmount()
 })
 
-test('a folded run of calls shows its t7kb calls as cards under its line', async ($, on) => {
+test('a folded run of t7kb calls keeps one line saying what they found', async ($, on) => {
   on('ui.render', ($, e) => $.ui.resolve(e).Text({ children: 'Called plugin:t7kb:t7kb 2 times' }))
   const call = (tool: string, output: unknown) => ({ tool, input: {}, isRunning: false, isErrored: false, isInterrupted: false, output })
   const props = {
     calls: [
       { ...call('mcp__plugin_t7kb_t7kb__search', [{ type: 'text', text: SEARCH }]), input: { query: 'pap camo' } },
       { ...call('mcp__plugin_t7kb_t7kb__get', [{ type: 'text', text: PAGE }]), input: { doc_id: 'forums-ugx::x' } },
-      call('mcp__plugin_t7kb_t7kb__gdt_check', GDT_CHECK),
+      { ...call('mcp__plugin_t7kb_t7kb__gdt_check', GDT_CHECK), input: { file: 'source_data/_charred_zombies.gdt' } },
     ],
     isActive: false,
     isExpanded: false,
   }
   const group = await $.ui.mount({ plugin: MOD, surface: 'terminal', component: 'ToolGroup', props } as never)
   expect(await group.find({ type: 'Text', text: 'Called plugin:t7kb:t7kb 2 times' })).toBeTruthy()
-  expect(await group.find({ type: 'Text', text: 'knowledge base' })).toBeTruthy()
-  expect(await group.find({ type: 'Text', text: '⌕ pap camo' })).toBeTruthy()
-  expect(await group.find({ type: 'Text', text: /^▰ reliability: / })).toBeTruthy()
-  expect(await group.find({ type: 'Text', text: 'gdt source_data/_charred_zombies.gdt' })).toBeTruthy()
+  expect(await group.find({ type: 'Text', text: '  t7kb · 1 search · 1 doc read · gdt_check ✗1 ▲1' })).toBeTruthy()
   await group.unmount()
 })
 
@@ -893,4 +895,47 @@ test('each GDT tool answers with a card: an asset, its GDTs, its references, its
   )
   expect(batch?.title).toBe('edit source_data/my_map.gdt · 2 assets')
   expect(batch?.foot).toBe('✓ saved to source_data/my_map.gdt')
+})
+
+test("the band above the prompt lists the turn's t7kb calls while Claude works, and lets them go once it answers", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  mock.env(on, { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local' })
+  on('process.run', () => ran('t7kb version 4.3.0\n'))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('tool.list', () => ({ value: [] }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', () => ({ text: '' }))
+  let answer: (v: unknown) => void = () => undefined
+  on('tool.call', async (_, e) => {
+    if (e.tool.endsWith('__search')) return { result: SEARCH, text: SEARCH }
+    // the second call answers when the test says
+    return new Promise(resolve => (answer = resolve)) as never
+  })
+  on('ui.render', ($, e) => $.ui.resolve(e).Text({ children: 'engine' }))
+  const band = async () => {
+    const ui = await $.ui.mount({ ...ABOVE, surface: 'terminal' })
+    const texts = (await ui.findAll({ type: 'Text' })).map(text => text.text)
+    await ui.unmount()
+    // the stand-in engine's own row is drawn beside the plugin's
+    return texts.length > 1 ? texts.filter(text => text !== 'engine') : texts
+  }
+
+  await $.session.start({ cwd: 'd:/bo3', surface: 'terminal', isInteractive: true })
+  await $.turn.start({ text: 'find pap camos', turnId: 't1' })
+  await $.tool.call({ tool: 'mcp__plugin_t7kb_t7kb__search', tool_use_id: 'c1', query: 'pap camo' } as never)
+  const reading = $.tool.call({ tool: 'mcp__plugin_t7kb_t7kb__get', tool_use_id: 'c2', doc_id: 'forums-ugx::x' } as never)
+  await clock.settle()
+  expect(await band()).toEqual(['t7kb · this turn', '⌕ pap camo', '3 hits', '◐ forums-ugx::x', 'reading…'])
+  // its mark turns while it runs
+  await clock.advance(150)
+  expect((await band())[3]).toBe('◓ forums-ugx::x')
+  answer({ result: PAGE, text: PAGE })
+  await reading
+  await clock.settle()
+  expect((await band()).slice(3)).toEqual(['▤ Pack-a-Punch camo not showing up on custom gun', 'forums-ugx'])
+
+  // Claude answered: the band is gone
+  await $.turn.complete({ turnId: 't1', answer: '', durationMs: 1, isAborted: false, reason: 'answer' } as never)
+  await clock.settle()
+  expect(await band()).toEqual(['engine'])
 })

@@ -1,18 +1,17 @@
 import { atom, read } from 'claude-code'
-import type { EngineInterface, On } from 'claude-code'
+import type { On } from 'claude-code'
 
 import { clock, liveSeconds } from './build'
+import { doneLine, runningLine, summaryOf, T7KB_TOOL } from './activity'
+import type { ActivityLine } from './activity'
 import { gdtEditCard, gdtFindCard, gdtGetCard, gdtRefsCard, gdtSchemaCard } from './gdt-cards'
 import { TERMINAL_ORANGE } from './look'
 
-// Cards in place of t7kb tools' raw results, and the T7 Companion panel.
+// Reading t7kb tools' answers (the band and the transcript's summary lines
+// draw from it), and the T7 Companion panel.
 // Every state reads by its shape: ✓ done, ✗ failed, ▲ warning, ● running,
 // ○ to come.
 
-/** A t7kb tool under the plugin's server or a hand-registered one. */
-export const CARD_TOOL = /^mcp__.*t7kb.*__(build|gdt_check|gdt_get|gdt_find|gdt_refs|gdt_schema|gdt_edit|search|get)$/
-/** The knowledge base's tools, drawn together as one live card. */
-const KB_TOOL = /^mcp__.*t7kb.*__(search|get)$/
 
 /** The text of a tool's output, as an MCP tool's result carries it. */
 export function textOf(output: unknown): string | null {
@@ -167,102 +166,6 @@ export function parseRead(text: string): Read | null {
   }
 }
 
-/** One knowledge-base call, running or done, as the card draws it. */
-export type KbEntry =
-  | { kind: 'search'; query: string; isRunning: boolean; hits: Hit[] | null }
-  | { kind: 'get'; docId: string; find: string | null; isRunning: boolean; read: Read | null }
-
-export function kbEntry(tool: string, input: unknown, isRunning: boolean, output: unknown): KbEntry | null {
-  const args = (typeof input === 'object' && input !== null ? input : {}) as Record<string, unknown>
-  const text = isRunning ? null : textOf(output)
-  if (tool.endsWith('__search')) {
-    return { kind: 'search', query: String(args.query ?? ''), isRunning, hits: text === null ? null : parseHits(text) }
-  }
-  if (tool.endsWith('__get')) {
-    return {
-      kind: 'get',
-      docId: String(args.doc_id ?? ''),
-      find: typeof args.find === 'string' ? args.find : null,
-      isRunning,
-      read: text === null ? null : parseRead(text),
-    }
-  }
-  return null
-}
-
-/** Reliability as five cells, solid for each fifth: it reads without color. */
-export function reliabilityBar(r: number): string {
-  if (Number.isNaN(r)) return '     '
-  const full = Math.max(0, Math.min(5, Math.round(r * 5)))
-  return '▰'.repeat(full) + '▱'.repeat(5 - full)
-}
-
-/** How much of a document a page showed, as twelve cells. */
-export function readBar(read: Read, cells = 12): string {
-  if (read.of === null || read.of === 0) return '█'.repeat(cells)
-  const start = Math.floor((read.from / read.of) * cells)
-  const end = Math.max(start + 1, Math.ceil((read.to / read.of) * cells))
-  return '░'.repeat(start) + '█'.repeat(end - start) + '░'.repeat(Math.max(0, cells - end))
-}
-
-/** The search hits a card lists: the best guides, then the best code file. */
-export function shownHits(hits: Hit[]): Hit[] {
-  return [...hits.filter(h => !h.isCode).slice(0, 3), ...hits.filter(h => h.isCode).slice(0, 1)]
-}
-
-/** The turning mark of a call still running: its shape moves, not its color. */
-const SPIN = ['◐', '◓', '◑', '◒'] as const
-
-/** How a page read sits in its document: `page 2 of 3`; null when whole. */
-export function pageOf(r: Read): string | null {
-  if (r.of === null || r.to <= r.from) return null
-  const size = r.to - r.from
-  return `page ${Math.floor(r.from / size) + 1} of ${Math.ceil(r.of / size)}`
-}
-
-/** What the reliability cells mean, under a card that shows them. */
-export const RELIABILITY_LEGEND = '▰ reliability: stock files ▰▰▰▰▰ · forums ▰▰▰▱▱ · Discord ▰▱▱▱▱'
-
-/** The knowledge base's calls, in the order they ran. */
-export function kbRows(entries: KbEntry[], turn: number): CardRow[] {
-  const turning = SPIN[turn % SPIN.length] ?? '◐'
-  // sources padded to one width, so the reliability cells line up
-  const sources = entries.flatMap(entry =>
-    entry.kind === 'search' ? shownHits(entry.hits ?? []).map(h => h.source) : entry.read === null ? [] : [entry.read.source],
-  )
-  const width = Math.max(0, ...sources.map(s => s.length))
-  const trust = (source: string, r: number) => `${source.padEnd(width)}  ${reliabilityBar(r)}`
-  return entries.flatMap((entry): CardRow[] => {
-    if (entry.kind === 'search') {
-      if (entry.isRunning) return [{ mark: turning, text: entry.query, right: 'searching…', isHead: true }]
-      const hits = entry.hits ?? []
-      const shown = shownHits(hits)
-      return [
-        { mark: '⌕', text: entry.query, right: `${hits.length} hit${hits.length === 1 ? '' : 's'}`, isHead: true },
-        ...shown.map((h): CardRow => ({ mark: '·', text: h.title, right: trust(h.source, h.reliability) })),
-        ...(hits.length > shown.length ? [{ mark: '·', text: `… ${hits.length - shown.length} more`, isDim: true } as CardRow] : []),
-      ]
-    }
-    const where = entry.find === null ? '' : `  at "${entry.find}"`
-    if (entry.isRunning || entry.read === null) {
-      return [{ mark: entry.isRunning ? turning : '▤', text: `${entry.docId}${where}`, right: entry.isRunning ? 'reading…' : '' }]
-    }
-    const r = entry.read
-    const page = pageOf(r)
-    return [{ mark: '▤', text: r.title, aside: `${page === null ? '' : page}${where}`.trim(), right: trust(r.source, r.reliability) }]
-  })
-}
-
-export function cardOf(tool: string, text: string): Card | null {
-  if (tool.endsWith('__build')) return buildCard(text)
-  if (tool.endsWith('__gdt_check')) return gdtCard(text)
-  if (tool.endsWith('__gdt_get')) return gdtGetCard(text)
-  if (tool.endsWith('__gdt_find')) return gdtFindCard(text)
-  if (tool.endsWith('__gdt_refs')) return gdtRefsCard(text)
-  if (tool.endsWith('__gdt_schema')) return gdtSchemaCard(text)
-  if (tool.endsWith('__gdt_edit')) return gdtEditCard(text)
-  return null
-}
 
 // ---- the panel ----
 
@@ -274,38 +177,44 @@ const followed = atom({ plugin: 't7kb', key: 'build' } as const, null, { shape: 
 const tick = atom({ plugin: 't7kb', key: 'tick' } as const, 0)
 const heardLog = atom({ plugin: 't7kb', key: 'heard' } as const, [])
 const lookups = atom({ plugin: 't7kb', key: 'lookups' } as const, [])
-// Turns while a knowledge-base call runs: the cards' running marks redraw.
-const spin = atom({ plugin: 't7kb', key: 'spin' } as const, 0)
 
 const STAGE_MARK = { done: '✓', failed: '✗', running: '●', planned: '○' } as const
 
 /** Hooks the cards, the panel and its command. */
 export function cards(on: On): void {
-  // A t7kb call's own row: the row, then its card, live while it runs; ctrl+o
-  // shows the row as Claude Code draws it.
-  on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
-    if (!CARD_TOOL.test(e.props.tool) || e.props.isExpanded === true || e.props.isErrored) return next(e)
-    const found = await cardsOf($, [e.props])
-    if (found === null) return next(e)
-    const row = await next(e)
-    return cardColumn($.ui.resolve(e), row, found)
-  })
-  // ...whose raw result the card stands for.
-  on('ui.render', { component: 'ToolResult' }, ($, e, next) => {
-    if (!CARD_TOOL.test(e.props.tool) || e.props.isExpanded === true || e.props.isErrored) return next(e)
-    const text = textOf(e.props.output)
-    const isCarded = text !== null && (KB_TOOL.test(e.props.tool) || cardOf(e.props.tool, text) !== null)
-    return isCarded ? $.ui.resolve(e).Box({}) : next(e)
-  })
-
-  // A run of calls folded into one line (`Called plugin:t7kb:t7kb`), which
-  // draws no result: its t7kb calls' cards under the line, live too.
+  // Each run of t7kb calls keeps one line in the transcript, what they found
+  // (`t7kb · 2 searches · 6 docs read · gdt_get ▲40`); the band above the
+  // prompt listed them one by one while Claude worked. ctrl+o shows them raw.
   on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
     if (e.props.isExpanded) return next(e)
-    const found = await cardsOf($, e.props.calls.filter(call => !call.isErrored))
-    if (found === null) return next(e)
+    const summary = summaryOf(e.props.calls.filter(call => T7KB_TOOL.test(call.tool)).map(lineOf))
+    if (summary === null) return next(e)
     const line = await next(e)
-    return cardColumn($.ui.resolve(e), line, found)
+    const { Box, Text } = $.ui.resolve(e)
+    return (
+      <Box flexDirection="column">
+        {line}
+        <Text dimColor wrap="truncate-end">{`  ${summary}`}</Text>
+      </Box>
+    )
+  })
+  on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
+    if (!T7KB_TOOL.test(e.props.tool) || e.props.isExpanded === true) return next(e)
+    const summary = summaryOf([lineOf(e.props)])
+    if (summary === null) return next(e)
+    const row = await next(e)
+    const { Box, Text } = $.ui.resolve(e)
+    return (
+      <Box flexDirection="column">
+        {row}
+        <Text dimColor wrap="truncate-end">{`  ${summary}`}</Text>
+      </Box>
+    )
+  })
+  // ...whose raw result the summary stands for
+  on('ui.render', { component: 'ToolResult' }, ($, e, next) => {
+    if (!T7KB_TOOL.test(e.props.tool) || e.props.isExpanded === true || e.props.isErrored) return next(e)
+    return $.ui.resolve(e).Box({})
   })
 
   on('command.run', { command: 'panel' }, async $ => {
@@ -366,70 +275,7 @@ export function cards(on: On): void {
   })
 }
 
-type Drawn = Pick<ReturnType<EngineInterface['ui']['resolve']>, 'Box' | 'Text'>
-
-/** A card in an orange frame: its title, a row a line, its foot. */
-function cardNode({ Box, Text }: Drawn, card: Card) {
-  return (
-    <Box flexDirection="column" borderStyle="single" borderColor={TERMINAL_ORANGE} paddingX={1}>
-      <Text color={TERMINAL_ORANGE} bold>
-        {card.title}
-      </Text>
-      {card.rows.map(row => (
-        <Box>
-          <Box flexGrow={1} flexShrink={1}>
-            <Text wrap="truncate-end" bold={row.isHead === true} dimColor={row.isDim === true}>
-              {row.mark === '·' ? `  ${row.text}` : `${row.mark} ${row.text}`}
-              {row.aside !== undefined && row.aside !== '' && <Text dimColor>{`  ${row.aside}`}</Text>}
-            </Text>
-          </Box>
-          {row.right !== undefined && row.right !== '' && (
-            <Box flexShrink={0} marginLeft={2}>
-              <Text dimColor>{row.right}</Text>
-            </Box>
-          )}
-        </Box>
-      ))}
-      {card.foot !== undefined && <Text bold>{card.foot}</Text>}
-      {card.legend !== undefined && <Text dimColor>{card.legend}</Text>}
-    </Box>
-  )
-}
-
-/** A row, then its cards under it. */
-function cardColumn(els: Drawn, row: unknown, found: Card[]) {
-  const { Box } = els
-  return (
-    <Box flexDirection="column">
-      {row as never}
-      {found.map(card => cardNode(els, card))}
-    </Box>
-  )
-}
-
-// The cards of some calls: one live card for the knowledge base's, one for
-// each other's result; null for none.
-async function cardsOf(
-  $: EngineInterface,
-  calls: readonly { tool: string; input: unknown; isRunning: boolean; output?: unknown }[],
-): Promise<Card[] | null> {
-  const ours = calls.filter(call => CARD_TOOL.test(call.tool))
-  const kb = ours.flatMap(call => {
-    if (!KB_TOOL.test(call.tool)) return []
-    const entry = kbEntry(call.tool, call.input, call.isRunning, call.output)
-    return entry === null ? [] : [entry]
-  })
-  const found: Card[] = []
-  if (kb.length > 0) {
-    const turn = kb.some(entry => entry.isRunning) ? await read($, spin) : 0
-    const rows = kbRows(kb, turn)
-    found.push({ title: 'knowledge base', rows, legend: rows.some(row => row.right?.includes('▰') === true) ? RELIABILITY_LEGEND : undefined })
-  }
-  for (const call of ours) {
-    if (KB_TOOL.test(call.tool) || call.isRunning) continue
-    const text = textOf(call.output)
-    const card = text === null ? null : cardOf(call.tool, text)
-    if (card !== null) found.push(card)
-  }
-  return found.length === 0 ? null : found
+/** A call of a run, as the band lists it. */
+function lineOf(call: { tool: string; input: unknown; isRunning: boolean; isErrored: boolean; output?: unknown }): ActivityLine {
+  return call.isRunning ? runningLine('', call.tool, call.input) : doneLine('', call.tool, call.input, call.isErrored, call.output)
 }
