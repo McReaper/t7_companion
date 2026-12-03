@@ -24,7 +24,7 @@ import { lookTerminal } from './terminal-look'
 import { cards, parseHits, textOf } from './cards'
 import { panel } from './panel'
 import { doneLine, runningLine, SPIN, T7KB_TOOL } from './activity'
-import { LOOK, ORANGE, PLAIN_LOOK, SCENE, SCENE_NAME, TERMINAL_ORANGE, UNPAINTED } from './look'
+import { LOOK, ORANGE, PLAIN_LOOK, SCENE, SCENE_NAME, SCENE_PANE, TERMINAL_ORANGE, UNPAINTED } from './look'
 import { GAME_TOOL, TEXT_EDIT_TOOL, WAKE, endedBuild, isGameSkill, mapEditAdvice, splitLines, watchMessage } from './watch'
 
 const POLL_MS = 3000
@@ -63,6 +63,8 @@ const turnNo = atom({ plugin: 't7kb', key: 'turnNo' } as const, 0)
 const HISTORY_KEPT = 80
 // Which tip the line under the prompt shows: the next one every TIP_MS.
 const tipAt = atom({ plugin: 't7kb', key: 'tip' } as const, 0)
+// Whether the T7 Companion panel is open: the scene recentres on what's left.
+const paneOpen = atom({ plugin: 't7kb', key: 'paneOpen' } as const, false)
 const TIP_MS = 30_000
 const ACTIVITY_SHOWN = 8
 // Counts the seconds while a build runs: the drawings that read it redraw.
@@ -359,11 +361,13 @@ export const register: Register = (on, options) => {
   })
 
   // The look's scene, behind the conversation in the desktop and mobile apps.
-  on('ui.render', { component: 'Backdrop' }, ($, e, next) => {
+  on('ui.render', { component: 'Backdrop' }, async ($, e, next) => {
     if (e.props.plugin !== 't7kb' || e.props.scene !== SCENE_NAME) return next(e)
     if (e.surface !== 'desktop' && e.surface !== 'mobile') return next(e)
     const { Svg } = $.ui.resolve(e)
-    return <Svg source={SCENE} alt="A dark tactical grid with embers rising along its edges" />
+    // the panel docked: the conversation keeps the window's left part
+    const isPaneOpen = await read($, paneOpen)
+    return <Svg source={isPaneOpen ? SCENE_PANE : SCENE} alt="A dark tactical grid with embers rising along its edges" />
   })
 
   on('tool.call', { tool: BUILD_TOOL }, async ($, e, next) => {

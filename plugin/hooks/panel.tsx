@@ -25,6 +25,8 @@ const spin = atom({ plugin: 't7kb', key: 'spin' } as const, 0)
 const tipAt = atom({ plugin: 't7kb', key: 'tip' } as const, 0)
 // The sections and calls the person folded or unfolded: each flips its default.
 const toggled = atom({ plugin: 't7kb', key: 'toggled' } as const, [])
+// Whether the panel is open: the BO3 look's scene recentres while it is.
+const paneOpen = atom({ plugin: 't7kb', key: 'paneOpen' } as const, false)
 
 const STAGE_MARK = { done: '✓', failed: '✗', running: '●', planned: '○' } as const
 
@@ -73,8 +75,14 @@ export function panel(on: On, isLookOn: boolean): void {
   const accent = isLookOn ? TERMINAL_ORANGE : 'claude'
 
   on('command.run', { command: 'panel' }, async $ => {
-    await $.ui.open({ id: PANEL, title: 'T7 Companion' })
+    const opened = await $.ui.open({ id: PANEL, title: 'T7 Companion' })
+    await update($, paneOpen, () => opened.isPlaced)
     return { text: 'T7 Companion panel opened.' }
+  })
+  on('ui.close', { id: PANEL }, async ($, e, next) => {
+    const closed = await next(e)
+    await update($, paneOpen, () => false)
+    return closed
   })
 
   on('ui.render', { component: 'Pane', requestId: PANEL }, async ($, e) => {
