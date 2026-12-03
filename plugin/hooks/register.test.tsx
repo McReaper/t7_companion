@@ -629,3 +629,20 @@ test('the BO3 look turned off leaves the terminal as Claude Code draws it', { op
   }
 })
 
+
+test('/t7kb:look sets the look again and says where the session draws and why nothing does', async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  mock.env(on, { LOCALAPPDATA: 'C:\Users\me\AppData\Local' })
+  on('process.run', () => ran('t7kb version 4.3.0\n'))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('command.register', () => ({ value: undefined }))
+  on('session.surfaces', () => ({ value: ['terminal', 'mobile'] }))
+  on('theme.set', () => ({ value: { isDrawn: false, reason: 'no client that draws themes is attached' } }))
+
+  await $.session.start({ cwd: 'd:/bo3', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  const ran2 = await $.command.run({ command: 'look' } as never)
+  expect((ran2 as { text?: string }).text).toBe(
+    'Drawing on: terminal, mobile. The BO3 look is set, but nothing draws it: no client that draws themes is attached.',
+  )
+})
