@@ -59,7 +59,7 @@ export const UNPAINTED = problems.find(line => line.startsWith("Desktop won't pa
 // three panels, the outer two notched like the menus' frames, and a circuit
 // traced across them, along which pulses of light run. The scene draws it
 // large: the outer panels stand at the window's two sides, and the middle one
-// is the two rails framing the conversation's column. Lights run round each
+// stands behind the conversation's column. Lights run round each
 // outline, as karts round a track.
 const PANELS = [
   'M38 30L98 30L98 226L38 226L38 196L48 184L48 72L38 60Z',
@@ -122,12 +122,9 @@ function pulses(): string {
 // column (680 points, the message box 736) is centred in what is left. So
 // the column's centre is the scene's plus half the sidebar.
 const SIDEBAR_HALF = 135
-// The rails stand just outside the column's frosted panel, which blurs what
-// lies under it: a little wider than the message box.
+// The middle panel's edges stand just outside the column's frosted panel,
+// which blurs what lies under it: a little wider than the message box.
 const COLUMN_HALF = 415
-// Their ends turn in toward the column, as the corners of the logo's middle
-// panel, this long in the logo's units (about 18 points).
-const RAIL_SERIF = 3.6
 // Each outer panel stands that far out from its rail, that wide.
 const PANEL_GAP = 70
 const PANEL_WIDTH = 300
@@ -149,34 +146,22 @@ function side(panel: 0 | 2): string {
 }
 
 /**
- * The middle panel: two rails down the column's edges, their ends turned in,
- * a light running down each. Each is drawn in a box the size of an outer
- * panel's, in the logo's units, so the three panels share their top and bottom
- * as in the logo, at any window's size.
+ * The middle panel, behind the column, filled and outlined as the outer ones
+ * are, a light running round it. Its box is 166 by 196 of the logo's units
+ * (830 points wide at the outer panels' 5 points a unit), scaled as theirs by
+ * the window's height: the three share their top and bottom, as in the logo.
  */
-function rails(): string {
-  return ([-1, 1] as const)
-    .map((side, i) => {
-      // the left rail at its box's left edge, the right one at its right edge
-      const shift = SIDEBAR_HALF + side * COLUMN_HALF - (side === 1 ? PANEL_WIDTH : 0)
-      const x = side === -1 ? 0 : 60
-      const serif = side === -1 ? RAIL_SERIF : -RAIL_SERIF
-      const rail = `x1="${x}" y1="30" x2="${x}" y2="226"`
-      return (
-        `<g transform="translate(${shift} 0)">` +
-        `<svg x="50%" y="6%" width="${PANEL_WIDTH}" height="88%" viewBox="0 30 60 196" preserveAspectRatio="${side === -1 ? 'xMinYMid' : 'xMaxYMid'} meet" overflow="visible">` +
-        `<line class="rail" ${rail}/>` +
-        `<path class="serif" d="M${x} 30h${serif}M${x} 226h${serif}"/>` +
-        COMETS.kart.tail
-          .map(
-            (_, layer) =>
-              `<line class="kart kart${layer}" ${rail} pathLength="1000" style="animation-duration:${9 + i * 2}s;animation-delay:${-i * 4}s"/>`,
-          )
-          .join('') +
-        '</svg></g>'
-      )
-    })
-    .join('')
+function middle(): string {
+  const width = 2 * COLUMN_HALF
+  const units = width / (PANEL_WIDTH / 60)
+  const d = `M0 30H${units}V226H0Z`
+  return (
+    `<g transform="translate(${SIDEBAR_HALF - COLUMN_HALF} 0)">` +
+    `<svg x="50%" y="6%" width="${width}" height="88%" viewBox="0 30 ${units} 196" preserveAspectRatio="xMidYMid meet" overflow="visible">` +
+    `<path class="bar" d="${d}"/>` +
+    `<g filter="url(#halo)"><path class="track" d="${d}" pathLength="1000"/>${comet('kart', d, 1000, 'animation-duration:17s;animation-delay:-3s')}</g>` +
+    '</svg></g>'
+  )
 }
 
 // Embers rise along both sides, away from the column: where across the
@@ -212,9 +197,9 @@ function embers(): string {
 /**
  * The scene behind the conversation: a dark ground with a faint glow, a
  * tactical grid, T7 Companion's logo drawn large (its outer panels at the
- * window's sides, its middle one the rails framing the column), embers rising
+ * window's sides, its middle one behind the column), embers rising
  * along the sides and a slow scan band. It is drawn in points, with no
- * viewBox, so the rails keep to the column whatever the window's size. Still, for a person who asked for
+ * viewBox, so the panels keep to the column whatever the window's size. Still, for a person who asked for
  * reduced motion, it keeps everything but the band, which rests off screen.
  */
 export const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
@@ -227,10 +212,6 @@ export const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" width="100%" heigh
 .grid{fill:none;stroke:#9aa3ad;stroke-opacity:.06}
 .major{fill:none;stroke:#9aa3ad;stroke-opacity:.12}
 .track{fill:none;stroke:url(#edge);stroke-width:2.5;stroke-linejoin:miter;vector-effect:non-scaling-stroke}
-.rail{fill:none;stroke:url(#railFade);stroke-width:2.5;vector-effect:non-scaling-stroke}
-.serif{fill:none;stroke:${ORANGE};stroke-opacity:.75;stroke-width:2.5;vector-effect:non-scaling-stroke}
-.r0{stop-color:${ORANGE};stop-opacity:.35}
-.r1{stop-color:${ORANGE};stop-opacity:.75}
 .e0{stop-color:${ORANGE};stop-opacity:.8}
 .e1{stop-color:#a84a00;stop-opacity:.3}
 .trace{fill:none;stroke:${ORANGE};stroke-opacity:.22;stroke-width:1.3;stroke-linejoin:round;vector-effect:non-scaling-stroke}
@@ -265,9 +246,6 @@ ${cometRules()}
 .kart{stroke:#d06400}
 .ember{fill:#c86400}
 .band{stop-color:#b96500}
-.r0{stop-color:#b96500;stop-opacity:.35}
-.r1{stop-color:#b96500;stop-opacity:.75}
-.serif{stroke:#b96500}
 }
 </style>
 <defs>
@@ -282,7 +260,6 @@ ${cometRules()}
 <filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="4"/></filter>
 <clipPath id="left"><path d="${PANELS[0]}"/></clipPath>
 <clipPath id="right"><path d="${PANELS[2]}"/></clipPath>
-<linearGradient id="railFade" gradientUnits="userSpaceOnUse" x1="0" y1="30" x2="0" y2="226"><stop offset="0%" class="r1"/><stop offset="50%" class="r0"/><stop offset="100%" class="r1"/></linearGradient>
 <pattern id="fine" width="40" height="40" patternUnits="userSpaceOnUse"><path class="grid" d="M40 0H0V40"/></pattern>
 <pattern id="coarse" width="200" height="200" patternUnits="userSpaceOnUse"><path class="major" d="M200 0H0V200"/></pattern>
 </defs>
@@ -291,9 +268,9 @@ ${cometRules()}
 <rect width="100%" height="100%" fill="url(#coarse)"/>
 <rect width="100%" height="100%" fill="url(#glow)"/>
 <rect width="100%" height="100%" fill="url(#glow2)"/>
+${middle()}
 ${side(0)}
 ${side(2)}
-${rails()}
 ${embers()}
 <rect class="scan" y="-240" width="100%" height="240" fill="url(#band)"/>
 <rect width="100%" height="100%" fill="url(#vignette)"/>
