@@ -155,10 +155,23 @@ function middle(centre: string, shift: number): string {
   const width = 2 * COLUMN_HALF
   const units = width / (PANEL_WIDTH / 60)
   const d = `M0 30H${units}V226H0Z`
+  // motes drifting up inside it: where across (a share of its width), how
+  // big, seconds a rise takes, when it starts
+  const motes = [
+    [0.06, 0.5, 23, 0], [0.14, 0.35, 31, -9], [0.22, 0.45, 27, -17], [0.31, 0.3, 35, -4],
+    [0.4, 0.4, 29, -21], [0.5, 0.55, 25, -12], [0.59, 0.3, 33, -26], [0.68, 0.45, 28, -6],
+    [0.77, 0.35, 30, -15], [0.86, 0.5, 26, -23], [0.94, 0.4, 32, -2],
+  ]
+    .map(
+      ([x = 0, r = 0, s = 0, delay = 0], i) =>
+        `<circle class="mote" cx="${(x * units).toFixed(1)}" cy="226" r="${(r * 1.8).toFixed(2)}" style="animation-duration:${s}s;animation-delay:${delay}s;--sway:${i % 2 === 0 ? 3 : -3}px"/>`,
+    )
+    .join('')
   return (
     `<g transform="translate(${shift - COLUMN_HALF} 0)">` +
     `<svg x="${centre}" y="6%" width="${width}" height="88%" viewBox="0 30 ${units} 196" preserveAspectRatio="xMidYMid meet" overflow="visible">` +
     `<path class="bar" d="${d}"/>` +
+    `<clipPath id="middleClip"><path d="${d}"/></clipPath><g clip-path="url(#middleClip)" filter="url(#halo)">${motes}</g>` +
     `<g filter="url(#halo)"><path class="track" d="${d}" pathLength="1000"/>${comet('kart', d, 1000, 'animation-duration:17s;animation-delay:-3s')}</g>` +
     '</svg></g>'
   )
@@ -230,9 +243,11 @@ function sceneOf(isPane: boolean): string {
 .kart{fill:none;stroke:#ffb15c;stroke-width:.55;stroke-linecap:round;animation-timing-function:linear;animation-iteration-count:infinite}
 ${cometRules()}
 .ember{fill:#ffa04a;opacity:.7;animation:rise linear infinite}
+.mote{fill:#ffb15c;opacity:.8;animation:drift linear infinite}
 .scan{animation:scan 18s linear infinite}
 .band{stop-color:${ORANGE}}
 @keyframes rise{0%{transform:translate(0,0);opacity:0}12%{opacity:1}80%{opacity:.6}100%{transform:translate(var(--drift),-700px);opacity:0}}
+@keyframes drift{0%{transform:translate(0,0);opacity:0}15%{opacity:1}50%{transform:translate(var(--sway),-98px)}85%{opacity:.5}100%{transform:translate(0,-196px);opacity:0}}
 @keyframes scan{0%{transform:translateY(0)}100%{transform:translateY(2400px)}}
 @media (prefers-color-scheme: light){
 .g0{stop-color:#efece7}
@@ -251,6 +266,7 @@ ${cometRules()}
 .bed{fill:#e37800;opacity:.07}
 .kart{stroke:#d06400}
 .ember{fill:#c86400}
+.mote{fill:#c25a00}
 .band{stop-color:#b96500}
 }
 </style>
