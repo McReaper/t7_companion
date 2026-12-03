@@ -21,6 +21,7 @@ import {
 } from './build'
 import type { BuildState } from './build'
 import { lookTerminal } from './terminal-look'
+import { cards, searchCard, textOf } from './cards'
 import { LOOK, ORANGE, PLAIN_LOOK, SCENE, SCENE_NAME, TERMINAL_ORANGE, UNPAINTED } from './look'
 import { GAME_TOOL, TEXT_EDIT_TOOL, WAKE, endedBuild, isGameSkill, mapEditAdvice, splitLines, watchMessage } from './watch'
 
@@ -44,6 +45,9 @@ const followed = atom({ plugin: 't7kb', key: 'build' } as const, null, { shape: 
 // Whether this session works on the game, its builds or Radiant: from then on
 // it hears `t7kb watch`, after a reload too.
 const watching = atom({ plugin: 't7kb', key: 'watch' } as const, false)
+// The watch's last lines and the last searches, for the T7 Companion panel.
+const heardLog = atom({ plugin: 't7kb', key: 'heard' } as const, [])
+const lookups = atom({ plugin: 't7kb', key: 'lookups' } as const, [])
 // Counts the seconds while a build runs: the drawings that read it redraw.
 const tick = atom({ plugin: 't7kb', key: 'tick' } as const, 0)
 // t7kb's tools come from the plugin's server and from one added by hand.
@@ -192,6 +196,7 @@ function hear($: EngineInterface, line: string): void {
   const ended = endedBuild(line)
   if (ended !== null && live.reported.delete(ended.toLowerCase())) return
   live.heard.push(line)
+  void update($, heardLog, log => [...log, line].slice(-20))
   if (live.isGathering) return
   live.isGathering = true
   $.clock.after(GATHER_MS, () => {
@@ -300,6 +305,8 @@ export const register: Register = (on, options) => {
 
   // The look in the terminal, which draws no theme: its own sites, redrawn.
   lookTerminal(on, isLookOn)
+  // t7kb tools' results as cards, and the T7 Companion panel.
+  cards(on)
 
   on('session.start', async ($, e, next) => {
     const started = await next(e)
@@ -307,6 +314,9 @@ export const register: Register = (on, options) => {
     void applyLook($, isLookOn)
     void $.command
       .register({ name: 'look', description: "Set t7kb's BO3 look again, and say which apps the session draws on" })
+      .catch(() => undefined)
+    void $.command
+      .register({ name: 'panel', description: 'Open the T7 Companion panel: the build, the watch and the last searches' })
       .catch(() => undefined)
     return started
   })
@@ -392,6 +402,18 @@ export const register: Register = (on, options) => {
     live.advised.add(key)
     return { ...done, context: [...(done.context ?? []), advice] }
   })
+
+  // Each search, for the panel: what was asked and the first title found.
+  on('tool.call', { tool: /^mcp__.*t7kb.*__search$/ }, async ($, e, next) => {
+    const done = await next(e)
+    const query = (e as unknown as { query?: unknown }).query
+    if (typeof query === 'string' && done.deny === undefined && done.isError !== true) {
+      const text = typeof done.text === 'string' ? done.text : textOf(done.result)
+      const first = text === null ? null : (searchCard(text)?.rows.find(row => row.mark === '○')?.text ?? null)
+      await update($, lookups, list => [...list, { query, top: first?.replace(/^\d+\. /, '') ?? null }].slice(-12))
+    }
+    return done
+  }).catch(($, e, next) => next(e))
 
   on('skill.prompt', async ($, e, next) => {
     if (isGameSkill(e.skill, e.pluginName)) await wantWatch($)

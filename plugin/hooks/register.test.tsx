@@ -3,6 +3,7 @@ import type { On, ThemeSetArgs } from 'claude-code'
 
 import { checkColors } from './make-colors.js'
 import { DONE, WORKING } from './terminal-look'
+import { buildCard, gdtCard, searchCard } from './cards'
 
 const MOD = 't7kb'
 const NOW = Date.UTC(2026, 10, 29, 14, 0, 0)
@@ -645,4 +646,82 @@ test('/t7kb:look sets the look again and says where the session draws and why no
   expect((ran2 as { text?: string }).text).toBe(
     'Drawing on: terminal, mobile. The BO3 look is set, but nothing draws it: no client that draws themes is attached.',
   )
+})
+
+// t7kb's own answers, as its CLI printed them on 2026-12-03.
+const BUILD_REPORT = JSON.stringify({
+  target: 'zm_tranzit_bus',
+  done: true,
+  report: {
+    target: 'zm_tranzit_bus',
+    kind: 'usermap',
+    ok: true,
+    stages: [
+      { name: 'gdt', ok: true, seconds: 1.6 },
+      { name: 'compile', ok: true, seconds: 1.3, note: 'wrote zm_tranzit_bus.d3dbsp' },
+      { name: 'light', ok: true, seconds: 10, note: 'wrote zm_tranzit_bus.led' },
+      { name: 'link', ok: true, seconds: 7.1 },
+    ],
+  },
+})
+const GDT_CHECK = JSON.stringify({
+  file: 'source_data/_charred_zombies.gdt',
+  assets_checked: 31,
+  errors: 1,
+  warnings: 1,
+  assets_with_issues: [
+    { asset: 'archetype_charred_zombie', type: 'aitype', issues: [{ level: 'warning', field: 'painTolerance', message: "0 is outside APE's slider range 5000..10000" }] },
+    { asset: 'c_zom_charred_zombie', type: 'character', issues: [{ level: 'error', field: 'model', message: 'xmodel "c_zom_x" is in no GDT' }] },
+  ],
+})
+const SEARCH = [
+  'Guides, threads and docs:',
+  ' 1. forums-ugx::ugx-forums-modding-13365  (forums-ugx)',
+  '    Pack-a-Punch camo not showing up on custom gun when pack-a-punched',
+  '    # Pack-a-Punch camo not showing up … ',
+  'Code and data files:',
+  ' 8. scripts::zm_pack_a_punch.gsc  (scripts)',
+  '    zm_pack_a_punch.gsc',
+].join('\n')
+
+test('t7kb results become cards whose marks tell each state by shape', async ($, on) => {
+  const build = buildCard(BUILD_REPORT)
+  expect(build?.title).toBe('build zm_tranzit_bus · usermap')
+  expect(build?.rows.map(r => r.mark)).toEqual(['✓', '✓', '✓', '✓'])
+  expect(build?.foot).toBe('✓ built in 0:20')
+
+  // the error first, then the warning
+  const gdt = gdtCard(GDT_CHECK)
+  expect(gdt?.rows.map(r => `${r.mark} ${r.text}`)).toEqual(['✗ c_zom_charred_zombie.model', '▲ archetype_charred_zombie.painTolerance'])
+  expect(gdt?.foot).toBe('31 assets · 1 error · 1 warning')
+
+  const search = searchCard(SEARCH)
+  expect(search?.rows.map(r => r.text)).toEqual([
+    'Guides, threads and docs',
+    '1. Pack-a-Punch camo not showing up on custom gun when pack-a-punched',
+    'Code and data files',
+    '8. zm_pack_a_punch.gsc',
+  ])
+  // not a t7kb answer: no card
+  expect(buildCard('build started')).toBeNull()
+
+  // drawn under the tool's row in place of the raw JSON; ctrl+o keeps it raw
+  on('ui.render', ($, e) => $.ui.resolve(e).Text({ children: 'raw' }))
+  const props = { tool: 'mcp__plugin_t7kb_t7kb__build', output: [{ type: 'text', text: BUILD_REPORT }], isErrored: false }
+  const card = await $.ui.mount({ plugin: MOD, surface: 'terminal', component: 'ToolResult', props } as never)
+  expect(await card.find({ type: 'Text', text: 'build zm_tranzit_bus · usermap' })).toBeTruthy()
+  expect(await card.find({ type: 'Text', text: 'raw' })).toBeFalsy()
+  await card.unmount()
+  const raw = await $.ui.mount({ plugin: MOD, surface: 'terminal', component: 'ToolResult', props: { ...props, isExpanded: true } } as never)
+  expect(await raw.find({ type: 'Text', text: 'raw' })).toBeTruthy()
+  await raw.unmount()
+})
+
+test('the T7 Companion panel shows the build, the watch and the last searches', async ($, on) => {
+  mock.clock(on, { now: NOW })
+  const panel = await $.ui.mount({ plugin: MOD, surface: 'terminal', component: 'Pane', requestId: 't7kb-panel', props: { title: 'T7 Companion', isFocused: false, bodyColumns: 40, placement: 'dock' } } as never)
+  expect(await panel.find({ type: 'Text', text: 'No build yet.' })).toBeTruthy()
+  expect(await panel.find({ type: 'Text', text: 'Nothing heard.' })).toBeTruthy()
+  expect(await panel.find({ type: 'Text', text: 'No search yet.' })).toBeTruthy()
+  await panel.unmount()
 })
