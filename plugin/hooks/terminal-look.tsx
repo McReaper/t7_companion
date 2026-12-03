@@ -1,12 +1,11 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On, Timer } from 'claude-code'
 
-import { buildText, finishedText } from './build'
 import { TERMINAL_ORANGE } from './look'
 
 // The BO3 look in the terminal, which draws no theme: the window's underlay,
 // the welcome, the working line and the line that closes a turn, the rows of
-// the transcript, the code blocks and the status line. Each state reads by its
+// the transcript and the code blocks. Each state reads by its
 // shape or brightness, never by its color alone.
 
 /** T7 Companion's logo in characters: its three panels' outlines. */
@@ -96,11 +95,6 @@ const EMBERS: readonly (readonly [number, number, number, number])[] = [
   [0.98, 3, 11, -1],
 ]
 
-// The build followed and the watch, as register.tsx keeps them: the same
-// values, read here for the status line (the same shape tag as there).
-const followed = atom({ plugin: 't7kb', key: 'build' } as const, null, { shape: 'build-2' })
-const watching = atom({ plugin: 't7kb', key: 'watch' } as const, false)
-
 // The phase the underlay's embers move by, a step each STEP_MS,
 // counted while a terminal in its fullscreen layout draws the underlay.
 const glow = atom({ plugin: 't7kb', key: 'glow' } as const, 0)
@@ -110,23 +104,6 @@ const live: { timer: Timer | undefined } = { timer: undefined }
 function startGlow($: EngineInterface): void {
   if (live.timer !== undefined) return
   live.timer = $.clock.every(STEP_MS, () => void update($, glow, n => n + 1))
-}
-
-/** What the status line adds: the plugin, and what it follows. */
-export type StatusFacts = { isWatching: boolean; build: string | null }
-
-export function statusText(facts: StatusFacts): string {
-  const parts = ['◢ T7 Companion']
-  if (facts.isWatching) parts.push('watching the game')
-  if (facts.build !== null) parts.push(facts.build)
-  return parts.join(' · ')
-}
-
-async function statusFacts($: EngineInterface): Promise<StatusFacts> {
-  const b = await read($, followed)
-  const now = await $.clock.now()
-  const build = b === null ? null : b.isDone || b.isLost ? finishedText(b) : buildText(b, now)
-  return { isWatching: await read($, watching), build }
 }
 
 /** Hooks the terminal's sites when the look is on. */
@@ -263,25 +240,6 @@ export function lookTerminal(on: On, isLookOn: boolean): void {
         <Text color={TERMINAL_ORANGE} dimColor>{`╱─${label}${'─'.repeat(24)}`}</Text>
         {block}
         <Text color={TERMINAL_ORANGE} dimColor>{`${'─'.repeat(26 + label.length)}╱`}</Text>
-      </Box>
-    )
-  })
-
-  // The status line: the person's own, if any, then the plugin's row.
-  on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
-    if (e.surface !== 'terminal' || e.props.maxRows === 0) return next(e)
-    const { Box, Text } = $.ui.resolve(e)
-    const row = (
-      <Text color={TERMINAL_ORANGE} wrap="truncate-end">
-        {statusText(await statusFacts($))}
-      </Text>
-    )
-    if (e.props.text === null) return row
-    if (e.props.maxRows < 2) return next(e)
-    return (
-      <Box flexDirection="column">
-        {await next(e)}
-        {row}
       </Box>
     )
   })

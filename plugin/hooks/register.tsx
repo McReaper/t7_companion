@@ -22,6 +22,7 @@ import {
 import type { BuildState } from './build'
 import { lookTerminal } from './terminal-look'
 import { cards, parseHits, textOf } from './cards'
+import { panel } from './panel'
 import { doneLine, runningLine, SPIN, T7KB_TOOL } from './activity'
 import { LOOK, ORANGE, PLAIN_LOOK, SCENE, SCENE_NAME, TERMINAL_ORANGE, UNPAINTED } from './look'
 import { GAME_TOOL, TEXT_EDIT_TOOL, WAKE, endedBuild, isGameSkill, mapEditAdvice, splitLines, watchMessage } from './watch'
@@ -56,6 +57,12 @@ const SPIN_MS = 150
 // works, and lets them go once it has answered.
 const activity = atom({ plugin: 't7kb', key: 'activity' } as const, [])
 const ACTIVITY_KEPT = 40
+// The session's t7kb calls, by turn, for the panel; and the turn's number.
+const history = atom({ plugin: 't7kb', key: 'history' } as const, [])
+const turnNo = atom({ plugin: 't7kb', key: 'turnNo' } as const, 0)
+const HISTORY_KEPT = 80
+// Which tip the line under the prompt shows: a new one each turn.
+const tipAt = atom({ plugin: 't7kb', key: 'tip' } as const, 0)
 const ACTIVITY_SHOWN = 8
 // Counts the seconds while a build runs: the drawings that read it redraw.
 const tick = atom({ plugin: 't7kb', key: 'tick' } as const, 0)
@@ -319,13 +326,17 @@ export const register: Register = (on, options) => {
 
   // The look in the terminal, which draws no theme: its own sites, redrawn.
   lookTerminal(on, isLookOn)
-  // t7kb tools' results as cards, and the T7 Companion panel.
+  // A summary line under each run of t7kb calls in the transcript.
   cards(on)
+  // The T7 Companion panel, and the line under the prompt with its tips.
+  panel(on, isLookOn)
 
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     void start($)
     void applyLook($, isLookOn)
+    // each session starts on its own tip
+    void $.clock.now().then(now => update($, tipAt, () => Math.floor(now / 1000)))
     void $.command
       .register({ name: 'look', description: "Set t7kb's BO3 look again, and say which apps the session draws on" })
       .catch(() => undefined)
@@ -439,6 +450,8 @@ export const register: Register = (on, options) => {
     const text = typeof done.text === 'string' ? done.text : textOf(done.result)
     const line = doneLine(id, e.tool, e, isError, text)
     await update($, activity, lines => lines.map(one => (one.id === id ? line : one)))
+    const turn = await read($, turnNo)
+    await update($, history, past => [...past.filter(entry => entry.line.id !== id), { turn, line }].slice(-HISTORY_KEPT))
     const query = (e as unknown as { query?: unknown }).query
     if (e.tool.endsWith('__search') && typeof query === 'string' && !isError) {
       const top = text === null ? null : (parseHits(text)?.[0]?.title ?? null)
@@ -457,6 +470,8 @@ export const register: Register = (on, options) => {
       live.turn = e.turnId
       void checkTwice($)
       void update($, activity, () => [])
+      void update($, turnNo, n => n + 1)
+      void update($, tipAt, n => n + 1)
     }
     return next(e)
   })

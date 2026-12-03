@@ -607,7 +607,8 @@ test('the BO3 look redraws the terminal: underlay, welcome, working words, rows,
   await code.unmount()
 
   const status = await site('StatusLine')
-  expect((await status.find({ type: 'Text', text: /T7 Companion/ }))?.text).toBe('◢ T7 Companion')
+  // what the plugin follows, then a tip
+  expect((await status.find({ type: 'Text', text: /T7 Companion/ }))?.text).toMatch(/^◢ T7 Companion {2}tip: \S/)
   await status.unmount()
 
   // the underlay's embers, orange, rising as the steps go by
@@ -768,13 +769,42 @@ test('t7kb answers read as one line each, whose marks tell each state by shape',
   expect(await raw.find({ type: 'Text', text: 'ToolResult raw' })).toBeTruthy()
 })
 
-test('the T7 Companion panel shows the build, the watch and the last searches', async ($, on) => {
-  mock.clock(on, { now: NOW })
-  const panel = await $.ui.mount({ plugin: MOD, surface: 'terminal', component: 'Pane', requestId: 't7kb-panel', props: { title: 'T7 Companion', isFocused: false, bodyColumns: 40, placement: 'dock' } } as never)
-  expect(await panel.find({ type: 'Text', text: 'No build yet.' })).toBeTruthy()
-  expect(await panel.find({ type: 'Text', text: 'Nothing heard.' })).toBeTruthy()
-  expect(await panel.find({ type: 'Text', text: 'No search yet.' })).toBeTruthy()
-  await panel.unmount()
+test("the T7 Companion panel lists the turn's calls, each unfolding on a press into what it found", async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  mock.env(on, { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local' })
+  on('process.run', () => ran('t7kb version 4.3.0\n'))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('tool.list', () => ({ value: [] }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('tool.call', () => ({ result: SEARCH, text: SEARCH }))
+  const PANE = {
+    plugin: MOD,
+    component: 'Pane',
+    requestId: 't7kb-panel',
+    props: { title: 'T7 Companion', isFocused: false, bodyColumns: 80, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} },
+  } as const
+
+  await $.session.start({ cwd: 'd:/bo3', surface: 'terminal', isInteractive: true })
+  const empty = await $.ui.mount({ ...PANE, surface: 'terminal' } as never)
+  expect(await empty.find({ type: 'Text', text: /No t7kb call yet this turn/ })).toBeTruthy()
+  await empty.unmount()
+
+  await $.turn.start({ text: 'find pap camos', turnId: 't1' })
+  await $.tool.call({ tool: 'mcp__plugin_t7kb_t7kb__search', tool_use_id: 'c1', query: 'pap camo' } as never)
+  await clock.settle()
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' } as never)
+  expect(await ui.find({ type: 'Text', text: /^▸ ⌕ pap camo +3 hits$/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /Creating custom pack a punch camo/ })).toBeFalsy()
+  // a press unfolds what the search found: each hit, its source and reliability
+  await ui.press({ key: 'call:c1' })
+  expect(await ui.find({ type: 'Text', text: /^▾ ⌕ pap camo/ })).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /Creating custom pack a punch camo/ }))?.text).toMatch(/discord-bo3modtools ▰▱▱▱▱$/)
+  // the build section folds on a press
+  expect(await ui.find({ type: 'Text', text: '  No build yet.' })).toBeTruthy()
+  await ui.press({ key: 'section:build' })
+  expect(await ui.find({ type: 'Text', text: '  No build yet.' })).toBeFalsy()
+  await ui.unmount()
 })
 
 test('a folded run of t7kb calls keeps one line saying what they found', async ($, on) => {

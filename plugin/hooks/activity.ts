@@ -39,7 +39,19 @@ export const TOOL_LINES = {
 } as const satisfies Record<string, 'summary' | 'generic'>
 
 /** One call as the band lists it: its mark, what it was about, what it found. */
-export type ActivityLine = { id: string; tool: string; mark: string; text: string; right: string; isRunning: boolean }
+/** A line of a call's detail, which the panel unfolds under it. */
+export type DetailRow = { mark: string; text: string; right?: string }
+
+export type ActivityLine = {
+  id: string
+  tool: string
+  mark: string
+  text: string
+  right: string
+  isRunning: boolean
+  /** What the call found, row by row, for the panel; none while it runs. */
+  detail?: DetailRow[]
+}
 
 /** The turning mark of a call still running: its shape moves, not its color. */
 export const SPIN = ['◐', '◓', '◑', '◒'] as const
@@ -70,6 +82,12 @@ export function runningLine(id: string, tool: string, input: unknown): ActivityL
 
 /** The line of a call that ended: its mark and what it found. */
 export function doneLine(id: string, tool: string, input: unknown, isError: boolean, output: unknown): ActivityLine {
+  const line = summaryLine(id, tool, input, isError, output)
+  const text = textOf(output)
+  return { ...line, detail: text === null ? [] : detailOf(line.tool, text, isError) }
+}
+
+function summaryLine(id: string, tool: string, input: unknown, isError: boolean, output: unknown): ActivityLine {
   const name = toolName(tool)
   const subject = short(subjectOf(name, input))
   const base = { id, tool: name, isRunning: false }
@@ -121,6 +139,78 @@ export function doneLine(id: string, tool: string, input: unknown, isError: bool
     default:
       return { ...base, mark: '✓', text: `${name} ${subject === name ? '' : subject}`.trim(), right: '' }
   }
+}
+
+/** Reliability as five cells, solid for each fifth: it reads without color. */
+export function reliabilityBar(r: number): string {
+  if (Number.isNaN(r)) return ''
+  const full = Math.max(0, Math.min(5, Math.round(r * 5)))
+  return '▰'.repeat(full) + '▱'.repeat(5 - full)
+}
+
+const DETAIL_ROWS = 12
+
+/** What a call found, row by row: the panel unfolds it under the call's line. */
+export function detailOf(name: string, text: string, isError: boolean): DetailRow[] {
+  if (isError) return firstLines(text)
+  switch (name) {
+    case 'search': {
+      const hits = parseHits(text) ?? []
+      return hits.slice(0, DETAIL_ROWS).map(h => ({
+        mark: h.isCode ? '◇' : '·',
+        text: h.title,
+        right: `${h.source} ${reliabilityBar(h.reliability)}`.trim(),
+      }))
+    }
+    case 'get': {
+      const page = parseRead(text)
+      if (page === null) return firstLines(text)
+      const docId = /^doc_id: (.+)$/m.exec(text)?.[1] ?? ''
+      const url = /^url: (.+)$/m.exec(text)?.[1]
+      const rows: DetailRow[] = [
+        { mark: '·', text: docId, right: `${page.source} ${reliabilityBar(page.reliability)}`.trim() },
+      ]
+      if (url !== undefined) rows.push({ mark: '·', text: url })
+      if (page.of !== null) {
+        const size = page.to - page.from
+        rows.push({ mark: '·', text: `page ${Math.floor(page.from / size) + 1} of ${Math.ceil(page.of / size)}`, right: `${page.of} chars` })
+      }
+      return rows
+    }
+    default: {
+      const card =
+        name === 'build' ? buildCard(text)
+        : name === 'gdt_check' ? gdtCard(text, DETAIL_ROWS)
+        : name === 'gdt_get' ? gdtGetCard(text)
+        : name === 'gdt_find' ? gdtFindCard(text)
+        : name === 'gdt_refs' ? gdtRefsCard(text)
+        : name === 'gdt_schema' ? gdtSchemaCard(text)
+        : name === 'gdt_edit' ? gdtEditCard(text)
+        : null
+      if (card === null) return firstLines(text)
+      const rows = card.rows.slice(0, DETAIL_ROWS).map(row => ({
+        mark: row.mark,
+        text: row.aside === undefined || row.aside === '' ? row.text : `${row.text}  ${row.aside}`,
+        right: row.right,
+      }))
+      const more = card.rows.length - rows.length
+      return [
+        ...rows,
+        ...(more > 0 ? [{ mark: '·', text: `… ${more} more (ctrl+o in the transcript)` }] : []),
+        ...(card.foot === undefined ? [] : [{ mark: '·', text: card.foot }]),
+      ]
+    }
+  }
+}
+
+/** A tool with no reading of its own: its answer's first lines. */
+function firstLines(text: string): DetailRow[] {
+  return text
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(line => line !== '')
+    .slice(0, 6)
+    .map(line => ({ mark: '·', text: short(line, 120) }))
 }
 
 function issueCount(errors: number, warnings: number): string {
