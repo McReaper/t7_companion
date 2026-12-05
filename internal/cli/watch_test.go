@@ -29,6 +29,11 @@ func TestWatchSaysTheGameTheBuildsAndRadiantUntilStopped(t *testing.T) {
 	}
 	_, _ = f.WriteString("******* script error *******\nError: a new one\nError: ****************\n")
 	f.Close()
+	// The watch reads the log, then Radiant, then the builds, in turn: a link
+	// written before it has said the error could come out first.
+	for i := 0; i < 200 && !strings.Contains(b.String(), "script error"); i++ {
+		time.Sleep(10 * time.Millisecond)
+	}
 	deps := filepath.Join(game, "usermaps", "zm_test", "zone_source", "all", "assetinfo", "zm_test.deps")
 	if err := os.MkdirAll(filepath.Dir(deps), 0o755); err != nil {
 		t.Fatal(err)
