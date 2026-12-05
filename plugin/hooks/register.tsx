@@ -22,7 +22,7 @@ import {
 import type { BuildState } from './build'
 import { lookTerminal } from './terminal-look'
 import { cards, parseHits, textOf } from './cards'
-import { panel, TIPS } from './panel'
+import { panel, tipsFor } from './panel'
 import { doneLine, runningLine, SPIN, T7KB_TOOL } from './activity'
 import { LOOK, ORANGE, PLAIN_LOOK, SCENE, SCENE_NAME, TERMINAL_ORANGE, UNPAINTED } from './look'
 import { GAME_TOOL, TEXT_EDIT_TOOL, WAKE, endedBuild, gdtEditAdvice, isGameSkill, mapEditAdvice, splitLines, watchMessage } from './watch'
@@ -326,6 +326,7 @@ async function start($: EngineInterface): Promise<void> {
 
 export const register: Register = (on, options) => {
   const isLookOn = options.bo3_look === true
+  const tips = tipsFor(isLookOn)
 
   // The look in the terminal, which draws no theme: its own sites, redrawn.
   lookTerminal(on, isLookOn)
@@ -522,7 +523,7 @@ export const register: Register = (on, options) => {
     const tipRow = isApp ? (
       <Text dimColor wrap="truncate-end">
         <Text color={ORANGE}>◢ T7 Companion</Text>
-        {`  tip: ${TIPS[(await read($, tipAt)) % TIPS.length]}`}
+        {`  tip: ${tips[(await read($, tipAt)) % tips.length]}`}
       </Text>
     ) : null
     if (calls.length > 0) {

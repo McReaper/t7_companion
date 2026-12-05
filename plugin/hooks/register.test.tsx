@@ -6,6 +6,7 @@ import { DONE, WORKING } from './terminal-look'
 import { buildCard, gdtCard, parseHits, parseRead } from './cards'
 import { doneLine, runningLine, summaryOf } from './activity'
 import { gdtEditCard, gdtFindCard, gdtGetCard, gdtRefsCard, gdtSchemaCard } from './gdt-cards'
+import { tipsFor } from './panel'
 
 const MOD = 't7kb'
 const NOW = Date.UTC(2026, 10, 29, 14, 0, 0)
@@ -971,6 +972,21 @@ test("the band above the prompt lists the turn's t7kb calls while Claude works, 
   await $.turn.complete({ turnId: 't1', answer: '', durationMs: 1, isAborted: false, reason: 'answer' } as never)
   await clock.settle()
   expect(await band()).toEqual(['engine'])
+})
+
+test('with the BO3 look off, tips say where to turn it on: /config, /plugin, /theme; with it on, how to turn it off', async () => {
+  const off = tipsFor(false)
+  const about = (tips: readonly string[], route: string) => tips.filter(tip => tip.includes(route) && /BO3 look|Black Ops III/.test(tip))
+  expect(about(off, '/config').length).toBeGreaterThanOrEqual(3)
+  expect(about(off, '/plugin configure t7kb@t7-reapy')).toHaveLength(1)
+  expect(about(off, '/theme')).toHaveLength(1)
+  expect(off.filter(tip => tip.includes('BO3 look off'))).toEqual([])
+
+  const on = tipsFor(true)
+  expect(on.filter(tip => tip.includes('turn on the BO3 look') || tip.includes('the BO3 look sets'))).toEqual([])
+  expect(on.filter(tip => tip.includes('turn the BO3 look off'))).toHaveLength(1)
+  expect(about(on, '/plugin configure t7kb@t7-reapy')).toHaveLength(1)
+  expect(about(on, '/theme')).toHaveLength(1)
 })
 
 test('the line under the prompt moves to its next tip every half minute', async ($, on) => {
