@@ -26,8 +26,8 @@
     "bo3_look": {
       "type": "boolean",
       "title": "BO3 look",
-      "description": "Black Ops III's colors: the whole look in the desktop and mobile apps, and the orange build bar in the terminal. Off: Claude Code's own.",
-      "default": true
+      "description": "On: Black Ops III's colors, the whole look in the desktop and mobile apps, and the orange build bar in the terminal. Off: Claude Code's own.",
+      "default": false
     }
   }
 }

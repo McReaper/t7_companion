@@ -22,7 +22,7 @@ import {
 import type { BuildState } from './build'
 import { lookTerminal } from './terminal-look'
 import { cards, parseHits, textOf } from './cards'
-import { panel, TIPS } from './panel'
+import { panel, tipsFor } from './panel'
 import { doneLine, runningLine, SPIN, T7KB_TOOL } from './activity'
 import { LOOK, ORANGE, PLAIN_LOOK, SCENE, SCENE_NAME, TERMINAL_ORANGE, UNPAINTED } from './look'
 import { GAME_TOOL, TEXT_EDIT_TOOL, WAKE, endedBuild, gdtEditAdvice, isGameSkill, mapEditAdvice, splitLines, watchMessage } from './watch'
@@ -298,6 +298,36 @@ async function applyLook($: EngineInterface, isOn: boolean): Promise<ThemeResult
   }
 }
 
+// The look is off until the person asks for it, so a session asks them once,
+// and again at each start until they answer; the answer is kept in the
+// plugin's store, which every session shares.
+const LOOK_ANSWER = 'look-answer'
+export const LOOK_QUESTION =
+  "t7kb can give Claude Code Black Ops III's look: gunmetal and orange colors, a dark grid with embers behind the conversation in the desktop and mobile apps, and in the terminal an orange build bar, framed messages and zombies words while Claude works. You can change it any time in /config (search t7kb). Turn on the BO3 look?"
+export const LOOK_CHOICES = ['Turn it on', "No, keep Claude Code's look"] as const
+
+async function offerLook($: EngineInterface): Promise<void> {
+  try {
+    if ((await $.store.get(LOOK_ANSWER)) !== undefined) return
+    let answer: string
+    try {
+      answer = await $.ui.ask(LOOK_QUESTION, { options: LOOK_CHOICES, header: 'BO3 look' })
+    } catch {
+      return // dismissed: asked again at the next start
+    }
+    const isOn = answer === LOOK_CHOICES[0]
+    // kept before the option changes, as that reloads the plugin; the reloaded
+    // one sets the look at its start
+    await $.store.set(LOOK_ANSWER, isOn)
+    if (isOn) {
+      const { deny } = await $.config.set({ key: 't7kb.bo3_look', value: true })
+      if (deny !== undefined) $.ui.log(`BO3 look not turned on: ${deny}`, { to: 'debug' })
+    }
+  } catch (err) {
+    $.ui.log(`BO3 look not offered: ${String(err)}`, { to: 'debug' })
+  }
+}
+
 /** What `/t7kb:look` answers: where the session draws, and what the look got. */
 export function lookReport(surfaces: readonly string[], set: ThemeResult | string | null): string {
   const where = surfaces.length === 0 ? 'no surface' : surfaces.join(', ')
@@ -325,7 +355,8 @@ async function start($: EngineInterface): Promise<void> {
 }
 
 export const register: Register = (on, options) => {
-  const isLookOn = options.bo3_look !== false
+  const isLookOn = options.bo3_look === true
+  const tips = tipsFor(isLookOn)
 
   // The look in the terminal, which draws no theme: its own sites, redrawn.
   lookTerminal(on, isLookOn)
@@ -338,6 +369,7 @@ export const register: Register = (on, options) => {
     const started = await next(e)
     void start($)
     void applyLook($, isLookOn)
+    if (e.isInteractive && !isLookOn) void offerLook($)
     // each session starts on its own tip, and moves to the next every TIP_MS
     void $.clock.now().then(now => update($, tipAt, () => Math.floor(now / 1000)))
     live.tipper?.cancel()
@@ -522,7 +554,7 @@ export const register: Register = (on, options) => {
     const tipRow = isApp ? (
       <Text dimColor wrap="truncate-end">
         <Text color={ORANGE}>◢ T7 Companion</Text>
-        {`  tip: ${TIPS[(await read($, tipAt)) % TIPS.length]}`}
+        {`  tip: ${tips[(await read($, tipAt)) % tips.length]}`}
       </Text>
     ) : null
     if (calls.length > 0) {
