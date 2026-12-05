@@ -325,7 +325,7 @@ async function start($: EngineInterface): Promise<void> {
 }
 
 export const register: Register = (on, options) => {
-  const isLookOn = options.bo3_look !== false
+  const isLookOn = options.bo3_look === true
 
   // The look in the terminal, which draws no theme: its own sites, redrawn.
   lookTerminal(on, isLookOn)

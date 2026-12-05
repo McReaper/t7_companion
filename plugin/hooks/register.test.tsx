@@ -477,7 +477,7 @@ function themes(on: On) {
   return seen
 }
 
-test('the BO3 look is set as the session starts, its scene drawn in the apps, its bar orange in the terminal', async ($, on) => {
+test('the BO3 look turned on is set as the session starts, its scene drawn in the apps, its bar orange in the terminal', { options: { bo3_look: true } }, async ($, on) => {
   const clock = mock.clock(on, { now: NOW })
   mock.env(on, { LOCALAPPDATA: 'C:\Users\me\AppData\Local' })
   on('process.run', (_, e) => ran(e.argv[1] === '--version' ? 't7kb version 4.3.0\n' : JSON.stringify(RUNNING)))
@@ -519,12 +519,12 @@ test('the BO3 look is set as the session starts, its scene drawn in the apps, it
   await bar.unmount()
 })
 
-test('the BO3 look turned off sets none, and takes away the one it set', { options: { bo3_look: false } }, async ($, on) => {
+test('the BO3 look, off unless turned on, sets none, and takes away the one it set', async ($, on) => {
   const clock = mock.clock(on, { now: NOW })
   mock.env(on, { LOCALAPPDATA: 'C:\Users\me\AppData\Local' })
   on('process.run', () => ran('t7kb version 4.3.0\n'))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  // before the setting was turned off, the session wore the look
+  // the session wore the look when it was on
   let stored = { value: true as unknown, version: 1 }
   on('state.get', (_, e, next) => (e.key === 'look' ? { value: stored } : next(e)))
   on('state.set', (_, e, next) => {
@@ -569,7 +569,7 @@ const SITES = {
   Underlay: { columns: 120, rows: 40, isWorking: false, view: {} },
 } as const
 
-test('the BO3 look redraws the terminal: underlay, welcome, working words, rows, code and status', async ($, on) => {
+test('the BO3 look redraws the terminal: underlay, welcome, working words, rows, code and status', { options: { bo3_look: true } }, async ($, on) => {
   const clock = mock.clock(on, { now: NOW })
   engineRows(on)
   const site = (component: keyof typeof SITES) =>
@@ -623,7 +623,7 @@ test('the BO3 look redraws the terminal: underlay, welcome, working words, rows,
   await underlay.unmount()
 })
 
-test('the BO3 look turned off leaves the terminal as Claude Code draws it', { options: { bo3_look: false } }, async ($, on) => {
+test('the BO3 look, off unless turned on, leaves the terminal as Claude Code draws it', async ($, on) => {
   engineRows(on)
   for (const component of ['Spinner', 'TurnDuration', 'UserMessage'] as const) {
     const ui = await $.ui.mount({ plugin: MOD, surface: 'terminal', component, props: SITES[component] } as never)
@@ -635,7 +635,7 @@ test('the BO3 look turned off leaves the terminal as Claude Code draws it', { op
 })
 
 
-test('/t7kb:look sets the look again and says where the session draws and why nothing does', async ($, on) => {
+test('/t7kb:look sets the look again and says where the session draws and why nothing does', { options: { bo3_look: true } }, async ($, on) => {
   const clock = mock.clock(on, { now: NOW })
   mock.env(on, { LOCALAPPDATA: 'C:\Users\me\AppData\Local' })
   on('process.run', () => ran('t7kb version 4.3.0\n'))
