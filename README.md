@@ -161,7 +161,12 @@ Every tool is also a command: `t7kb` alone opens an interactive search, and [the
 
 ## 🔄 Updating
 
-Each new session, t7kb says when a newer release is out: one call to GitHub, none with `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` set. **Turn on auto-update** for the `t7-reapy` marketplace (`/plugin` → Marketplaces; `/t7kb:setup-or-update` offers it): Claude Code then keeps the skills current, and t7kb says when the binary is behind them. `t7kb update-check` says whether either is behind, with the commands to update each. To refresh the binary, run `/t7kb:setup-or-update` in Claude Code, or run the installer again: it updates an install that isn't the latest release, and downloads the database again only when it changed.
+t7kb tells you at the start of a session when a new release is out.
+
+- **Skills:** turn on auto-update for the `t7-reapy` marketplace (`/plugin` → Marketplaces).
+- **Binary and database:** run `/t7kb:setup-or-update`, or the installer again. The database downloads again only when it changed.
+
+`t7kb update-check` shows which one is behind. The release check is one call to GitHub, skipped when `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is set.
 
 ## 🤝 Contributing
 
