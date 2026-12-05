@@ -22,7 +22,7 @@ import {
 import type { BuildState } from './build'
 import { lookTerminal } from './terminal-look'
 import { cards, parseHits, textOf } from './cards'
-import { panel, TIPS } from './panel'
+import { panel, tipsFor } from './panel'
 import { doneLine, runningLine, SPIN, T7KB_TOOL } from './activity'
 import { LOOK, ORANGE, PLAIN_LOOK, SCENE, SCENE_NAME, TERMINAL_ORANGE, UNPAINTED } from './look'
 import { GAME_TOOL, TEXT_EDIT_TOOL, WAKE, endedBuild, gdtEditAdvice, isGameSkill, mapEditAdvice, splitLines, watchMessage } from './watch'
@@ -72,6 +72,9 @@ const twice = atom({ plugin: 't7kb', key: 'twice' } as const, false)
 // Whether this session wears the BO3 look this plugin set: turned off, the
 // look it set is taken away, and nobody else's.
 const looking = atom({ plugin: 't7kb', key: 'look' } as const, false)
+// Whether the look's question was asked this session, either way: once a
+// session, a reload of the plugin included.
+const lookAsked = atom({ plugin: 't7kb', key: 'lookAsked' } as const, false)
 
 type BuildArgs = { name?: unknown; status?: unknown; wait?: unknown; mod?: unknown; tools_path?: unknown }
 
@@ -298,6 +301,62 @@ async function applyLook($: EngineInterface, isOn: boolean): Promise<ThemeResult
   }
 }
 
+// The look is off until the person asks for it, so a session asks them once,
+// and again at each start until they answer; the answer is kept in the
+// plugin's store, which every session shares. In the terminal the plugin asks
+// in Claude Code's own dialog as the session opens. The desktop app draws no
+// question a plugin asks, only the model's: there the agent is told, with the
+// first message, to ask before it answers, and the plugin reads the answer as
+// the question returns. Each question says what the look does where it is
+// asked.
+const LOOK_ANSWER = 'look-answer'
+const LOOK_HEADER = 'BO3 look'
+export const TERMINAL_QUESTION =
+  't7kb can give Claude Code Black Ops III\'s look. In the terminal: the T7 Companion logo when a session opens, orange marks on your messages, Claude\'s replies and code blocks, the game\'s words while Claude works ("Rolling the mystery box", "Survived for 9s"), an orange build bar, and in full screen a grid of dots with embers rising across it. In the desktop app: the game\'s colors and a dark grid with embers behind the conversation. You can change it any time in /config (search t7kb). Turn on the BO3 look?'
+export const APP_QUESTION =
+  "t7kb can give Claude Code Black Ops III's look. In the desktop app: the menus' gunmetal and orange (grey and a burnt orange in light mode), a dark grid with a faint glow and a few embers behind the conversation, and your messages and Claude's replies framed like the menus' panels; the mobile app shows the grid alone. In the terminal: orange marks on the conversation, the game's words while Claude works and an orange build bar. You can change it any time in /config (search t7kb). Turn on the BO3 look?"
+export const LOOK_CHOICES = ['Turn it on', "No, keep Claude Code's look"] as const
+export const LOOK_NOTE = `The t7kb plugin's BO3 look is off, and the user has not said yet whether they want it. Before you answer this message, ask them once with AskUserQuestion, word for word: header "${LOOK_HEADER}", question "${APP_QUESTION}", options "${LOOK_CHOICES[0]}" and "${LOOK_CHOICES[1]}", with no description. The plugin reads the answer and turns the look on itself: change no setting. Then go on with their message. Where AskUserQuestion is not available, do not ask.`
+
+/** Keeps a yes or a no to the look's question, and turns the look on for a yes. */
+async function keepLookAnswer($: EngineInterface, answer: unknown): Promise<void> {
+  // a dialog closed, or an answer typed in other words: asked again next session
+  if (answer !== LOOK_CHOICES[0] && answer !== LOOK_CHOICES[1]) return
+  const isOn = answer === LOOK_CHOICES[0]
+  // kept before the option changes, as that reloads the plugin; the reloaded
+  // one sets the look at its start
+  await $.store.set(LOOK_ANSWER, isOn)
+  if (!isOn) return
+  const { deny } = await $.config.set({ key: 't7kb.bo3_look', value: true })
+  if (deny !== undefined) $.ui.log(`BO3 look not turned on: ${deny}`, { to: 'debug' })
+}
+
+/** The terminal's question, asked by the plugin as the session opens. */
+async function offerLook($: EngineInterface): Promise<void> {
+  try {
+    if ((await $.store.get(LOOK_ANSWER)) !== undefined || (await read($, lookAsked))) return
+    await update($, lookAsked, () => true)
+    let answer: string
+    try {
+      answer = await $.ui.ask(TERMINAL_QUESTION, { options: LOOK_CHOICES, header: LOOK_HEADER })
+    } catch {
+      return // dismissed: asked again at the next start
+    }
+    await keepLookAnswer($, answer)
+  } catch (err) {
+    $.ui.log(`BO3 look not offered: ${String(err)}`, { to: 'debug' })
+  }
+}
+
+type AskedQuestion = { question?: unknown; header?: unknown }
+
+/** The answer to the look's question among an AskUserQuestion call's, if it asked it. */
+function lookAnswerOf(questions: unknown, answers: unknown): unknown {
+  const asked = Array.isArray(questions) ? (questions as AskedQuestion[]).find(q => q.header === LOOK_HEADER) : undefined
+  if (asked === undefined || typeof asked.question !== 'string') return undefined
+  return (answers as Record<string, unknown> | undefined)?.[asked.question]
+}
+
 /** What `/t7kb:look` answers: where the session draws, and what the look got. */
 export function lookReport(surfaces: readonly string[], set: ThemeResult | string | null): string {
   const where = surfaces.length === 0 ? 'no surface' : surfaces.join(', ')
@@ -325,7 +384,8 @@ async function start($: EngineInterface): Promise<void> {
 }
 
 export const register: Register = (on, options) => {
-  const isLookOn = options.bo3_look !== false
+  const isLookOn = options.bo3_look === true
+  const tips = tipsFor(isLookOn)
 
   // The look in the terminal, which draws no theme: its own sites, redrawn.
   lookTerminal(on, isLookOn)
@@ -334,10 +394,42 @@ export const register: Register = (on, options) => {
   // The T7 Companion panel, and the line under the prompt with its tips.
   panel(on, isLookOn)
 
+  // While the look is off and unanswered, the terminal's question as the
+  // session opens (offerLook, at session.start); in the desktop and mobile
+  // apps, the agent told to ask with the first message, and its question's
+  // answer kept as it returns. Asked once a session, either way (lookAsked).
+  // A -p run draws on no surface: nothing is said.
+  on('classic.UserPromptSubmit', async ($, e, next) => {
+    const submitted = await next(e)
+    if (isLookOn) return submitted
+    try {
+      const surfaces = await $.session.surfaces()
+      const isApp = !surfaces.includes('terminal') && surfaces.some(s => s === 'desktop' || s === 'mobile')
+      if (!isApp || (await $.store.get(LOOK_ANSWER)) !== undefined || (await read($, lookAsked))) return submitted
+      await update($, lookAsked, () => true)
+    } catch (err) {
+      $.ui.log(`BO3 look not offered: ${String(err)}`, { to: 'debug' })
+      return submitted
+    }
+    return { ...submitted, additionalContext: [...(submitted.additionalContext ?? []), LOOK_NOTE] }
+  })
+  on('tool.call', { tool: 'AskUserQuestion' }, async ($, e, next) => {
+    const done = await next(e)
+    if (done.deny !== undefined || done.isError === true) return done
+    const { questions } = e as unknown as { questions?: unknown }
+    const { answers } = ((done as { result?: unknown }).result ?? {}) as { answers?: unknown }
+    const answer = lookAnswerOf(questions, answers)
+    if (answer !== undefined) {
+      await keepLookAnswer($, answer).catch(err => $.ui.log(`BO3 look answer not kept: ${String(err)}`, { to: 'debug' }))
+    }
+    return done
+  })
+
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     void start($)
     void applyLook($, isLookOn)
+    if (e.isInteractive && !isLookOn) void offerLook($)
     // each session starts on its own tip, and moves to the next every TIP_MS
     void $.clock.now().then(now => update($, tipAt, () => Math.floor(now / 1000)))
     live.tipper?.cancel()
@@ -522,7 +614,7 @@ export const register: Register = (on, options) => {
     const tipRow = isApp ? (
       <Text dimColor wrap="truncate-end">
         <Text color={ORANGE}>◢ T7 Companion</Text>
-        {`  tip: ${TIPS[(await read($, tipAt)) % TIPS.length]}`}
+        {`  tip: ${tips[(await read($, tipAt)) % tips.length]}`}
       </Text>
     ) : null
     if (calls.length > 0) {

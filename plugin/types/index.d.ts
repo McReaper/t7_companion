@@ -55,6 +55,8 @@ declare module 'claude-code' {
      * session's, by turn, for the panel. `turnNo`: the main turns so far.
      * `tip`: the tip shown under the prompt. `toggled`: the panel's sections
      * and calls folded or unfolded against their default.
+     * `lookAsked`: the BO3 look's question was asked this session, by the
+     * plugin's dialog or through the agent.
      */
     't7kb': {
       build: Shaped<T7kbBuild | null>
@@ -72,6 +74,7 @@ declare module 'claude-code' {
       turnNo: number
       tip: number
       toggled: string[]
+      lookAsked: boolean
     }
   }
 }

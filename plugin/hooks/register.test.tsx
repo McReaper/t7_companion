@@ -6,6 +6,8 @@ import { DONE, WORKING } from './terminal-look'
 import { buildCard, gdtCard, parseHits, parseRead } from './cards'
 import { doneLine, runningLine, summaryOf } from './activity'
 import { gdtEditCard, gdtFindCard, gdtGetCard, gdtRefsCard, gdtSchemaCard } from './gdt-cards'
+import { tipsFor } from './panel'
+import { APP_QUESTION, LOOK_CHOICES, LOOK_NOTE, TERMINAL_QUESTION } from './register'
 
 const MOD = 't7kb'
 const NOW = Date.UTC(2026, 10, 29, 14, 0, 0)
@@ -477,7 +479,7 @@ function themes(on: On) {
   return seen
 }
 
-test('the BO3 look is set as the session starts, its scene drawn in the apps, its bar orange in the terminal', async ($, on) => {
+test('the BO3 look turned on is set as the session starts, its scene drawn in the apps, its bar orange in the terminal', { options: { bo3_look: true } }, async ($, on) => {
   const clock = mock.clock(on, { now: NOW })
   mock.env(on, { LOCALAPPDATA: 'C:\Users\me\AppData\Local' })
   on('process.run', (_, e) => ran(e.argv[1] === '--version' ? 't7kb version 4.3.0\n' : JSON.stringify(RUNNING)))
@@ -519,12 +521,13 @@ test('the BO3 look is set as the session starts, its scene drawn in the apps, it
   await bar.unmount()
 })
 
-test('the BO3 look turned off sets none, and takes away the one it set', { options: { bo3_look: false } }, async ($, on) => {
+test('the BO3 look, off unless turned on, sets none, and takes away the one it set', async ($, on) => {
   const clock = mock.clock(on, { now: NOW })
   mock.env(on, { LOCALAPPDATA: 'C:\Users\me\AppData\Local' })
   on('process.run', () => ran('t7kb version 4.3.0\n'))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  // before the setting was turned off, the session wore the look
+  mock.store(on, { 'look-answer': false })
+  // the session wore the look when it was on
   let stored = { value: true as unknown, version: 1 }
   on('state.get', (_, e, next) => (e.key === 'look' ? { value: stored } : next(e)))
   on('state.set', (_, e, next) => {
@@ -548,6 +551,204 @@ test('the BO3 look turned off sets none, and takes away the one it set', { optio
   expect(stored.value).toBe(false)
 })
 
+type T = Parameters<Parameters<typeof test>[1]>[0]
+
+// The look's question answered with `answer`, or its dialog closed (null):
+// what was asked.
+function answering(on: On, answer: string | null) {
+  const asked: { question: string; header: string; options: { label: string }[] }[] = []
+  on('tool.call', { tool: 'AskUserQuestion' }, (_, e) => {
+    const { questions } = e as unknown as { questions: typeof asked }
+    asked.push(...questions)
+    if (answer === null) return { deny: 'closed' }
+    return { result: { questions, answers: { [questions[0]?.question ?? '']: answer } } } as never
+  })
+  return asked
+}
+
+// The plugin's store holding `entries`, and the options the plugin sets.
+function lookState(on: On, entries: Record<string, unknown> = {}) {
+  const store = new Map(Object.entries(entries))
+  on('store.get', (_, e) => ({ value: store.get(e.key) }))
+  on('store.set', (_, e) => {
+    store.set(e.key, e.value)
+    return { value: undefined }
+  })
+  const set: [string, unknown][] = []
+  on('config.set', (_, e) => {
+    set.push([e.key, e.value])
+    return { value: e.value }
+  })
+  return { store, set }
+}
+
+// A session's start: in the terminal, or in an app (the SDK, no surface yet).
+async function startLook($: T, on: On, isInteractive = true) {
+  const clock = mock.clock(on, { now: NOW })
+  mock.env(on, { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local' })
+  on('process.run', () => ran('t7kb version 4.3.0\n'))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: 'd:/bo3', surface: isInteractive ? 'terminal' : null, isInteractive })
+  await clock.settle()
+}
+
+// The person sends a message, the session drawn on `surfaces`: what the
+// agent is told with it.
+function prompting(on: On) {
+  const where = { surfaces: [] as string[] }
+  on('session.surfaces', () => ({ value: where.surfaces }) as never)
+  on('classic.UserPromptSubmit', () => ({}))
+  const send = async ($: T, ...surfaces: string[]) => {
+    where.surfaces = surfaces
+    return (await $.classic.UserPromptSubmit({ prompt: 'hi' } as never)).additionalContext ?? []
+  }
+  return send
+}
+
+// The agent asks the look's question, under `header`.
+async function agentAsks($: T, header = 'BO3 look') {
+  const questions = [
+    { question: APP_QUESTION, header, options: LOOK_CHOICES.map(label => ({ label, description: '' })), multiSelect: false },
+  ]
+  await $.tool.call({ tool: 'AskUserQuestion', tool_use_id: 'q1', questions } as never)
+}
+
+test('in the terminal, the plugin asks as the session opens, saying what the look does there; a yes turns it on and is kept', async ($, on) => {
+  const asked = answering(on, LOOK_CHOICES[0])
+  const { store, set } = lookState(on)
+  await startLook($, on)
+  expect(asked).toHaveLength(1)
+  expect(asked[0]?.header).toBe('BO3 look')
+  expect(asked[0]?.question).toBe(TERMINAL_QUESTION)
+  expect(TERMINAL_QUESTION).toMatch(/In the terminal: .*logo.*build bar.*In the desktop app: .*\/config.*\?$/)
+  expect(asked[0]?.options.map(option => option.label)).toEqual([...LOOK_CHOICES])
+  expect(set).toEqual([['t7kb.bo3_look', true]])
+  expect(store.get('look-answer')).toBe(true)
+})
+
+test("in the terminal, a no is kept and the look stays off", async ($, on) => {
+  const asked = answering(on, LOOK_CHOICES[1])
+  const { store, set } = lookState(on)
+  await startLook($, on)
+  expect(asked).toHaveLength(1)
+  expect(set).toEqual([])
+  expect(store.get('look-answer')).toBe(false)
+})
+
+test('a dialog closed unanswered keeps nothing, so the next start asks again', async ($, on) => {
+  const asked = answering(on, null)
+  const { store, set } = lookState(on)
+  await startLook($, on)
+  expect(asked).toHaveLength(1)
+  expect(set).toEqual([])
+  expect(store.has('look-answer')).toBe(false)
+})
+
+test('once answered, a session asks no more', async ($, on) => {
+  const asked = answering(on, LOOK_CHOICES[0])
+  lookState(on, { 'look-answer': false })
+  await startLook($, on)
+  expect(asked).toEqual([])
+})
+
+test('with the BO3 look already on, a session asks nothing', { options: { bo3_look: true } }, async ($, on) => {
+  const asked = answering(on, LOOK_CHOICES[1])
+  lookState(on)
+  themes(on)
+  await startLook($, on)
+  expect(asked).toEqual([])
+})
+
+test("a session of the apps gets no dialog of the plugin's, which the apps don't draw", async ($, on) => {
+  const asked = answering(on, LOOK_CHOICES[0])
+  lookState(on)
+  await startLook($, on, false)
+  expect(asked).toEqual([])
+})
+
+test('in the desktop or mobile app, the agent is told with the first message to ask, saying what the look does there', async ($, on) => {
+  lookState(on)
+  const send = prompting(on)
+  // the terminal asked already; a -p run draws on no surface
+  expect(await send($, 'terminal')).toEqual([])
+  expect(await send($, 'terminal', 'mobile')).toEqual([])
+  expect(await send($)).toEqual([])
+  expect(await send($, 'desktop')).toEqual([LOOK_NOTE])
+  expect(LOOK_NOTE).toContain(APP_QUESTION)
+  expect(LOOK_NOTE).toMatch(/AskUserQuestion.*header "BO3 look".*"Turn it on" and "No, keep Claude Code's look"/)
+  expect(APP_QUESTION).toMatch(/In the desktop app: .*mobile app.*In the terminal: .*\/config.*\?$/)
+  // once a session
+  expect(await send($, 'desktop')).toEqual([])
+})
+
+test("asked once a session, either way: after the terminal's dialog, closed, an app's message adds nothing", async ($, on) => {
+  const asked = answering(on, null)
+  lookState(on)
+  const send = prompting(on)
+  // the mark is kept in the session's state, which a reload of the plugin keeps
+  const marked: unknown[] = []
+  on('state.set', (_, e, next) => {
+    if (e.key === 'lookAsked') marked.push(e.value)
+    return next(e)
+  })
+  await startLook($, on)
+  expect(asked).toHaveLength(1)
+  expect(marked).toEqual([true])
+  expect(await send($, 'desktop')).toEqual([])
+})
+
+test('once answered, the agent is told nothing', async ($, on) => {
+  lookState(on, { 'look-answer': true })
+  const send = prompting(on)
+  expect(await send($, 'desktop')).toEqual([])
+})
+
+test('with the BO3 look on, the agent is told nothing', { options: { bo3_look: true } }, async ($, on) => {
+  lookState(on)
+  const send = prompting(on)
+  expect(await send($, 'mobile')).toEqual([])
+})
+
+test("a yes to the agent's question turns the look on, and is kept", async ($, on) => {
+  answering(on, LOOK_CHOICES[0])
+  const { store, set } = lookState(on)
+  await agentAsks($)
+  expect(set).toEqual([['t7kb.bo3_look', true]])
+  expect(store.get('look-answer')).toBe(true)
+})
+
+test("a no to the agent's question is kept, and the look stays off", async ($, on) => {
+  answering(on, LOOK_CHOICES[1])
+  const { store, set } = lookState(on)
+  await agentAsks($)
+  expect(set).toEqual([])
+  expect(store.get('look-answer')).toBe(false)
+})
+
+test("the agent's question closed keeps nothing", async ($, on) => {
+  answering(on, null)
+  const { store, set } = lookState(on)
+  await agentAsks($)
+  expect(set).toEqual([])
+  expect(store.has('look-answer')).toBe(false)
+})
+
+test("an answer typed in other words keeps nothing either", async ($, on) => {
+  answering(on, 'Maybe later')
+  const { store, set } = lookState(on)
+  await agentAsks($)
+  expect(set).toEqual([])
+  expect(store.has('look-answer')).toBe(false)
+})
+
+test("the agent's other questions are left alone", async ($, on) => {
+  answering(on, LOOK_CHOICES[0])
+  const { store, set } = lookState(on)
+  await agentAsks($, 'Library')
+  expect(set).toEqual([])
+  expect(store.has('look-answer')).toBe(false)
+})
+
 // Each terminal site with Claude Code's own drawing beneath: the engine's
 // words, so a test sees what the mod handed on.
 function engineRows(on: On) {
@@ -569,7 +770,7 @@ const SITES = {
   Underlay: { columns: 120, rows: 40, isWorking: false, view: {} },
 } as const
 
-test('the BO3 look redraws the terminal: underlay, welcome, working words, rows, code and status', async ($, on) => {
+test('the BO3 look redraws the terminal: underlay, welcome, working words, rows, code and status', { options: { bo3_look: true } }, async ($, on) => {
   const clock = mock.clock(on, { now: NOW })
   engineRows(on)
   const site = (component: keyof typeof SITES) =>
@@ -623,7 +824,7 @@ test('the BO3 look redraws the terminal: underlay, welcome, working words, rows,
   await underlay.unmount()
 })
 
-test('the BO3 look turned off leaves the terminal as Claude Code draws it', { options: { bo3_look: false } }, async ($, on) => {
+test('the BO3 look, off unless turned on, leaves the terminal as Claude Code draws it', async ($, on) => {
   engineRows(on)
   for (const component of ['Spinner', 'TurnDuration', 'UserMessage'] as const) {
     const ui = await $.ui.mount({ plugin: MOD, surface: 'terminal', component, props: SITES[component] } as never)
@@ -635,7 +836,7 @@ test('the BO3 look turned off leaves the terminal as Claude Code draws it', { op
 })
 
 
-test('/t7kb:look sets the look again and says where the session draws and why nothing does', async ($, on) => {
+test('/t7kb:look sets the look again and says where the session draws and why nothing does', { options: { bo3_look: true } }, async ($, on) => {
   const clock = mock.clock(on, { now: NOW })
   mock.env(on, { LOCALAPPDATA: 'C:\Users\me\AppData\Local' })
   on('process.run', () => ran('t7kb version 4.3.0\n'))
@@ -971,6 +1172,21 @@ test("the band above the prompt lists the turn's t7kb calls while Claude works, 
   await $.turn.complete({ turnId: 't1', answer: '', durationMs: 1, isAborted: false, reason: 'answer' } as never)
   await clock.settle()
   expect(await band()).toEqual(['engine'])
+})
+
+test('with the BO3 look off, tips say where to turn it on: /config, /plugin, /theme; with it on, how to turn it off', async () => {
+  const off = tipsFor(false)
+  const about = (tips: readonly string[], route: string) => tips.filter(tip => tip.includes(route) && /BO3 look|Black Ops III/.test(tip))
+  expect(about(off, '/config').length).toBeGreaterThanOrEqual(3)
+  expect(about(off, '/plugin configure t7kb@t7-reapy')).toHaveLength(1)
+  expect(about(off, '/theme')).toHaveLength(1)
+  expect(off.filter(tip => tip.includes('BO3 look off'))).toEqual([])
+
+  const on = tipsFor(true)
+  expect(on.filter(tip => tip.includes('turn on the BO3 look') || tip.includes('the BO3 look sets'))).toEqual([])
+  expect(on.filter(tip => tip.includes('turn the BO3 look off'))).toHaveLength(1)
+  expect(about(on, '/plugin configure t7kb@t7-reapy')).toHaveLength(1)
+  expect(about(on, '/theme')).toHaveLength(1)
 })
 
 test('the line under the prompt moves to its next tip every half minute', async ($, on) => {

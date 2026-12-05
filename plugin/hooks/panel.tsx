@@ -28,17 +28,29 @@ const toggled = atom({ plugin: 't7kb', key: 'toggled' } as const, [])
 
 const STAGE_MARK = { done: '✓', failed: '✗', running: '●', planned: '○' } as const
 
+// The BO3 look is off until the person turns it on: these tips, spread among
+// the others, say where. With the look on, one tip says how to turn it off.
+const TURN_ON = {
+  config: "/config, search t7kb: turn on the BO3 look, Black Ops III's colors for Claude Code",
+  desktop: 'In the desktop app, the BO3 look sets a dark grid and embers behind the conversation: /config, search t7kb',
+  terminal: "In the terminal, the BO3 look puts orange marks on the chat and the game's words on Claude's work: /config, search t7kb",
+} as const
+const TURN_OFF = "/config, search t7kb: turn the BO3 look off for Claude Code's own colors"
+
 /** What a user can do with the plugin, one under the prompt at a time. */
-export const TIPS = [
+const TIPS = [
   // the plugin
   '/t7kb:panel lists every t7kb call of this session, and what each one found',
+  TURN_ON.config,
   'ctrl+o shows the full raw answer behind each short t7kb line in the chat',
   '/theme: pick a Black Ops III theme (dark or light) to give Claude Code an orange accent',
-  "/config, search t7kb: turn the plugin's orange BO3 look on or off",
   'Short on RAM? /config, search t7kb: turn the search vectors off: 650 MB less, ~2 s per search',
+  TURN_ON.desktop,
   '/t7kb:setup-or-update updates the t7kb tool and its knowledge base',
   'Once Claude has built or launched your map, it sees new script errors and build results by itself',
+  "/plugin configure t7kb@t7-reapy: the plugin's options, the BO3 look and the search vectors among them",
   'Ask Claude for a build in the background: the bar above the prompt shows each stage',
+  TURN_ON.terminal,
   // the tools
   "Map crashed? Ask Claude to read the game's console log",
   'Before you link, ask Claude to check your GDTs: broken references and missing files show up early',
@@ -67,11 +79,19 @@ export const TIPS = [
   'Ideas and bugs: github.com/McReaper/t7_companion/issues',
 ] as const
 
+/** The tips to show: with the look on, how to turn it off rather than on. */
+export function tipsFor(isLookOn: boolean): readonly string[] {
+  if (!isLookOn) return TIPS
+  const turnOn: readonly string[] = Object.values(TURN_ON)
+  return [...TIPS.filter(tip => !turnOn.includes(tip)), TURN_OFF]
+}
+
 /** Every section opens at first; a call's detail opens on a press. */
 const OPEN_FIRST = new Set(['turn', 'session', 'build', 'watch'])
 
 export function panel(on: On, isLookOn: boolean): void {
   const accent = isLookOn ? TERMINAL_ORANGE : 'claude'
+  const tips = tipsFor(isLookOn)
 
   on('command.run', { command: 'panel' }, async $ => {
     await $.ui.open({ id: PANEL, title: 'T7 Companion' })
@@ -202,7 +222,7 @@ export function panel(on: On, isLookOn: boolean): void {
     const row = (
       <Text wrap="truncate-end">
         <Text color={accent}>◢ T7 Companion</Text>
-        <Text dimColor>{`  tip: ${TIPS[(await read($, tipAt)) % TIPS.length]}`}</Text>
+        <Text dimColor>{`  tip: ${tips[(await read($, tipAt)) % tips.length]}`}</Text>
       </Text>
     )
     if (e.props.text === null) return row
