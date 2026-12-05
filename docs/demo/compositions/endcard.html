@@ -1,0 +1,91 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background-color: #0b2a4a;
+      background-image:
+        linear-gradient(rgba(111, 191, 255, 0.12) 2px, transparent 2px),
+        linear-gradient(90deg, rgba(111, 191, 255, 0.12) 2px, transparent 2px);
+      background-size: 48px 48px;
+      overflow: hidden;
+    }
+    #end-lockup {
+      position: absolute;
+      left: 0;
+      top: 250px;
+      width: 1920px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 48px;
+    }
+    #end-logo {
+      width: 330px;
+      height: 330px;
+    }
+    #end-word {
+      font-family: "League Gothic", sans-serif;
+      font-size: 240px;
+      line-height: 1;
+      text-transform: uppercase;
+      color: #ffffff;
+      white-space: pre;
+    }
+    #end-cta {
+      position: absolute;
+      left: 0;
+      top: 700px;
+      width: 1920px;
+      display: flex;
+      justify-content: center;
+    }
+    #end-cmd {
+      padding: 26px 44px;
+      background: #121416;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 42px;
+      line-height: 56px;
+      color: #e8e6e3;
+      white-space: pre;
+    }
+    #end-caret {
+      color: #f7861c;
+      font-weight: 700;
+    }
+    #end-url {
+      position: absolute;
+      left: 0;
+      top: 852px;
+      width: 1920px;
+      text-align: center;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 32px;
+      color: #8fb8d8;
+    }
+  </style>
+  <div id="root" data-composition-id="endcard" data-width="1920" data-height="1080">
+    <div id="end-lockup">
+      <img id="end-logo" src="assets/logo.svg" alt="T7 Companion logo" />
+      <div id="end-word">T7 Companion</div>
+    </div>
+    <div id="end-cta">
+      <div id="end-cmd"><span id="end-caret">›</span> /plugin marketplace add McReaper/t7_companion</div>
+    </div>
+    <div id="end-url">github.com/McReaper/t7_companion</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // Transition in: the scene arrives over the end of the previous one
+    tl.fromTo("#root", { opacity: 0, scale: 1.05 }, { opacity: 1, scale: 1, duration: 0.5, ease: "power2.out" }, 0);
+    // The mark fills from the floor up, then the name wipes in beside it
+    tl.fromTo("#end-logo", { clipPath: "inset(100% 0 0 0)", y: 30 },
+      { clipPath: "inset(0% 0 0 0)", y: 0, duration: 0.7, ease: "power3.out" }, 0.1);
+    tl.fromTo("#end-word", { clipPath: "inset(0 100% 0 0)" },
+      { clipPath: "inset(0 0% 0 0)", duration: 0.45, ease: "power3.out" }, 0.65);
+    tl.fromTo("#end-cmd", { clipPath: "inset(0 100% 0 0)" },
+      { clipPath: "inset(0 0% 0 0)", duration: 0.6, ease: "steps(47)" }, 1.6);
+    tl.fromTo("#end-url", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 2.2);
+    window.__timelines["endcard"] = tl;
+  </script>
+</template>

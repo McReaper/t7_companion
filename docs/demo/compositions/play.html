@@ -1,0 +1,97 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #121416;
+      overflow: hidden;
+      font-family: "League Gothic", sans-serif;
+      text-transform: uppercase;
+    }
+    #play-vid {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1920px;
+      height: 1080px;
+      object-fit: cover;
+    }
+    #play-hl,
+    #play-done {
+      position: absolute;
+      left: 192px;
+      top: 96px;
+      padding: 16px 34px 8px;
+      font-size: 104px;
+      line-height: 1;
+      white-space: pre;
+    }
+    #play-hl {
+      background: #121416;
+      color: #ffffff;
+    }
+    #play-done {
+      background: #f7861c;
+      color: #121416;
+    }
+    #play-count {
+      position: absolute;
+      left: 192px;
+      top: 846px;
+      padding: 14px 34px 6px;
+      background: #121416;
+      color: #ffffff;
+      font-size: 96px;
+      line-height: 1;
+      white-space: pre;
+    }
+    #play-num {
+      position: relative;
+      display: inline-block;
+      width: 56px;
+      height: 96px;
+      vertical-align: top;
+    }
+    .play-n {
+      position: absolute;
+      left: 0;
+      top: 0;
+      color: #ffb15c;
+    }
+  </style>
+  <div id="root" data-composition-id="play" data-width="1920" data-height="1080">
+    <video id="play-vid" class="clip" src="assets/play.mp4"
+      data-start="0" data-duration="14.3" data-track-index="1"
+      data-has-audio="true" data-volume="0.4" data-fade-in="0.6" data-fade-out="0.5" playsinline></video>
+    <div id="play-hl">Then you play it</div>
+    <div id="play-count">Bears found <span id="play-num"><span id="play-n0" class="play-n">0</span><span id="play-n1" class="play-n">1</span><span id="play-n2" class="play-n">2</span><span id="play-n3" class="play-n">3</span></span> / 3</div>
+    <div id="play-done">All three found</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // Transition in: the scene arrives over the end of the previous one
+    tl.fromTo("#root", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power1.inOut" }, 0);
+    const IN = "inset(0 0% 0 0)", OUT_R = "inset(0 100% 0 0)", OUT_L = "inset(0 0 0 100%)";
+
+    tl.fromTo("#play-hl", { clipPath: OUT_R }, { clipPath: IN, duration: 0.3, ease: "power3.out" }, 0.1);
+    tl.fromTo("#play-hl", { clipPath: IN }, { clipPath: OUT_L, duration: 0.22, ease: "power2.in", immediateRender: false }, 3.4);
+    tl.fromTo("#play-count", { clipPath: OUT_R }, { clipPath: IN, duration: 0.3, ease: "power3.out" }, 0.5);
+
+    // The count follows each bear's green burst, measured on play.mp4: 4.4, 7.3, 9.6 s
+    tl.fromTo("#play-n0", { opacity: 1 }, { opacity: 0, duration: 0.01 }, 4.4);
+    tl.fromTo("#play-n1", { opacity: 0 }, { opacity: 1, duration: 0.01 }, 4.4);
+    tl.fromTo("#play-n1", { opacity: 1 }, { opacity: 0, duration: 0.01, immediateRender: false }, 7.3);
+    tl.fromTo("#play-n2", { opacity: 0 }, { opacity: 1, duration: 0.01 }, 7.3);
+    tl.fromTo("#play-n2", { opacity: 1 }, { opacity: 0, duration: 0.01, immediateRender: false }, 9.6);
+    tl.fromTo("#play-n3", { opacity: 0 }, { opacity: 1, duration: 0.01 }, 9.6);
+    for (const at of [4.4, 7.3, 9.6]) {
+      tl.fromTo("#play-num", { scale: 1 },
+        { scale: 1.45, duration: 0.12, yoyo: true, repeat: 1, ease: "power2.out", immediateRender: false }, at);
+    }
+
+    tl.fromTo("#play-done", { clipPath: OUT_R }, { clipPath: IN, duration: 0.3, ease: "power3.out" }, 9.85);
+    tl.fromTo("#play-done, #play-count", { clipPath: IN },
+      { clipPath: OUT_L, duration: 0.22, ease: "power2.in", immediateRender: false }, 13.3);
+    window.__timelines["play"] = tl;
+  </script>
+</template>

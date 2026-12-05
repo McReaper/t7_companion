@@ -1,0 +1,162 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background-color: #0b2a4a;
+      background-image:
+        linear-gradient(rgba(111, 191, 255, 0.12) 2px, transparent 2px),
+        linear-gradient(90deg, rgba(111, 191, 255, 0.12) 2px, transparent 2px);
+      background-size: 48px 48px;
+      overflow: hidden;
+    }
+    #skills-hl {
+      position: absolute;
+      left: 192px;
+      top: 96px;
+      width: 1536px;
+      color: #ffffff;
+      font-family: "League Gothic", sans-serif;
+      font-size: 120px;
+      line-height: 1;
+      text-transform: uppercase;
+    }
+    #skills-window {
+      position: absolute;
+      left: 192px;
+      top: 300px;
+      width: 720px;
+      height: 660px;
+      overflow: hidden;
+      -webkit-mask-image: linear-gradient(transparent 0%, #000 28%, #000 72%, transparent 100%);
+      mask-image: linear-gradient(transparent 0%, #000 28%, #000 72%, transparent 100%);
+    }
+    #skills-reel {
+      position: absolute;
+      left: 40px;
+      top: 0;
+      width: 680px;
+    }
+    .skills-item {
+      display: block;
+      height: 100px;
+      font-family: "League Gothic", sans-serif;
+      font-size: 80px;
+      line-height: 100px;
+      color: #d6efff;
+      text-transform: uppercase;
+      white-space: pre;
+    }
+    #skills-slot {
+      position: absolute;
+      left: 192px;
+      top: 580px;
+      width: 720px;
+      height: 100px;
+      border-top: 4px solid #d6efff;
+      border-bottom: 4px solid #d6efff;
+    }
+    #skills-card {
+      position: absolute;
+      left: 1000px;
+      top: 420px;
+      width: 728px;
+      font-family: "JetBrains Mono", monospace;
+      color: #e8e6e3;
+    }
+    .skills-row {
+      display: block;
+      white-space: pre;
+    }
+    #skills-call {
+      font-size: 40px;
+      line-height: 56px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+    #skills-ok {
+      font-size: 34px;
+      line-height: 52px;
+      color: #a6abb2;
+    }
+    #skills-covers {
+      margin-top: 40px;
+      font-size: 30px;
+      color: #a6abb2;
+    }
+    .skills-quote {
+      font-size: 38px;
+      line-height: 54px;
+      color: #ffb15c;
+    }
+    #skills-count {
+      position: absolute;
+      left: 1000px;
+      top: 846px;
+      font-family: "League Gothic", sans-serif;
+      font-size: 72px;
+      line-height: 1;
+      color: #d6efff;
+      text-transform: uppercase;
+      white-space: pre;
+    }
+  </style>
+  <div id="root" data-composition-id="skills" data-width="1920" data-height="1080">
+    <div id="skills-hl">Then it loads the skill for the job</div>
+
+    <div id="skills-window" data-layout-allow-overflow>
+      <div id="skills-reel"></div>
+    </div>
+    <div id="skills-slot"></div>
+
+    <div id="skills-card">
+      <span id="skills-call" class="skills-row">Skill(t7kb:zombies-ai)</span>
+      <span id="skills-ok" class="skills-row">└ ✓ Successfully loaded skill</span>
+      <span id="skills-covers" class="skills-row">it covers, among others:</span>
+      <span id="skills-q1" class="skills-row skills-quote">"a dog round never ends</span>
+      <span id="skills-q2" class="skills-row skills-quote"> because nothing spawns"</span>
+    </div>
+    <div id="skills-count">16 skills, one per craft</div>
+  </div>
+  <script>
+    // The 16 crafts, three times over, so the reel can spin before it lands
+    const crafts = ["GSC scripting", "Radiant mapping", "Zombies AI", "Debugging", "Compiling",
+      "Asset porting", "Animation", "Anim retargeting", "FX editing", "Shaders",
+      "Atmosphere & sound", "Lighting", "HUD & Lua", "Localization", "Moving platforms",
+      "Porting from other CoDs"];
+    const reel = document.getElementById("skills-reel");
+    for (let k = 0; k < 3; k++) {
+      for (const c of crafts) {
+        const s = document.createElement("span");
+        s.className = "skills-item";
+        s.textContent = c;
+        reel.appendChild(s);
+      }
+    }
+    // Slot centre is 330 px into the window; item i's centre is i*100 + 50
+    const yFor = (i) => 330 - (i * 100 + 50);
+    const LAND = 16 * 2 + 2; // "Zombies AI" in the third copy
+
+    const tl = gsap.timeline({ paused: true });
+    // Transition in: the scene arrives over the end of the previous one
+    tl.fromTo("#root", { clipPath: "circle(0% at 198px 722px)" }, { clipPath: "circle(130% at 198px 722px)", duration: 0.5, ease: "power2.in" }, 0);
+    tl.fromTo("#skills-hl", { clipPath: "inset(0 100% 0 0)" },
+      { clipPath: "inset(0 0% 0 0)", duration: 0.4, ease: "power3.out" }, 0.05);
+    tl.fromTo("#skills-slot", { scaleX: 0 }, { scaleX: 1, duration: 0.35, ease: "power3.out" }, 0.3);
+    tl.fromTo("#skills-reel", { y: yFor(4) }, { y: yFor(LAND), duration: 2.1, ease: "power4.out" }, 0.4);
+
+    // It lands: the slot tightens on the pick, the skill call appears beside it
+    tl.fromTo("#skills-slot", { borderTopWidth: 4, borderBottomWidth: 4 },
+      { borderTopWidth: 10, borderBottomWidth: 10, duration: 0.15, ease: "power2.out", immediateRender: false }, 2.45);
+    tl.fromTo("#skills-call", { clipPath: "inset(0 100% 0 0)" },
+      { clipPath: "inset(0 0% 0 0)", duration: 0.35, ease: "steps(22)" }, 2.55);
+    tl.fromTo("#skills-ok", { opacity: 0 }, { opacity: 1, duration: 0.2 }, 2.8);
+    tl.fromTo("#skills-covers, #skills-q1, #skills-q2", { opacity: 0, x: 30 },
+      { opacity: 1, x: 0, duration: 0.3, ease: "power3.out", stagger: 0.12 }, 2.95);
+    tl.fromTo("#skills-count", { clipPath: "inset(0 100% 0 0)" },
+      { clipPath: "inset(0 0% 0 0)", duration: 0.35, ease: "power3.out" }, 3.0);
+    // Transition out: pushed away as the next scene pushes in
+    tl.fromTo("#root", { x: 0 }, { x: -1920, duration: 0.6, ease: "power2.inOut", immediateRender: false }, 4.8);
+    window.__timelines["skills"] = tl;
+  </script>
+</template>
