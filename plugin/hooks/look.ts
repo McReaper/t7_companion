@@ -3,7 +3,7 @@
 import { makeColors } from './make-colors.js'
 
 // The look of Black Ops III's menus: dark gunmetal, an orange that marks what
-// is selected, corners cut at 45Â°, a tactical grid and embers. Light mode is the
+// is selected, corners cut at 45°, a tactical grid and embers. Light mode is the
 // same kit by day: grey concrete, a burnt orange.
 
 /** The orange of the menus, as the colors' accent seeds it. */
@@ -55,50 +55,9 @@ const { theme, problems } = makeColors({
 /** A line that would stop the desktop app painting the colors, if any. */
 export const UNPAINTED = problems.find(line => line.startsWith("Desktop won't paint")) ?? null
 
-// T7 Companion's logo, as docs/media/logo.svg draws it in a 256-unit square:
-// three panels, the outer two notched like the menus' frames, and a circuit
-// traced across them. The scene draws its outer panels large and faint, at
-// the window's two sides, and leaves the conversation's column bare: it
-// stays behind what the person reads, never over it.
-const PANELS = [
-  'M38 30L98 30L98 226L38 226L38 196L48 184L48 72L38 60Z',
-  'M106 30L150 30L150 226L106 226Z',
-  'M158 30L218 30L218 60L208 72L208 184L218 196L218 226L158 226Z',
-]
-const TRACES =
-  'M96 272L24 272L-24 224M240 168L216 144L192 144L96 48L72 48L8 -16M-16 112L40 56L40 40M112 120L144 120M184 48L216 48L264 0L264 -24M72 184L88 200L128 200L200 272M104 240L120 256L120 280M152 152L128 152L104 176L88 176L24 112M168 24L136 -8L112 -8L104 -16M24 24L0 24L-16 40L-16 64L-8 72M72 136L32 96M16 152L0 152L-24 128M240 120L200 120M232 72L280 24M144 40L184 80L200 80L224 104M8 216L24 200L64 200M272 128L272 160L280 168M96 80L64 80L56 88M160 256L144 240L128 240M24 168L56 168M264 232L248 232L224 256L208 256M224 216L264 176M144 -24L176 -24L208 8L192 24L184 24M104 24L56 -24M160 208L176 208L208 240M64 256L40 256L16 232M88 224L112 224L120 216M280 56L240 96M232 280L264 248M72 104L112 104M8 280L-24 280M64 8L32 -24M168 176L184 192L224 192L232 184M280 80L280 112M8 184L-16 208L-24 208M208 32L232 8L232 -16L224 -24M-24 -8L-24 24M152 80L184 112M216 168L192 168L176 152L168 152M144 136L120 136L104 152L88 152M96 256L56 216M152 184L120 184M248 216L280 184M-24 168L8 168M256 144L256 104M112 8L128 24L128 56'
-const NODES: readonly (readonly [number, number])[] = [[-24, -8], [-24, 24], [-24, 128], [-24, 168], [-24, 208], [-24, 224], [-24, 280], [-16, 112], [-8, 72], [8, -16], [8, 168], [8, 184], [8, 216], [8, 280], [16, 152], [16, 232], [24, 24], [24, 112], [24, 168], [32, -24], [32, 96], [40, 40], [56, -24], [56, 88], [56, 168], [56, 216], [64, 8], [64, 200], [64, 256], [72, 104], [72, 136], [72, 184], [88, 152], [88, 224], [96, 80], [96, 256], [96, 272], [104, -16], [104, 24], [104, 240], [112, 8], [112, 104], [112, 120], [120, 184], [120, 216], [120, 280], [128, 56], [128, 240], [144, -24], [144, 40], [144, 120], [144, 136], [152, 80], [152, 152], [152, 184], [160, 208], [160, 256], [168, 24], [168, 152], [168, 176], [184, 24], [184, 48], [184, 112], [200, 120], [200, 272], [208, 32], [208, 240], [208, 256], [216, 168], [224, -24], [224, 104], [224, 216], [232, 72], [232, 184], [232, 280], [240, 96], [240, 120], [240, 168], [248, 216], [256, 104], [256, 144], [264, -24], [264, 176], [264, 232], [264, 248], [272, 128], [280, 24], [280, 56], [280, 80], [280, 112], [280, 168], [280, 184]]
-
-// The desktop app's layout, as measured in its Code tab: the scene spans the
-// whole window, the sidebar its first 270 points, and the conversation's
-// column (680 points, the message box 736) is centred in what is left. So
-// the column's centre is the scene's plus half the sidebar.
-const SIDEBAR_HALF = 135
-// The column's frosted panel, a little wider than the message box, which the
-// outer panels keep clear of.
-const COLUMN_HALF = 415
-// Each outer panel stands that far out from its rail, that wide.
-const PANEL_GAP = 70
-const PANEL_WIDTH = 300
-
-/** One outer panel of the logo, large, beside a rail: still, its outline thin. */
-function side(panel: 0 | 2): string {
-  const d = PANELS[panel] ?? ''
-  const box = panel === 0 ? '38 30 60 196' : '158 30 60 196'
-  const clip = panel === 0 ? 'left' : 'right'
-  const shift = panel === 0 ? SIDEBAR_HALF - COLUMN_HALF - PANEL_GAP - PANEL_WIDTH : SIDEBAR_HALF + COLUMN_HALF + PANEL_GAP
-  const nodes = NODES.map(([cx, cy]) => `<circle class="node" cx="${cx}" cy="${cy}" r=".9"/>`).join('')
-  return (
-    `<g transform="translate(${shift} 0)"><svg x="50%" y="6%" width="${PANEL_WIDTH}" height="88%" viewBox="${box}" preserveAspectRatio="${panel === 0 ? 'xMaxYMid' : 'xMinYMid'} meet" overflow="visible">` +
-    `<path class="bed" d="${d}" filter="url(#soft)"/><path class="bar" d="${d}"/>` +
-    `<g clip-path="url(#${clip})"><path class="trace" d="${TRACES}"/>${nodes}</g>` +
-    `<path class="track" d="${d}"/>` +
-    '</svg></g>'
-  )
-}
-
-// A few embers rise along both sides, away from the column: where across the
-// window (a share of it), their size, seconds a rise takes, and when it starts.
+// A few embers rise along both sides, away from the conversation's column:
+// where across the window (a share of it), their size, seconds a rise takes,
+// and when it starts.
 const EMBERS: readonly (readonly [number, number, number, number])[] = [
   [4, 1.8, 44, 0],
   [9, 1.3, 52, -19],
@@ -118,11 +77,9 @@ function embers(): string {
 }
 
 /**
- * The scene behind the conversation: a dark ground with a faint glow, a
- * tactical grid, the outer panels of T7 Companion's logo drawn large and
- * faint at the window's sides, and a few embers rising along them. It is
- * drawn in points, with no viewBox, so the panels keep clear of the column
- * whatever the window's size.
+ * The scene behind the conversation, kept quiet: a dark ground with a faint
+ * orange glow in its lower corners, a tactical grid, and a few embers rising
+ * along the sides.
  */
 function scene(): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
@@ -134,15 +91,6 @@ function scene(): string {
 .glow{stop-color:${ORANGE}}
 .grid{fill:none;stroke:#9aa3ad;stroke-opacity:.05}
 .major{fill:none;stroke:#9aa3ad;stroke-opacity:.09}
-.track{fill:none;stroke:url(#edge);stroke-width:1.5;stroke-linejoin:miter;vector-effect:non-scaling-stroke}
-.e0{stop-color:${ORANGE};stop-opacity:.4}
-.e1{stop-color:#a84a00;stop-opacity:.12}
-.trace{fill:none;stroke:${ORANGE};stroke-opacity:.11;stroke-width:1.2;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.node{fill:#0e1013;stroke:${ORANGE};stroke-opacity:.28;stroke-width:1.1;vector-effect:non-scaling-stroke}
-.bar{fill:url(#fill)}
-.f0{stop-color:${ORANGE};stop-opacity:.04}
-.f1{stop-color:${ORANGE};stop-opacity:.005}
-.bed{fill:${ORANGE};opacity:.035}
 .ember{fill:#ffa04a;opacity:.45;animation:rise linear infinite}
 @keyframes rise{0%{transform:translate(0,0);opacity:0}12%{opacity:1}80%{opacity:.6}100%{transform:translate(var(--drift),-700px);opacity:0}}
 @media (prefers-color-scheme: light){
@@ -152,26 +100,14 @@ function scene(): string {
 .glow{stop-color:#e37800}
 .grid{stroke:#2a2f35;stroke-opacity:.07}
 .major{stroke:#2a2f35;stroke-opacity:.12}
-.e0{stop-color:#c87414;stop-opacity:.35}
-.e1{stop-color:#c87414;stop-opacity:.12}
-.trace{stroke:#c87414;stroke-opacity:.15}
-.node{fill:#ece9e4;stroke:#c87414;stroke-opacity:.3}
-.f0{stop-color:#b96500;stop-opacity:.04}
-.f1{stop-color:#b96500;stop-opacity:.015}
-.bed{fill:#e37800;opacity:.035}
 .ember{fill:#c86400}
 }
 </style>
 <defs>
 <radialGradient id="ground" cx="55%" cy="40%" r="80%"><stop offset="0%" class="g0"/><stop offset="100%" class="g1"/></radialGradient>
 <radialGradient id="vignette" cx="50%" cy="45%" r="75%"><stop offset="45%" class="edge" stop-opacity="0"/><stop offset="100%" class="edge" stop-opacity=".55"/></radialGradient>
-<linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" class="e0"/><stop offset="100%" class="e1"/></linearGradient>
-<linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" class="f0"/><stop offset="100%" class="f1"/></linearGradient>
 <radialGradient id="glow" cx="0%" cy="100%" r="60%"><stop offset="0%" class="glow" stop-opacity=".12"/><stop offset="100%" class="glow" stop-opacity="0"/></radialGradient>
 <radialGradient id="glow2" cx="100%" cy="100%" r="60%"><stop offset="0%" class="glow" stop-opacity=".08"/><stop offset="45%" class="glow" stop-opacity=".03"/><stop offset="100%" class="glow" stop-opacity="0"/></radialGradient>
-<filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="4"/></filter>
-<clipPath id="left"><path d="${PANELS[0]}"/></clipPath>
-<clipPath id="right"><path d="${PANELS[2]}"/></clipPath>
 <pattern id="fine" width="40" height="40" patternUnits="userSpaceOnUse"><path class="grid" d="M40 0H0V40"/></pattern>
 <pattern id="coarse" width="200" height="200" patternUnits="userSpaceOnUse"><path class="major" d="M200 0H0V200"/></pattern>
 </defs>
@@ -180,15 +116,11 @@ function scene(): string {
 <rect width="100%" height="100%" fill="url(#coarse)"/>
 <rect width="100%" height="100%" fill="url(#glow)"/>
 <rect width="100%" height="100%" fill="url(#glow2)"/>
-${side(0)}
-${side(2)}
 ${embers()}
 <rect width="100%" height="100%" fill="url(#vignette)"/>
 </svg>`
 }
 
-// A pane docked at the right (a file, the T7 Companion panel) narrows the
-// scene to what is left of it, and the column with it: nothing to redraw.
 export const SCENE = scene()
 
 // A cut corner at the top left and the bottom right, as the menus' panels.
