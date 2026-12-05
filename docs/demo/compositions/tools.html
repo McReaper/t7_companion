@@ -1,0 +1,306 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #121416;
+      overflow: hidden;
+      font-family: "JetBrains Mono", monospace;
+      color: #e8e6e3;
+    }
+    #tools-hl {
+      position: absolute;
+      left: 192px;
+      top: 96px;
+      width: 1536px;
+      color: #ffffff;
+      font-family: "League Gothic", sans-serif;
+      font-size: 120px;
+      line-height: 1;
+      text-transform: uppercase;
+    }
+    /* The rail: three stops, filled as the camera travels */
+    #tools-rail {
+      position: absolute;
+      left: 330px;
+      top: 262px;
+      width: 1260px;
+      height: 4px;
+      background: rgba(214, 239, 255, 0.2);
+    }
+    #tools-railfill {
+      position: absolute;
+      left: 0;
+      top: -1px;
+      width: 1260px;
+      height: 6px;
+      background: #d6efff;
+      transform-origin: 0% 50%;
+    }
+    .tools-node {
+      position: absolute;
+      top: 264px;
+      width: 0;
+      height: 0;
+    }
+    .tools-dot {
+      position: absolute;
+      left: -18px;
+      top: -18px;
+      width: 36px;
+      height: 36px;
+      border: 5px solid #d6efff;
+      border-radius: 50%;
+      background: #121416;
+    }
+    .tools-nlabel {
+      position: absolute;
+      left: -160px;
+      top: 26px;
+      width: 320px;
+      text-align: center;
+      font-size: 30px;
+      color: #a6abb2;
+      white-space: pre;
+    }
+    #tools-strip {
+      position: absolute;
+      left: 0;
+      top: 360px;
+      width: 5760px;
+      height: 620px;
+    }
+    .tools-station {
+      position: absolute;
+      top: 0;
+      width: 1920px;
+      height: 620px;
+    }
+    .tools-big {
+      position: absolute;
+      left: 192px;
+      top: 0;
+      font-family: "League Gothic", sans-serif;
+      font-size: 84px;
+      line-height: 1;
+      color: #d6efff;
+      text-transform: uppercase;
+      white-space: pre;
+    }
+    .tools-line {
+      position: absolute;
+      left: 192px;
+      font-size: 40px;
+      line-height: 56px;
+      white-space: pre;
+    }
+    .tools-block {
+      position: absolute;
+      left: 192px;
+      width: 1536px;
+      padding: 26px 40px;
+      background: #1b1d20;
+      font-size: 38px;
+      line-height: 58px;
+    }
+    .tools-row {
+      display: block;
+      white-space: pre;
+    }
+    #tools-stamp {
+      position: absolute;
+      left: 1280px;
+      top: 70px;
+      padding: 14px 30px 6px;
+      background: #f7861c;
+      color: #121416;
+      font-family: "League Gothic", sans-serif;
+      font-size: 96px;
+      line-height: 1;
+      text-transform: uppercase;
+      white-space: pre;
+    }
+    .tools-stage {
+      position: absolute;
+      left: 192px;
+      width: 1536px;
+      height: 56px;
+      font-size: 40px;
+      line-height: 56px;
+    }
+    .tools-sname {
+      position: absolute;
+      left: 0;
+      top: 0;
+      white-space: pre;
+    }
+    .tools-strack {
+      position: absolute;
+      left: 180px;
+      top: 18px;
+      width: 900px;
+      height: 22px;
+      background: rgba(214, 239, 255, 0.14);
+    }
+    .tools-sfill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      height: 22px;
+      background: #d6efff;
+      transform-origin: 0% 50%;
+    }
+    .tools-sres {
+      position: absolute;
+      left: 1110px;
+      top: 0;
+      font-weight: 700;
+      white-space: pre;
+    }
+    #tools-verdict {
+      position: absolute;
+      left: 192px;
+      top: 450px;
+      padding: 14px 30px 6px;
+      background: #d6efff;
+      color: #121416;
+      font-family: "League Gothic", sans-serif;
+      font-size: 80px;
+      line-height: 1;
+      text-transform: uppercase;
+      white-space: pre;
+    }
+    #tools-img {
+      position: absolute;
+      left: 192px;
+      top: 0;
+      width: 1050px;
+      height: 613px;
+    }
+    #tools-idbox {
+      position: absolute;
+      left: 708px;
+      top: 267px;
+      width: 157px;
+      height: 47px;
+      border: 5px solid #ffb15c;
+    }
+    .tools-note {
+      position: absolute;
+      left: 1320px;
+      width: 420px;
+      font-size: 34px;
+      line-height: 50px;
+    }
+    .tools-note b {
+      color: #ffffff;
+    }
+  </style>
+  <div id="root" data-composition-id="tools" data-width="1920" data-height="1080">
+    <div id="tools-hl">It acts on your files, then checks</div>
+
+    <div id="tools-rail"><div id="tools-railfill"></div></div>
+    <div id="tools-n1" class="tools-node" style="left: 330px"><div class="tools-dot"></div><div class="tools-nlabel">check a GDT</div></div>
+    <div id="tools-n2" class="tools-node" style="left: 960px"><div class="tools-dot"></div><div class="tools-nlabel">build the map</div></div>
+    <div id="tools-n3" class="tools-node" style="left: 1590px"><div class="tools-dot"></div><div class="tools-nlabel">edit in Radiant</div></div>
+
+    <div id="tools-strip" data-layout-allow-overflow>
+      <!-- 1. gdt check on a real weapon GDT -->
+      <div id="tools-s1" class="tools-station" style="left: 0px">
+        <div id="tools-gdtname" class="tools-big" style="top: 60px">skye_t9_groza.gdt</div>
+        <div id="tools-gdtcount" class="tools-line" style="top: 170px">assets checked: <b id="tools-n">0</b></div>
+        <div id="tools-stamp">✗ 3 errors</div>
+        <div id="tools-gdterr" class="tools-block" style="top: 280px">
+          <span id="tools-e1" class="tools-row">✗ lowReadyInAnim: "am_t9_groza_grip_idle"</span>
+          <span id="tools-e2" class="tools-row">  is a xanim, but this field expects a xmodel</span>
+        </div>
+      </div>
+      <!-- 2. the real build of the teddy map (gdt, compile, light, link) -->
+      <div id="tools-s2" class="tools-station" style="left: 1920px">
+        <div class="tools-big" style="top: 20px">zm_t7_companion_demo</div>
+        <div id="tools-st1" class="tools-stage" style="top: 130px">
+          <div class="tools-sname">gdt</div>
+          <div class="tools-strack"><div class="tools-sfill" style="width: 71px"></div></div>
+          <div class="tools-sres">✓ 1.8 s</div>
+        </div>
+        <div id="tools-st2" class="tools-stage" style="top: 200px">
+          <div class="tools-sname">compile</div>
+          <div class="tools-strack"><div class="tools-sfill" style="width: 59px"></div></div>
+          <div class="tools-sres">✓ 1.5 s</div>
+        </div>
+        <div id="tools-st3" class="tools-stage" style="top: 270px">
+          <div class="tools-sname">light</div>
+          <div class="tools-strack"><div class="tools-sfill" style="width: 564px"></div></div>
+          <div class="tools-sres">✓ 14.3 s</div>
+        </div>
+        <div id="tools-st4" class="tools-stage" style="top: 340px">
+          <div class="tools-sname">link</div>
+          <div class="tools-strack"><div class="tools-sfill" style="width: 900px"></div></div>
+          <div class="tools-sres">✓ 22.8 s</div>
+        </div>
+        <div id="tools-verdict">✓ every stage ok: the map is built</div>
+      </div>
+      <!-- 3. Radiant, through map_view -->
+      <div id="tools-s3" class="tools-station" style="left: 3840px">
+        <img id="tools-img" src="assets/radiant-view.png" alt="Radiant 3D view captured by map_view" />
+        <div id="tools-idbox"></div>
+        <div id="tools-note1" class="tools-note" style="top: 40px"><b>map_view</b><br />Radiant's own view, ids written on it</div>
+        <div id="tools-note2" class="tools-note" style="top: 300px"><b>map_edit</b><br />places brushes and entities</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // Transition in: the scene arrives over the end of the previous one
+    tl.fromTo("#root", { x: 1920 }, { x: 0, duration: 0.6, ease: "power2.inOut" }, 0);
+    const IN = "inset(0 0% 0 0)", OUT = "inset(0 100% 0 0)";
+    tl.fromTo("#tools-hl", { clipPath: OUT }, { clipPath: IN, duration: 0.4, ease: "power3.out" }, 0.05);
+    tl.fromTo("#tools-rail, .tools-node", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0.2);
+
+    // Camera: one stop per tool, the rail fills as it travels
+    tl.fromTo("#tools-railfill", { scaleX: 0 }, { scaleX: 0, duration: 0.01 }, 0);
+    tl.fromTo("#tools-strip", { x: 0 }, { x: -1920, duration: 0.55, ease: "power2.inOut" }, 4.4);
+    tl.fromTo("#tools-railfill", { scaleX: 0 }, { scaleX: 0.5, duration: 0.55, ease: "power2.inOut", immediateRender: false }, 4.4);
+    tl.fromTo("#tools-strip", { x: -1920 }, { x: -3840, duration: 0.55, ease: "power2.inOut", immediateRender: false }, 8.6);
+    tl.fromTo("#tools-railfill", { scaleX: 0.5 }, { scaleX: 1, duration: 0.55, ease: "power2.inOut", immediateRender: false }, 8.6);
+    const node = (sel, at) => {
+      tl.fromTo(sel + " .tools-dot", { backgroundColor: "#121416", scale: 1 },
+        { backgroundColor: "#d6efff", scale: 1.3, duration: 0.25, ease: "back.out(2)", immediateRender: false }, at);
+      tl.fromTo(sel + " .tools-nlabel", { color: "#a6abb2" }, { color: "#ffffff", duration: 0.2, immediateRender: false }, at);
+    };
+    node("#tools-n1", 0.4);
+    node("#tools-n2", 4.9);
+    node("#tools-n3", 9.1);
+
+    // 1. gdt check: assets counted, the stamp lands, the error types in
+    tl.fromTo("#tools-gdtname", { clipPath: OUT }, { clipPath: IN, duration: 0.35, ease: "power3.out" }, 0.45);
+    tl.fromTo("#tools-gdtcount", { opacity: 0 }, { opacity: 1, duration: 0.2 }, 0.7);
+    const n = { v: 0 };
+    const nEl = document.getElementById("tools-n");
+    tl.fromTo(n, { v: 0 }, { v: 140, duration: 0.7, ease: "power1.out",
+      onUpdate: () => { nEl.textContent = String(Math.round(n.v)); } }, 0.8);
+    tl.fromTo("#tools-stamp", { scale: 2.2, opacity: 0, rotation: -6 },
+      { scale: 1, opacity: 1, rotation: -3, duration: 0.3, ease: "back.out(2)" }, 1.5);
+    tl.fromTo("#tools-gdterr", { opacity: 0 }, { opacity: 1, duration: 0.2 }, 1.75);
+    tl.fromTo("#tools-e1", { clipPath: OUT }, { clipPath: IN, duration: 0.4, ease: "steps(42)" }, 1.8);
+    tl.fromTo("#tools-e2", { clipPath: OUT }, { clipPath: IN, duration: 0.4, ease: "steps(46)" }, 2.2);
+
+    // 2. build: stages fill, the exit code, then what it means
+    // each bar fills at a speed set by its real seconds
+    const stages = [["#tools-st1", 5.1, 0.15], ["#tools-st2", 5.3, 0.15], ["#tools-st3", 5.5, 0.4], ["#tools-st4", 5.95, 0.6]];
+    for (const [row, at, dur] of stages) {
+      tl.fromTo(row + " .tools-sfill", { scaleX: 0 }, { scaleX: 1, duration: dur, ease: "power1.inOut" }, at);
+      tl.fromTo(row + " .tools-sres", { opacity: 0 }, { opacity: 1, duration: 0.15 }, at + dur);
+    }
+    tl.fromTo("#tools-verdict", { clipPath: OUT }, { clipPath: IN, duration: 0.35, ease: "power3.out" }, 6.7);
+
+    // 3. Radiant: the id on the view is boxed, then what each tool does
+    tl.fromTo("#tools-idbox", { scale: 2.5, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.35, ease: "power3.out" }, 9.4);
+    tl.fromTo("#tools-note1", { opacity: 0, x: 40 }, { opacity: 1, x: 0, duration: 0.35, ease: "power3.out" }, 9.7);
+    tl.fromTo("#tools-note2", { opacity: 0, x: 40 }, { opacity: 1, x: 0, duration: 0.35, ease: "power3.out" }, 10.3);
+
+    // Transition out: gone before the claim arrives
+    tl.fromTo("#root", { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(8px)", duration: 0.2, ease: "power2.in", immediateRender: false }, 12.0);
+    window.__timelines["tools"] = tl;
+  </script>
+</template>

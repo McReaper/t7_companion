@@ -1,0 +1,156 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #121416;
+      overflow: hidden;
+    }
+    #end2-hl {
+      position: absolute;
+      left: 192px;
+      top: 96px;
+      color: #ffffff;
+      font-family: "League Gothic", sans-serif;
+      font-size: 120px;
+      line-height: 1;
+      text-transform: uppercase;
+      white-space: pre;
+    }
+    .side-label {
+      position: absolute;
+      top: 440px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 34px;
+      color: #8f949c;
+      white-space: pre;
+    }
+    .side-idea {
+      position: absolute;
+      left: 192px;
+      top: 512px;
+      width: 420px;
+      color: #ffb15c;
+      font-family: "League Gothic", sans-serif;
+      font-size: 88px;
+      line-height: 1;
+      text-transform: uppercase;
+    }
+    .side-map {
+      position: absolute;
+      left: 1328px;
+      top: 487px;
+      width: 400px;
+      height: 225px;
+      object-fit: cover;
+      border: 4px solid #d6efff;
+    }
+    .path {
+      position: absolute;
+      left: 610px;
+      top: 598px;
+      width: 690px;
+      height: 0;
+      border-top: 5px dashed #d6efff;
+    }
+    .path-head {
+      position: absolute;
+      left: 1298px;
+      top: 588px;
+      width: 0;
+      height: 0;
+      border-top: 13px solid transparent;
+      border-bottom: 13px solid transparent;
+      border-left: 22px solid #d6efff;
+    }
+    .brick {
+      position: absolute;
+      height: 70px;
+      border-top: 4px solid rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+      font-family: "League Gothic", sans-serif;
+      font-size: 54px;
+      line-height: 66px;
+      text-align: center;
+      text-transform: uppercase;
+      white-space: pre;
+    }
+    #end2-bar {
+      position: absolute;
+      left: 620px;
+      top: 504px;
+      width: 672px;
+      height: 72px;
+      padding: 0 24px;
+      background: #1f1b17;
+      border-left: 6px solid #f7861c;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 34px;
+      line-height: 72px;
+      color: #e8e6e3;
+      white-space: pre;
+      transform-origin: 0% 50%;
+    }
+    #end2-caret {
+      color: #f7861c;
+      font-weight: 700;
+    }
+    #end2-solid {
+      position: absolute;
+      left: 610px;
+      top: 598px;
+      width: 690px;
+      height: 5px;
+      background: #d6efff;
+    }
+  </style>
+  <div id="root" data-composition-id="ending" data-width="1920" data-height="1080">
+    <div id="end2-hl">Now there's just a sentence.</div>
+    <div id="end2-ideal" class="side-label" style="left: 192px">your idea</div>
+    <div id="end2-idea" class="side-idea">"A teddy-bear easter egg"</div>
+    <div id="end2-mapl" class="side-label" style="left: 1328px">your map</div>
+    <img id="end2-map" class="side-map" src="assets/map-still.png" alt="the teddy bear in game" />
+    <div id="end2-path" class="path"></div>
+    <div id="end2-head" class="path-head"></div>
+    <div id="end2-b0" class="brick" style="left: 660px; top: 717px; width: 297px; background: #2f6b4f">the linker</div>
+    <div id="end2-b1" class="brick" style="left: 963px; top: 717px; width: 297px; background: #2f6b4f">zone files</div>
+    <div id="end2-b2" class="brick" style="left: 660px; top: 641px; width: 196px; background: #9a5a1c">GSC</div>
+    <div id="end2-b3" class="brick" style="left: 862px; top: 641px; width: 196px; background: #9a5a1c">CSC</div>
+    <div id="end2-b4" class="brick" style="left: 1064px; top: 641px; width: 196px; background: #4b3f80">APE</div>
+    <div id="end2-b5" class="brick" style="left: 660px; top: 565px; width: 297px; background: #2f6b4f">asset lists</div>
+    <div id="end2-b6" class="brick" style="left: 963px; top: 565px; width: 297px; background: #7a2f45">sound aliases</div>
+    <div id="end2-b7" class="brick" style="left: 660px; top: 489px; width: 196px; background: #4b3f80">GDTs</div>
+    <div id="end2-b8" class="brick" style="left: 862px; top: 489px; width: 196px; background: #4b3f80">xanims</div>
+    <div id="end2-b9" class="brick" style="left: 1064px; top: 489px; width: 196px; background: #2f5d8a">Radiant</div>
+    <div id="end2-b10" class="brick" style="left: 660px; top: 413px; width: 297px; background: #4b3f80">techsets</div>
+    <div id="end2-b11" class="brick" style="left: 963px; top: 413px; width: 297px; background: #2f6b4f">fastfiles</div>
+    <div id="end2-bar"><span id="end2-caret">›</span> <span id="end2-text">add a teddy bear easter egg</span></div>
+    <div id="end2-solid"></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // Transition in: arrives just after the previous scene has cleared
+    tl.fromTo("#root", { opacity: 0, filter: "blur(10px)" }, { opacity: 0, filter: "blur(10px)", duration: 0.18, ease: "none" }, 0);
+    tl.fromTo("#root", { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.25, ease: "power2.out", immediateRender: false }, 0.18);
+
+    // 1. The same wall is back across the way... and it falls away, top row first
+    for (let k = 11, i = 0; k >= 0; k--, i++) {
+      const spin = ((k * 37) % 41) - 20;   // deterministic tumble, -20..20 deg
+      tl.fromTo("#end2-b" + k, { y: 0, rotation: 0 },
+        { y: 1150, rotation: spin, duration: 0.55, ease: "power2.in", immediateRender: false }, 0.8 + i * 0.06);
+    }
+    // 2. The way is clear: one sentence is typed above it
+    tl.fromTo("#end2-bar", { scaleX: 0 }, { scaleX: 1, duration: 0.3, ease: "power3.out" }, 2.1);
+    tl.fromTo("#end2-text", { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.6, ease: "steps(28)" }, 2.35);
+    // 3. Enter: the dashed way becomes a solid line to the map
+    tl.fromTo("#end2-caret", { scale: 1 }, { scale: 1.4, duration: 0.1, yoyo: true, repeat: 1, ease: "power2.out" }, 3.05);
+    tl.fromTo("#end2-solid", { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.35, ease: "power2.inOut" }, 3.05);
+    tl.fromTo("#end2-path", { opacity: 1 }, { opacity: 0, duration: 0.2, immediateRender: false }, 3.3);
+    tl.fromTo("#end2-head", { scale: 1 }, { scale: 1.5, duration: 0.12, yoyo: true, repeat: 1, ease: "power2.out", immediateRender: false }, 3.4);
+    // 4. Only then the line that says it, alone on screen
+    tl.fromTo("#end2-hl", { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.5, ease: "power3.out" }, 3.6);
+    // Transition out: clears as the end card rises
+    tl.fromTo("#root", { opacity: 1 }, { opacity: 0, duration: 0.3, ease: "power2.in", immediateRender: false }, 5.5);
+    window.__timelines["ending"] = tl;
+  </script>
+</template>

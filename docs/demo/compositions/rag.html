@@ -1,0 +1,221 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #121416;
+      overflow: hidden;
+      font-family: "JetBrains Mono", monospace;
+      color: #e8e6e3;
+    }
+    #rag-hl {
+      position: absolute;
+      left: 192px;
+      top: 96px;
+      width: 1536px;
+      color: #ffffff;
+      font-family: "League Gothic", sans-serif;
+      font-size: 120px;
+      line-height: 1;
+      text-transform: uppercase;
+      white-space: pre;
+    }
+    #rag-query {
+      position: absolute;
+      left: 192px;
+      top: 250px;
+      width: 1536px;
+      padding: 20px 40px 20px 96px;
+      background: #1f1b17;
+      border-left: 6px solid #9a5a1c;
+      font-size: 42px;
+      line-height: 56px;
+    }
+    #rag-qcaret {
+      position: absolute;
+      left: 40px;
+      top: 20px;
+      color: #f7861c;
+      font-weight: 700;
+    }
+    #rag-qtext {
+      display: block;
+      white-space: pre;
+    }
+    #rag-fieldlabel {
+      position: absolute;
+      left: 192px;
+      top: 384px;
+      font-size: 30px;
+      color: #a6abb2;
+      white-space: pre;
+    }
+    #rag-field {
+      position: absolute;
+      left: 192px;
+      top: 440px;
+      width: 1536px;
+      height: 210px;
+    }
+    .rag-dot {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      background: #d6efff;
+      opacity: 0.32;
+    }
+    #rag-beam {
+      position: absolute;
+      left: 0;
+      top: -14px;
+      width: 6px;
+      height: 238px;
+      background: #d6efff;
+    }
+    .rag-hit {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      margin: -5px 0 0 -5px;
+      background: #ffb15c;
+    }
+    .rag-row {
+      position: absolute;
+      left: 192px;
+      width: 1536px;
+      height: 60px;
+      font-size: 36px;
+      line-height: 52px;
+    }
+    .rag-src {
+      position: absolute;
+      left: 40px;
+      top: 0;
+      width: 330px;
+      color: #ffb15c;
+      font-weight: 700;
+      white-space: pre;
+    }
+    .rag-title {
+      position: absolute;
+      left: 390px;
+      top: 0;
+      width: 860px;
+      white-space: pre;
+    }
+    .rag-track {
+      position: absolute;
+      left: 1250px;
+      top: 16px;
+      width: 180px;
+      height: 22px;
+      background: rgba(214, 239, 255, 0.14);
+    }
+    .rag-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      height: 22px;
+      background: #d6efff;
+      transform-origin: 0% 50%;
+    }
+    .rag-rel {
+      position: absolute;
+      left: 1450px;
+      top: 0;
+      font-weight: 700;
+      white-space: pre;
+    }
+  </style>
+  <div id="root" data-composition-id="rag" data-width="1920" data-height="1080">
+    <div id="rag-hl">How? It searches 10 years of BO3 modding</div>
+    <div id="rag-query"><span id="rag-qcaret">›</span><span id="rag-qtext">dog round never ends, no dogs spawn</span></div>
+
+    <div id="rag-fieldlabel">68,457 entries · 19 sources · offline</div>
+    <div id="rag-field" data-layout-allow-overflow>
+      <div id="rag-beam"></div>
+      <!-- The four hits, at their place in the field (col x 32, row x 30) -->
+      <div id="rag-h1" class="rag-hit" style="left: 960px; top: 30px"></div>
+      <div id="rag-h2" class="rag-hit" style="left: 256px; top: 60px"></div>
+      <div id="rag-h3" class="rag-hit" style="left: 1312px; top: 120px"></div>
+      <div id="rag-h4" class="rag-hit" style="left: 608px; top: 150px"></div>
+    </div>
+
+    <div id="rag-r1" class="rag-row" style="top: 700px">
+      <div class="rag-src">Treyarch script</div>
+      <div class="rag-title">zm_moon_wasteland.gsc</div>
+      <div class="rag-track"><div class="rag-fill" style="width: 171px"></div></div>
+      <div class="rag-rel">0.95</div>
+    </div>
+    <div id="rag-r2" class="rag-row" style="top: 766px">
+      <div class="rag-src">Wiki</div>
+      <div class="rag-title">Spawn Non-Stop Dogs</div>
+      <div class="rag-track"><div class="rag-fill" style="width: 126px"></div></div>
+      <div class="rag-rel">0.70</div>
+    </div>
+    <div id="rag-r3" class="rag-row" style="top: 832px">
+      <div class="rag-src">Forum</div>
+      <div class="rag-title">Continuous spawn dog on certain round</div>
+      <div class="rag-track"><div class="rag-fill" style="width: 108px"></div></div>
+      <div class="rag-rel">0.60</div>
+    </div>
+    <div id="rag-r4" class="rag-row" style="top: 898px">
+      <div class="rag-src">YouTube</div>
+      <div class="rag-title">Add Dogs / Remove Dogs Tutorial</div>
+      <div class="rag-track"><div class="rag-fill" style="width: 54px"></div></div>
+      <div class="rag-rel">0.30</div>
+    </div>
+  </div>
+  <script>
+    // The knowledge base as a field of entries: 48 x 7 marks, built once, deterministic
+    const field = document.getElementById("rag-field");
+    const beam = document.getElementById("rag-beam");
+    for (let r = 0; r < 7; r++) {
+      for (let c = 0; c < 48; c++) {
+        const d = document.createElement("div");
+        d.className = "rag-dot";
+        d.style.left = c * 32 + "px";
+        d.style.top = r * 30 + "px";
+        d.style.opacity = String(0.18 + ((c * 7 + r * 13) % 9) * 0.035);
+        field.insertBefore(d, beam);
+      }
+    }
+
+    const tl = gsap.timeline({ paused: true });
+    // Transition in: the scene arrives over the end of the previous one
+    tl.fromTo("#root", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power1.inOut" }, 0);
+    tl.fromTo("#rag-hl", { clipPath: "inset(0 100% 0 0)" },
+      { clipPath: "inset(0 0% 0 0)", duration: 0.4, ease: "power3.out" }, 0.05);
+    tl.fromTo("#rag-query", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 0.3);
+    tl.fromTo("#rag-qtext", { clipPath: "inset(0 100% 0 0)" },
+      { clipPath: "inset(0 0% 0 0)", duration: 0.7, ease: "steps(35)" }, 0.45);
+
+    // The field appears, a scan sweeps it, the hits light up as it passes
+    tl.fromTo("#rag-fieldlabel", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 1.0);
+    tl.fromTo(".rag-dot", { scale: 0 },
+      { scale: 1, duration: 0.3, ease: "power2.out", stagger: { amount: 0.4, from: "start", grid: [7, 48], axis: "x" } }, 1.0);
+    tl.fromTo("#rag-beam", { x: 0, opacity: 0 }, { x: 1536, opacity: 1, duration: 1.0, ease: "none" }, 1.5);
+    tl.fromTo("#rag-beam", { opacity: 1 }, { opacity: 0, duration: 0.15, immediateRender: false }, 2.5);
+    const hits = [["#rag-h1", 960], ["#rag-h2", 256], ["#rag-h3", 1312], ["#rag-h4", 608]];
+    for (const [sel, x] of hits) {
+      tl.fromTo(sel, { scale: 0 }, { scale: 1.6, duration: 0.2, ease: "back.out(3)" }, 1.5 + x / 1536);
+    }
+    tl.to(".rag-dot", { opacity: 0.1, duration: 0.4 }, 2.6);
+
+    // Each hit flies down into its ranked row; the row opens where it lands
+    const rows = [["#rag-h1", "#rag-r1", 700], ["#rag-h2", "#rag-r2", 766], ["#rag-h3", "#rag-r3", 832], ["#rag-h4", "#rag-r4", 898]];
+    rows.forEach(([hit, row, top], i) => {
+      const at = 2.7 + i * 0.22;
+      const el = document.querySelector(hit);
+      const x0 = parseFloat(el.style.left), y0 = parseFloat(el.style.top);
+      // field origin is (192, 440); the row marker sits at (192 + 6, top + 22)
+      tl.fromTo(hit, { x: 0, y: 0, scale: 1.6 },
+        { x: 6 - x0, y: top + 22 - 440 - y0, scale: 1, duration: 0.45, ease: "power3.inOut", immediateRender: false }, at);
+      tl.fromTo(row, { clipPath: "inset(0 100% 0 0)" },
+        { clipPath: "inset(0 0% 0 0)", duration: 0.4, ease: "power3.out" }, at + 0.4);
+      tl.fromTo(row + " .rag-fill", { scaleX: 0 },
+        { scaleX: 1, duration: 0.45, ease: "power2.out" }, at + 0.6);
+    });
+    window.__timelines["rag"] = tl;
+  </script>
+</template>

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en" data-resolution="landscape">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>T7 Companion demo</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #121416;
+      }
+      #main {
+        position: relative;
+        width: 100%;
+        height: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="main" data-composition-id="main" data-start="0" data-duration="79.75"
+      data-width="1920" data-height="1080">
+      <div id="intro" data-composition-id="intro" data-composition-src="compositions/intro.html"
+        data-start="0" data-duration="7.6" data-track-index="0" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+      <!-- 1. Proof: real results, then one of them start to finish -->
+      <div id="montage" data-composition-id="montage" data-composition-src="compositions/montage.html"
+        data-start="7" data-duration="9.15" data-track-index="0" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+      <div id="reveal" data-composition-id="reveal" data-composition-src="compositions/reveal.html"
+        data-start="15.75" data-duration="5.2" data-track-index="0" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+      <div id="ask" data-composition-id="ask" data-composition-src="compositions/ask.html"
+        data-start="20.35" data-duration="7.2" data-track-index="0" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+      <div id="work" data-composition-id="work" data-composition-src="compositions/work.html"
+        data-start="27.05" data-duration="6" data-track-index="0" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+      <div id="play" data-composition-id="play" data-composition-src="compositions/play.html"
+        data-start="32.45" data-duration="14.3" data-track-index="0" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+      <!-- 2. Mechanism: how it knows and what it can touch -->
+      <div id="rag" data-composition-id="rag" data-composition-src="compositions/rag.html"
+        data-start="46.15" data-duration="7" data-track-index="0" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+      <div id="skills" data-composition-id="skills" data-composition-src="compositions/skills.html"
+        data-start="52.65" data-duration="5.4" data-track-index="0" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+      <div id="tools" data-composition-id="tools" data-composition-src="compositions/tools.html"
+        data-start="57.45" data-duration="12.4" data-track-index="0" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+      <div id="ending" data-composition-id="ending" data-composition-src="compositions/ending.html"
+        data-start="69.45" data-duration="6" data-track-index="0" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+      <div id="endcard" data-composition-id="endcard" data-composition-src="compositions/endcard.html"
+        data-start="74.95" data-duration="4.8" data-track-index="0" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+
+      <!-- Music bed: MusicGen, looped on bars, dipped under the in-game part (assets/bgm/SOURCE.md) -->
+      <audio id="bgm" class="clip" src="assets/bgm/track.mp3"
+        data-start="0" data-duration="79.75" data-track-index="4" data-volume="0.7"></audio>
+
+      <!-- Sound effects (Pixabay, assets/sfx/CREDITS.md): keyboard on typing and ticks,
+           a soft click where something lands; no whooshes -->
+      <audio id="sfx-type-1" class="clip" src="assets/sfx/typing.mp3"
+        data-start="21.35" data-duration="1.5" data-track-index="2" data-volume="0.45"></audio>
+      <audio id="sfx-type-2" class="clip" src="assets/sfx/typing.mp3"
+        data-start="22.85" data-duration="1.5" data-track-index="2" data-volume="0.45"></audio>
+      <audio id="sfx-type-3" class="clip" src="assets/sfx/typing.mp3"
+        data-start="24.35" data-duration="0.97" data-track-index="2" data-volume="0.45"></audio>
+      <audio id="sfx-enter" class="clip" src="assets/sfx/click-soft.mp3"
+        data-start="25.55" data-duration="0.36" data-track-index="2" data-volume="0.9"></audio>
+      <audio id="sfx-tick-1" class="clip" src="assets/sfx/key-press.mp3"
+        data-start="27.65" data-duration="0.4" data-track-index="2" data-volume="0.7"></audio>
+      <audio id="sfx-tick-2" class="clip" src="assets/sfx/key-press.mp3"
+        data-start="28.45" data-duration="0.4" data-track-index="2" data-volume="0.7"></audio>
+      <audio id="sfx-tick-3" class="clip" src="assets/sfx/key-press.mp3"
+        data-start="29.25" data-duration="0.4" data-track-index="2" data-volume="0.7"></audio>
+      <audio id="sfx-tick-4" class="clip" src="assets/sfx/key-press.mp3"
+        data-start="30.05" data-duration="0.4" data-track-index="2" data-volume="0.7"></audio>
+      <audio id="sfx-tick-5" class="clip" src="assets/sfx/key-press.mp3"
+        data-start="30.85" data-duration="0.4" data-track-index="2" data-volume="0.7"></audio>
+      <audio id="sfx-rag-type" class="clip" src="assets/sfx/typing.mp3"
+        data-start="46.6" data-duration="0.7" data-track-index="2" data-volume="0.45"></audio>
+      <audio id="sfx-hit-1" class="clip" src="assets/sfx/key-press.mp3"
+        data-start="47.82" data-duration="0.4" data-track-index="2" data-volume="0.6"></audio>
+      <audio id="sfx-hit-2" class="clip" src="assets/sfx/key-press.mp3"
+        data-start="48.05" data-duration="0.4" data-track-index="3" data-volume="0.6"></audio>
+      <audio id="sfx-hit-3" class="clip" src="assets/sfx/key-press.mp3"
+        data-start="48.28" data-duration="0.4" data-track-index="2" data-volume="0.6"></audio>
+      <audio id="sfx-hit-4" class="clip" src="assets/sfx/key-press.mp3"
+        data-start="48.5" data-duration="0.4" data-track-index="3" data-volume="0.6"></audio>
+      <audio id="sfx-reel-land" class="clip" src="assets/sfx/click-soft.mp3"
+        data-start="55.1" data-duration="0.36" data-track-index="2" data-volume="0.7"></audio>
+      <audio id="sfx-stamp" class="clip" src="assets/sfx/key-press.mp3"
+        data-start="58.95" data-duration="0.4" data-track-index="2" data-volume="0.8"></audio>
+      <audio id="sfx-end-type" class="clip" src="assets/sfx/typing.mp3"
+        data-start="71.8" data-duration="0.6" data-track-index="2" data-volume="0.45"></audio>
+      <audio id="sfx-end-enter" class="clip" src="assets/sfx/click-soft.mp3"
+        data-start="72.5" data-duration="0.36" data-track-index="2" data-volume="0.8"></audio>
+      <audio id="sfx-cta" class="clip" src="assets/sfx/key-press.mp3"
+        data-start="76.55" data-duration="0.4" data-track-index="2" data-volume="0.7"></audio>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

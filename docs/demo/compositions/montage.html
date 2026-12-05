@@ -1,0 +1,91 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #121416;
+      overflow: hidden;
+      font-family: "League Gothic", sans-serif;
+      text-transform: uppercase;
+    }
+    #mont-vid {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1920px;
+      height: 1080px;
+      object-fit: cover;
+    }
+    #mont-top {
+      position: absolute;
+      left: 192px;
+      top: 96px;
+      padding: 16px 34px 8px;
+      background: #121416;
+      color: #ffffff;
+      font-size: 104px;
+      line-height: 1;
+      white-space: pre;
+    }
+    .mont-label {
+      position: absolute;
+      left: 192px;
+      top: 770px;
+    }
+    .mont-main {
+      display: table;
+      padding: 12px 30px 6px;
+      background: #f7861c;
+      color: #121416;
+      font-size: 88px;
+      line-height: 1;
+      white-space: pre;
+    }
+    .mont-src {
+      display: table;
+      padding: 10px 30px 4px;
+      background: #121416;
+      color: #ffffff;
+      font-size: 60px;
+      line-height: 1;
+      white-space: pre;
+    }
+  </style>
+  <div id="root" data-composition-id="montage" data-width="1920" data-height="1080">
+    <video id="mont-vid" class="clip" src="assets/montage.mp4"
+      data-start="0" data-duration="9.15" data-track-index="1" muted playsinline></video>
+    <div id="mont-top">Black Ops 3 mods, made by asking an AI agent</div>
+    <div id="mont-l1" class="mont-label">
+      <span class="mont-main">Helicopter crash</span>
+      <span class="mont-src">from the BO1 campaign</span>
+    </div>
+    <div id="mont-l2" class="mont-label">
+      <span class="mont-main">Zipline travel</span>
+      <span class="mont-src">from the BO3 campaign</span>
+    </div>
+    <div id="mont-l3" class="mont-label">
+      <span class="mont-main">Shellshock recovery animation</span>
+      <span class="mont-src">from the MW3 campaign</span>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // Transition in: the scene arrives over the end of the previous one
+    tl.fromTo("#root", { opacity: 0, scale: 1.06 }, { opacity: 1, scale: 1, duration: 0.6, ease: "power2.out" }, 0);
+    const IN = "inset(0 0% 0 0)", OUT_R = "inset(0 100% 0 0)", OUT_L = "inset(0 0 0 100%)";
+
+    tl.fromTo("#mont-top", { clipPath: OUT_R }, { clipPath: IN, duration: 0.35, ease: "power3.out" }, 0.05);
+    tl.fromTo("#mont-top", { clipPath: IN }, { clipPath: OUT_L, duration: 0.22, ease: "power2.in", immediateRender: false }, 8.85);
+
+    // Each card lands just after its shot, its source line right behind it, and both
+    // leave before the crossfade (fades centred on 3.08 and 5.98 s)
+    const labels = [["#mont-l1", 0.3, 2.75], ["#mont-l2", 3.3, 5.65], ["#mont-l3", 6.2, 8.85]];
+    for (const [sel, a, b] of labels) {
+      tl.fromTo(sel + " .mont-main", { clipPath: OUT_R }, { clipPath: IN, duration: 0.28, ease: "power3.out" }, a);
+      tl.fromTo(sel + " .mont-src", { clipPath: OUT_R }, { clipPath: IN, duration: 0.28, ease: "power3.out" }, a + 0.15);
+      tl.fromTo(sel + " .mont-main, " + sel + " .mont-src", { clipPath: IN },
+        { clipPath: OUT_L, duration: 0.22, ease: "power2.in", immediateRender: false }, b);
+    }
+    window.__timelines["montage"] = tl;
+  </script>
+</template>

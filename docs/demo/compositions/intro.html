@@ -1,0 +1,114 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #121416;
+      overflow: hidden;
+    }
+    #in-hl {
+      position: absolute;
+      left: 192px;
+      top: 96px;
+      color: #ffffff;
+      font-family: "League Gothic", sans-serif;
+      font-size: 120px;
+      line-height: 1;
+      text-transform: uppercase;
+      white-space: pre;
+    }
+    .side-label {
+      position: absolute;
+      top: 440px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 34px;
+      color: #8f949c;
+      white-space: pre;
+    }
+    .side-idea {
+      position: absolute;
+      left: 192px;
+      top: 512px;
+      width: 420px;
+      color: #ffb15c;
+      font-family: "League Gothic", sans-serif;
+      font-size: 88px;
+      line-height: 1;
+      text-transform: uppercase;
+    }
+    .side-map {
+      position: absolute;
+      left: 1328px;
+      top: 487px;
+      width: 400px;
+      height: 225px;
+      object-fit: cover;
+      border: 4px solid #d6efff;
+    }
+    .path {
+      position: absolute;
+      left: 610px;
+      top: 598px;
+      width: 690px;
+      height: 0;
+      border-top: 5px dashed #d6efff;
+    }
+    .path-head {
+      position: absolute;
+      left: 1298px;
+      top: 588px;
+      width: 0;
+      height: 0;
+      border-top: 13px solid transparent;
+      border-bottom: 13px solid transparent;
+      border-left: 22px solid #d6efff;
+    }
+    .brick {
+      position: absolute;
+      height: 70px;
+      border-top: 4px solid rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+      font-family: "League Gothic", sans-serif;
+      font-size: 54px;
+      line-height: 66px;
+      text-align: center;
+      text-transform: uppercase;
+      white-space: pre;
+    }
+  </style>
+  <div id="root" data-composition-id="intro" data-width="1920" data-height="1080">
+    <div id="in-hl">Between your idea and your map:</div>
+    <div id="in-ideal" class="side-label" style="left: 192px">your idea</div>
+    <div id="in-idea" class="side-idea">"A teddy-bear easter egg"</div>
+    <div id="in-mapl" class="side-label" style="left: 1328px">your map</div>
+    <img id="in-map" class="side-map" src="assets/map-still.png" alt="the teddy bear in game" />
+    <div id="in-path" class="path"></div>
+    <div id="in-head" class="path-head"></div>
+    <div id="in-b0" class="brick" style="left: 660px; top: 717px; width: 297px; background: #2f6b4f">the linker</div>
+    <div id="in-b1" class="brick" style="left: 963px; top: 717px; width: 297px; background: #2f6b4f">zone files</div>
+    <div id="in-b2" class="brick" style="left: 660px; top: 641px; width: 196px; background: #9a5a1c">GSC</div>
+    <div id="in-b3" class="brick" style="left: 862px; top: 641px; width: 196px; background: #9a5a1c">CSC</div>
+    <div id="in-b4" class="brick" style="left: 1064px; top: 641px; width: 196px; background: #4b3f80">APE</div>
+    <div id="in-b5" class="brick" style="left: 660px; top: 565px; width: 297px; background: #2f6b4f">asset lists</div>
+    <div id="in-b6" class="brick" style="left: 963px; top: 565px; width: 297px; background: #7a2f45">sound aliases</div>
+    <div id="in-b7" class="brick" style="left: 660px; top: 489px; width: 196px; background: #4b3f80">GDTs</div>
+    <div id="in-b8" class="brick" style="left: 862px; top: 489px; width: 196px; background: #4b3f80">xanims</div>
+    <div id="in-b9" class="brick" style="left: 1064px; top: 489px; width: 196px; background: #2f5d8a">Radiant</div>
+    <div id="in-b10" class="brick" style="left: 660px; top: 413px; width: 297px; background: #4b3f80">techsets</div>
+    <div id="in-b11" class="brick" style="left: 963px; top: 413px; width: 297px; background: #2f6b4f">fastfiles</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // Read in order: the question (frame 0, the thumbnail), the idea, the map, the way between them
+    tl.fromTo("#in-hl", { x: -24 }, { x: 0, duration: 0.6, ease: "power3.out" }, 0);
+    tl.fromTo("#in-ideal, #in-idea", { opacity: 0, x: -40 }, { opacity: 1, x: 0, duration: 0.45, ease: "power3.out", stagger: 0.1 }, 0.7);
+    tl.fromTo("#in-mapl, #in-map", { opacity: 0, x: 40 }, { opacity: 1, x: 0, duration: 0.45, ease: "power3.out", stagger: 0.1 }, 1.5);
+    tl.fromTo("#in-path", { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.6, ease: "power2.inOut" }, 2.3);
+    tl.fromTo("#in-head", { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: 0.2, ease: "power2.out" }, 2.85);
+    // ...then the mod tools stack up across the way, bottom row first, slowly enough to read
+    for (let k = 0; k < 12; k++) {
+      tl.fromTo("#in-b" + k, { y: -200, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: "power2.in" }, 3.6 + k * 0.17);
+    }
+    window.__timelines["intro"] = tl;
+  </script>
+</template>
