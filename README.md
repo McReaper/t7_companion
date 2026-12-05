@@ -24,6 +24,10 @@
 
 T7 Companion gives your AI agent everything ten years of the BO3 modding community have learned, every craft down to its silent traps, and its own hands on a full dedicated toolchain: tell it what you want for your mod, and it does the work and checks it. Everything runs offline, on your machine.
 
+## 🎥 Showcase
+
+https://github.com/user-attachments/assets/2385ffa5-9c33-4aff-ba5c-1b442446d75d
+
 ## ✨ What your agent gets
 
 - **A knowledge base it searches before answering** — wikis, forums, Discord, Treyarch's scripts, tutorials and the mod-tools schemas. Every hit carries its source, URL and reliability, so the agent can cite it and weigh a Treyarch script above a Discord guess.
@@ -122,13 +126,6 @@ T7 Companion gives your AI agent everything ten years of the BO3 modding communi
 > Solid arrows change something, dotted ones only read, and the thick one runs Treyarch's tools.
 >
 > </details>
-
-## 🎥 Demo
-
-> [!TIP]
-> 🔊 Turn on audio for the end of the demo.
-
-https://github.com/user-attachments/assets/0d533897-fd35-4f0d-9774-948546c0af6b
 
 ## 📥 Install
 
