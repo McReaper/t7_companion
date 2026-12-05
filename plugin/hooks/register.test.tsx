@@ -7,6 +7,7 @@ import { buildCard, gdtCard, parseHits, parseRead } from './cards'
 import { doneLine, runningLine, summaryOf } from './activity'
 import { gdtEditCard, gdtFindCard, gdtGetCard, gdtRefsCard, gdtSchemaCard } from './gdt-cards'
 import { tipsFor } from './panel'
+import { LOOK_CHOICES } from './register'
 
 const MOD = 't7kb'
 const NOW = Date.UTC(2026, 10, 29, 14, 0, 0)
@@ -525,6 +526,7 @@ test('the BO3 look, off unless turned on, sets none, and takes away the one it s
   mock.env(on, { LOCALAPPDATA: 'C:\Users\me\AppData\Local' })
   on('process.run', () => ran('t7kb version 4.3.0\n'))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
+  mock.store(on, { 'look-answer': false })
   // the session wore the look when it was on
   let stored = { value: true as unknown, version: 1 }
   on('state.get', (_, e, next) => (e.key === 'look' ? { value: stored } : next(e)))
@@ -547,6 +549,88 @@ test('the BO3 look, off unless turned on, sets none, and takes away the one it s
   expect(logs).toEqual([])
   expect(seen.cleared).toBe(1)
   expect(stored.value).toBe(false)
+})
+
+// The dialog the look's question opens, answered with `answer`, or closed
+// unanswered with null; what it was asked.
+function answering(on: On, answer: string | null) {
+  const asked: { question: string; header: string; options: { label: string }[] }[] = []
+  on('tool.call', { tool: 'AskUserQuestion' }, (_, e) => {
+    const { questions } = e as unknown as { questions: typeof asked }
+    asked.push(...questions)
+    if (answer === null) return { deny: 'closed' }
+    return { result: { questions, answers: { [questions[0]?.question ?? '']: answer } } } as never
+  })
+  return asked
+}
+
+// A session's start, the plugin's store holding `entries`: the options it
+// set, and its store after.
+async function startLook($: Parameters<Parameters<typeof test>[1]>[0], on: On, entries: Record<string, unknown>, isInteractive = true) {
+  const clock = mock.clock(on, { now: NOW })
+  mock.env(on, { LOCALAPPDATA: 'C:\Users\me\AppData\Local' })
+  const store = new Map(Object.entries(entries))
+  on('store.get', (_, e) => ({ value: store.get(e.key) }))
+  on('store.set', (_, e) => {
+    store.set(e.key, e.value)
+    return { value: undefined }
+  })
+  on('process.run', () => ran('t7kb version 4.3.0\n'))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  const set: [string, unknown][] = []
+  on('config.set', (_, e) => {
+    set.push([e.key, e.value])
+    return { value: e.value }
+  })
+  await $.session.start({ cwd: 'd:/bo3', surface: 'desktop', isInteractive })
+  await clock.settle()
+  return { set, store }
+}
+
+test('a session asks whether to turn the BO3 look on, saying what it gives; a yes turns it on and is kept', async ($, on) => {
+  const asked = answering(on, LOOK_CHOICES[0])
+  const { set, store } = await startLook($, on, {})
+  expect(asked).toHaveLength(1)
+  expect(asked[0]?.header).toBe('BO3 look')
+  expect(asked[0]?.question).toMatch(/colors.*desktop and mobile apps.*terminal.*\/config.*\?$/)
+  expect(asked[0]?.options.map(option => option.label)).toEqual([...LOOK_CHOICES])
+  expect(set).toEqual([['t7kb.bo3_look', true]])
+  expect(store.get('look-answer')).toBe(true)
+})
+
+test('a no is kept, and the look stays off', async ($, on) => {
+  const asked = answering(on, LOOK_CHOICES[1])
+  const { set, store } = await startLook($, on, {})
+  expect(set).toEqual([])
+  expect(asked).toHaveLength(1)
+  expect(store.get('look-answer')).toBe(false)
+})
+
+test('a question closed unanswered is kept as no answer, so the next start asks again', async ($, on) => {
+  const asked = answering(on, null)
+  const { set, store } = await startLook($, on, {})
+  expect(set).toEqual([])
+  expect(asked).toHaveLength(1)
+  expect(store.has('look-answer')).toBe(false)
+})
+
+test('once answered, a session asks no more', async ($, on) => {
+  const asked = answering(on, LOOK_CHOICES[0])
+  await startLook($, on, { 'look-answer': false })
+  expect(asked).toEqual([])
+})
+
+test('a run with no one at the prompt asks nothing', async ($, on) => {
+  const asked = answering(on, LOOK_CHOICES[0])
+  expect((await startLook($, on, {}, false)).set).toEqual([])
+  expect(asked).toEqual([])
+})
+
+test('with the BO3 look already on, a session asks nothing', { options: { bo3_look: true } }, async ($, on) => {
+  const asked = answering(on, LOOK_CHOICES[1])
+  themes(on)
+  await startLook($, on, {})
+  expect(asked).toEqual([])
 })
 
 // Each terminal site with Claude Code's own drawing beneath: the engine's
