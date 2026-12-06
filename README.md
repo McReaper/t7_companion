@@ -13,8 +13,8 @@
 </p>
 
 <p align="center">
+    <a href="#-showcase">Showcase</a> ·
     <a href="#-what-your-agent-gets">Features</a> ·
-    <a href="#-demo">Demo</a> ·
     <a href="#-install">Install</a> ·
     <a href="#%EF%B8%8F-cli">CLI</a> ·
     <a href="#-updating">Updating</a> ·
