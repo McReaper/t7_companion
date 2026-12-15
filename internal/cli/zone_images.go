@@ -62,11 +62,11 @@ func zoneImages(toolsPath, name, line string) (*zoneImagesResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	assets := z.report.Assets
+	assets := z.assets()
 	res := &zoneImagesResult{Map: name, zoneStatus: z.status, Advice: imagesAdvice}
 	if line != "" {
 		ref := parseRef(line)
-		if assets = z.report.Under(ref); len(assets) == 0 {
+		if assets = z.under(ref); len(assets) == 0 {
 			return nil, fmt.Errorf("nothing in %s's last link comes from %q (try the asset name alone, or a .zpkg name)", name, line)
 		}
 		res.Line = ref.String()
