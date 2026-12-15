@@ -216,6 +216,39 @@ func TestImageFromTexture(t *testing.T) {
 	}
 }
 
+// image, copy_from and another parent only fill a new asset: on one that exists
+// they would change nothing, so the edit is refused, and the file and its .bak
+// stay as they were.
+func TestEditRefusesToRecreateAnAsset(t *testing.T) {
+	w := fixture(t)
+	put(t, w, "texture_assets/mine/wall_n.png", pngOf(t, 256, 128))
+	mine := filepath.Join(w.Root, "source_data", "mine.gdt")
+	want, err := os.ReadFile(mine)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for what, req := range map[string]EditRequest{
+		"image":     {Asset: "my_img", Image: &ImageSpec{Texture: "texture_assets/mine/wall_n.png", Semantic: "normalMap"}},
+		"copy_from": {Asset: "mine_base", CopyFrom: "stock_mtl", Set: map[string]string{"noCastShadow": "1"}},
+		"parent":    {Asset: "my_img", Parent: "mine_base", Type: "image"},
+	} {
+		req.File = "source_data/mine.gdt"
+		if r, err := w.Edit(req); err == nil || !strings.Contains(err.Error(), "already exists in source_data/mine.gdt, and "+what+" only fills a new asset") {
+			t.Errorf("%s on an asset that exists: %+v, %v", what, r, err)
+		}
+	}
+	if got, _ := os.ReadFile(mine); !bytes.Equal(got, want) {
+		t.Error("a refused edit changed the GDT")
+	}
+	if _, err := os.Stat(mine + ".bak"); err == nil {
+		t.Error("a refused edit wrote the .bak")
+	}
+	// the parent it has says which asset, as type does
+	if r, err := w.Edit(EditRequest{File: "source_data/mine.gdt", Asset: "child_mtl", Parent: "mine_base", Set: map[string]string{"noCastShadow": "1"}}); err != nil || !r.Written || r.Created {
+		t.Errorf("its own parent: %+v, %v", r, err)
+	}
+}
+
 func TestColorValidation(t *testing.T) {
 	w := fixture(t)
 	put(t, w, "deffiles/fx.awi", []byte(`	Asset.AddEntry_Color( "tint", 1, 1, 1, 1 );`))
@@ -309,7 +342,7 @@ func TestNamesArePerType(t *testing.T) {
 	if err != nil || len(c.Assets) != 0 {
 		t.Fatalf("an image and a material sharing a name are not a duplicate: %+v %v", c, err)
 	}
-	if _, err := w.Edit(EditRequest{File: "source_data/pt.gdt", Asset: "my_img", DryRun: true, CopyFrom: "stock_mtl"}); err != nil {
+	if _, err := w.Edit(EditRequest{File: "source_data/pt.gdt", Asset: "my_img", Type: "material", DryRun: true, Set: map[string]string{"noCastShadow": "1"}}); err != nil {
 		t.Fatalf("editing the existing material: %v", err)
 	}
 	if _, err := w.Edit(EditRequest{File: "source_data/pt2.gdt", Asset: "my_img", Type: "image"}); err == nil || !strings.Contains(err.Error(), "Duplicate 'image'") {
