@@ -287,6 +287,41 @@ func TestIndexSeesFilesChangedDuringSession(t *testing.T) {
 	}
 }
 
+// gdt_edit writes while the background walk for new GDTs runs, past the folders
+// it already read: the walk's index must not undo what the edits added.
+func TestIndexKeepsWhatAnEditWroteDuringAWalk(t *testing.T) {
+	w := fixture(t)
+	if _, err := w.Find("my_img"); err != nil {
+		t.Fatal(err)
+	}
+	before := w.idx.entries()
+	walked, err := loadIndex(w.Root) // read before the edits below
+	if err != nil {
+		t.Fatal(err)
+	}
+	for file, name := range map[string]string{"source_data/new.gdt": "in_new_gdt", "source_data/mine.gdt": "in_old_gdt"} {
+		if r, err := w.Edit(EditRequest{File: file, Asset: name, Type: "material", Set: map[string]string{"materialType": "lit"}}); err != nil || !r.Written {
+			t.Fatalf("%s: %+v %v", file, r, err)
+		}
+	}
+	w.idx.replace(walked, before)
+	for _, name := range []string{"in_new_gdt", "in_old_gdt", "my_img", "stock_mtl"} {
+		if locs, _ := w.Find(name); len(locs) != 1 {
+			t.Errorf("%s after the walk: %v", name, locs)
+		}
+	}
+	// a GDT the walk no longer finds goes, as before
+	gone, err := loadIndex(w.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	delete(gone.files, "source_data/new.gdt")
+	w.idx.replace(gone, w.idx.entries())
+	if locs := w.idx.lookup("in_new_gdt"); len(locs) != 0 {
+		t.Errorf("a GDT the walk didn't find stayed: %v", locs)
+	}
+}
+
 func TestCheckToleratesConverterOutput(t *testing.T) {
 	w := fixture(t)
 	put(t, w, "deffiles/image.awi", []byte("\tAsset.AddEntry_Texture( \"baseImage\", \"\" );\n\tAsset.AddEntry_Combo( \"semantic\", \"diffuseMap | normalMap\" );\n"))
