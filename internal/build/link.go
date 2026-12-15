@@ -20,6 +20,9 @@ func (p *buildPlan) linkStage() (StageResult, bool) {
 
 // linkXpaks links, the .xpak files set aside first for a fresh one.
 func (p *buildPlan) linkXpaks() StageResult {
+	if err := settleLeftAside(p.target.Zone()); err != nil {
+		return StageResult{Name: "link", Errors: []string{err.Error()}}
+	}
 	if !p.o.FreshXpak {
 		return p.linkTarget()
 	}
