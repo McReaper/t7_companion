@@ -25,15 +25,40 @@ type Inherited struct {
 	IgnoreMissingShipped []string `json:"ignore_missing_shipped"`
 }
 
-// ZoneFile is <map>/zone_source/<map>.zone (or the mod's).
-func ZoneFile(root, name string) (string, error) {
+// ModZones are the zones a mod can have, linked one by one in this order, as
+// the Launcher does.
+var ModZones = []string{"core_mod", "mp_mod", "cp_mod", "zm_mod"}
+
+// Zones are the zones a map or mod links: a map's has its name, a mod's are
+// the ModZones it has a .zone for. A name that is neither is its own zone, for
+// ZoneFile and ReportDir to say it has none.
+func Zones(root, name string) []string {
+	if _, err := os.Stat(install.Map(root, name).ZoneSource()); err == nil {
+		return []string{name}
+	}
+	var out []string
+	for _, z := range ModZones {
+		if _, err := ZoneFile(root, name, z); err == nil {
+			out = append(out, z)
+		}
+	}
+	if len(out) == 0 {
+		return []string{name}
+	}
+	return out
+}
+
+// ZoneFile is the .zone of one of the Zones of a map or mod:
+// usermaps/<map>/zone_source/<map>.zone, mods/<mod>/zone_source/zm_mod.zone.
+func ZoneFile(root, name, zone string) (string, error) {
 	for _, t := range install.Either(root, name) {
-		p := filepath.Join(t.ZoneSource(), name+".zone")
+		p := filepath.Join(t.ZoneSource(), zone+".zone")
 		if _, err := os.Stat(p); err == nil {
 			return p, nil
 		}
 	}
-	return "", fmt.Errorf("no zone file for %q under usermaps/ or mods/", name)
+	return "", fmt.Errorf("no zone file for %q: neither usermaps/%s/zone_source/%s.zone nor, for a mod, a %s .zone in mods/%s/zone_source",
+		name, name, name, strings.Join(ModZones, ", "), name)
 }
 
 // Inherit resolves a zone's >class chain the way the linker does: each class

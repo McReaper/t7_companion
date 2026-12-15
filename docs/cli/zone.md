@@ -1,6 +1,6 @@
 # What a build packs
 
-The linker writes a report of everything it packed, and why, on every link; these commands read it, so they answer for your map's last link. When a source changed since, they say so: link again before trusting the answer. [All commands](../cli.md).
+The linker writes a report of everything it packed, and why, on every link; these commands read it, so they answer for your map's last link. When a source changed since, they say so: link again before trusting the answer. For a mod, name the mod: each command answers for all the zones it has, `core_mod`, `mp_mod`, `cp_mod` and `zm_mod`. [All commands](../cli.md).
 
 ## `t7kb zone explain <map> <asset>`
 

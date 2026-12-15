@@ -46,17 +46,23 @@ func zoneCheck(toolsPath, name string) (*zoneCheckResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	zf, err := zone.ZoneFile(root, name)
-	if err != nil {
-		return nil, err
-	}
-	lists, inh, err := zone.IgnoreLists(root, zf)
-	if err != nil {
-		return nil, err
-	}
-	res := &zoneCheckResult{Map: name, Inherited: inh}
-	for _, s := range zone.ZonedShadows(root, zf, lists) {
-		res.Zoned = append(res.Zoned, zonedOut(s))
+	res := &zoneCheckResult{Map: name}
+	lists := map[string]zone.Assetlists{} // by zone: each has a >class chain of its own
+	for _, zn := range zone.Zones(root, name) {
+		zf, err := zone.ZoneFile(root, name, zn)
+		if err != nil {
+			return nil, err
+		}
+		l, inh, err := zone.IgnoreLists(root, zf)
+		if err != nil {
+			return nil, err
+		}
+		lists[zn] = l
+		res.Inherited.Ignore = union(res.Inherited.Ignore, inh.Ignore)
+		res.Inherited.IgnoreMissingShipped = union(res.Inherited.IgnoreMissingShipped, inh.IgnoreMissingShipped)
+		for _, s := range zone.ZonedShadows(root, zf, l) {
+			res.Zoned = append(res.Zoned, zonedOut(s))
+		}
 	}
 	if len(res.Zoned) > zoneMaxShadowed {
 		res.More += len(res.Zoned) - zoneMaxShadowed
@@ -65,7 +71,11 @@ func zoneCheck(toolsPath, name string) (*zoneCheckResult, error) {
 	if z, err := openZone(toolsPath, name); err == nil {
 		res.zoneStatus = &z.status
 		if w, err := workspace(toolsPath); err == nil {
-			res.GDTs = groupByGDT(zone.GDTShadows(z.report, w, lists))
+			var shadows []zone.Shadow
+			for _, r := range z.reports { // an asset two zones pack is one
+				shadows = union(shadows, zone.GDTShadows(r, w, lists[r.Zone]))
+			}
+			res.GDTs = groupByGDT(shadows)
 		}
 		if len(res.GDTs) > zoneMaxShadowed {
 			res.More += len(res.GDTs) - zoneMaxShadowed
@@ -77,6 +87,16 @@ func zoneCheck(toolsPath, name string) (*zoneCheckResult, error) {
 			"own, comment its active stock line out with // (in the BO3 root's zone_source/all/assetlist, not the map's) and relink"
 	}
 	return res, nil
+}
+
+// union is a, then what b has that a lacks.
+func union[T comparable](a, b []T) []T {
+	for _, x := range b {
+		if !slices.Contains(a, x) {
+			a = append(a, x)
+		}
+	}
+	return a
 }
 
 // zonedOut is a zoned shadow as zone_check lists it.
