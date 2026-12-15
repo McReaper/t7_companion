@@ -78,9 +78,12 @@
 // sharing the others' memory: the build's own, the MCP server answering
 // status, and the watch. It outlives the build, so its verdict stays readable,
 // and it holds the target: a build of a target whose state is neither done
-// nor lost is refused. Start writes it as starting (pid 0) and the spawned
-// process writes its own pid at once; a state whose process ended, or still
-// without a pid after startGrace, is lost, and its target free again.
+// nor lost is refused, under a lock file beside the state, so two sessions
+// starting a target at once can't both have it. Start writes it as starting
+// (pid 0) and the spawned process writes its own pid at once; a state whose
+// process ended, or still without a pid after startGrace, is lost, and its
+// target free again. A process started after the state's last write holds its
+// pid as Windows reuses it: it is not the build's.
 //
 // # Watching builds
 //

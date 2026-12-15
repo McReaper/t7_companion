@@ -4,6 +4,7 @@ import (
 	"os/exec"
 	"strings"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -81,18 +82,25 @@ func (g *Games) Exit(pid int) (uint32, bool) {
 	return code, true
 }
 
-// alive reports whether the process pid still runs.
-func alive(pid int) bool {
+// started is when the process pid started, and false when it doesn't run; a
+// process whose start can't be read started at the zero time.
+func started(pid int) (time.Time, bool) {
 	if pid <= 0 {
-		return false
+		return time.Time{}, false
 	}
-	h, err := windows.OpenProcess(windows.SYNCHRONIZE, false, uint32(pid))
+	h, err := windows.OpenProcess(windows.SYNCHRONIZE|windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
 	if err != nil {
-		return false
+		return time.Time{}, false
 	}
 	defer func() { _ = windows.CloseHandle(h) }()
-	ev, err := windows.WaitForSingleObject(h, 0)
-	return err == nil && ev == uint32(windows.WAIT_TIMEOUT)
+	if ev, err := windows.WaitForSingleObject(h, 0); err != nil || ev != uint32(windows.WAIT_TIMEOUT) {
+		return time.Time{}, false
+	}
+	var created, exited, kernel, user windows.Filetime
+	if windows.GetProcessTimes(h, &created, &exited, &kernel, &user) != nil {
+		return time.Time{}, true
+	}
+	return time.Unix(0, created.Nanoseconds()), true
 }
 
 // Detach makes a command run on its own, out of the starting process's group
