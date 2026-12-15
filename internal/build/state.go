@@ -110,6 +110,14 @@ func claim(p *buildPlan, pid int) (string, State, error) {
 	if err != nil {
 		return "", State{}, err
 	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return "", State{}, err
+	}
+	unlock, err := atomicfile.Lock(path + ".lock") // or two sessions starting one target at once would both find it free
+	if err != nil {
+		return "", State{}, err
+	}
+	defer unlock()
 	old, ok, err := readState(path)
 	if err != nil {
 		return "", State{}, err
