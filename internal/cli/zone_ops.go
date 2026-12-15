@@ -3,11 +3,11 @@ package cli
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/McReaper/t7_companion/internal/asset"
-	"github.com/McReaper/t7_companion/internal/gdt"
 	"github.com/McReaper/t7_companion/internal/install"
 	"github.com/McReaper/t7_companion/internal/zone"
 )
@@ -73,14 +73,34 @@ type zoneContentsResult struct {
 	Upload   *uploadOut     `json:"upload,omitempty"`
 }
 
-// zoneCtx is a map's last linker report, opened under a mod-tools root.
+// zoneCtx is a map's or mod's last linker reports, opened under a mod-tools
+// root: one for a map, one for each linked zone of a mod.
 type zoneCtx struct {
-	root, toolsPath, name string
-	report                *zone.Report
-	status                zoneStatus
+	root, name string
+	reports    []*zone.Report
+	status     zoneStatus
 }
 
-// openZone loads a map's (or mod's) last linker report and checks it is current.
+// assets are what the last link packed, in every zone.
+func (z *zoneCtx) assets() []zone.Packed {
+	var out []zone.Packed
+	for _, r := range z.reports {
+		out = append(out, r.Assets...)
+	}
+	return out
+}
+
+// under are the assets ref pulled in, in every zone.
+func (z *zoneCtx) under(ref asset.ID) []zone.Packed {
+	var out []zone.Packed
+	for _, r := range z.reports {
+		out = append(out, r.Under(ref)...)
+	}
+	return out
+}
+
+// openZone loads a map's (or mod's) last linker reports and checks they are
+// current. A mod's zone not linked yet counts as changed since the link.
 func openZone(toolsPath, name string) (*zoneCtx, error) {
 	root, err := install.Tools(toolsPath)
 	if err != nil {
@@ -93,24 +113,37 @@ func openZone(toolsPath, name string) (*zoneCtx, error) {
 	if err != nil {
 		return nil, err
 	}
-	r, err := zone.Load(dir, name)
-	if err != nil {
-		return nil, err
-	}
 	w, _ := workspace(toolsPath) // without one, staleness comes from .deps alone
-	return &zoneCtx{root: root, toolsPath: toolsPath, name: name, report: r, status: reportStatus(root, r, w)}, nil
+	z := &zoneCtx{root: root, name: name}
+	var changed []string
+	var notLinked error
+	for _, zn := range zone.Zones(root, name) {
+		r, err := zone.Load(dir, zn)
+		if err != nil {
+			notLinked = err
+			changed = append(changed, filepath.Join(dir, "..", "..", zn+".zone"))
+			continue
+		}
+		z.reports = append(z.reports, r)
+		changed = append(changed, zone.ChangedSince(r, w)...)
+	}
+	if len(z.reports) == 0 {
+		return nil, notLinked
+	}
+	z.status = reportStatus(root, z.reports, changed)
+	return z, nil
 }
 
-// ignoreLists loads the stock assetlists the map's >class chain marks `ignore`:
-// for their active entries the linker packs only a reference to the shipped
-// asset. (Its ignore_missing_shipped lists are packed in full, so they don't
-// shadow anything.)
-func (z *zoneCtx) ignoreLists() (zone.Assetlists, zone.Inherited, error) {
-	zf, err := zone.ZoneFile(z.root, z.name)
+// ignoreLists loads the stock assetlists the >class chain of one of a map's or
+// mod's zones marks `ignore`: for their active entries the linker packs only a
+// reference to the shipped asset. (Its ignore_missing_shipped lists are packed
+// in full, so they don't shadow anything.)
+func ignoreLists(root, name, zn string) (zone.Assetlists, zone.Inherited, error) {
+	zf, err := zone.ZoneFile(root, name, zn)
 	if err != nil {
 		return nil, zone.Inherited{}, err
 	}
-	return zone.IgnoreLists(z.root, zf)
+	return zone.IgnoreLists(root, zf)
 }
 
 // stockNote says what an asset's stock assetlist entry means for the build.
@@ -127,10 +160,22 @@ func stockNote(entries []zone.ListEntry) string {
 	return ""
 }
 
-// reportStatus says whether the report still describes the sources.
-func reportStatus(root string, r *zone.Report, w *gdt.Workspace) zoneStatus {
-	st := zoneStatus{Linked: r.Linked.Format("2006-01-02 15:04")}
-	changed := zone.ChangedSince(r, w)
+// reportStatus says whether the reports still describe the sources: when the
+// oldest was written, and what changed since each, named once.
+func reportStatus(root string, reports []*zone.Report, changed []string) zoneStatus {
+	linked := reports[0].Linked
+	for _, r := range reports[1:] {
+		if r.Linked.Before(linked) {
+			linked = r.Linked
+		}
+	}
+	st := zoneStatus{Linked: linked.Format("2006-01-02 15:04")}
+	seen := map[string]bool{}
+	changed = slices.DeleteFunc(changed, func(c string) bool {
+		again := seen[c]
+		seen[c] = true
+		return again
+	})
 	if len(changed) == 0 {
 		return st
 	}
@@ -152,28 +197,30 @@ func zoneExplain(toolsPath, name, asset, typ string) (*zoneExplainResult, error)
 	if err != nil {
 		return nil, err
 	}
-	lists, _, _ := z.ignoreLists() // a map without a readable zone file still gets its chains
 	res := &zoneExplainResult{Map: name, zoneStatus: z.status}
-	for _, p := range z.report.Find(asset, typ) {
-		out := packedOut{Asset: p.String(), Resident: p.Resident, Streamed: p.Streamed, Stock: stockNote(lists.Lookup(p.ID))}
-		for _, c := range p.Chain {
-			out.PulledInBy = append(out.PulledInBy, c.String())
+	for _, r := range z.reports {
+		lists, _, _ := ignoreLists(z.root, name, r.Zone) // a map without a readable zone file still gets its chains
+		for _, p := range r.Find(asset, typ) {
+			out := packedOut{Asset: p.String(), Resident: p.Resident, Streamed: p.Streamed, Stock: stockNote(lists.Lookup(p.ID))}
+			for _, c := range p.Chain {
+				out.PulledInBy = append(out.PulledInBy, c.String())
+			}
+			res.Packed = append(res.Packed, out)
 		}
-		res.Packed = append(res.Packed, out)
 	}
 	if len(res.Packed) == 0 {
 		res.NotPacked = fmt.Sprintf("%s is not in %s's last link: nothing zoned references it, or the link failed before packing it", asset, name)
-		res.Similar = similarNames(z.report, asset)
+		res.Similar = similarNames(z.assets(), asset)
 	}
 	return res, nil
 }
 
 // similarNames suggests packed assets whose name contains the query.
-func similarNames(r *zone.Report, q string) []string {
+func similarNames(packed []zone.Packed, q string) []string {
 	q = strings.ToLower(q)
 	seen := map[string]bool{}
 	var out []string
-	for _, p := range r.Assets {
+	for _, p := range packed {
 		s := p.String()
 		if strings.Contains(strings.ToLower(p.Name), q) && !seen[s] {
 			seen[s] = true
@@ -193,16 +240,16 @@ func zoneContents(toolsPath, name, line string) (*zoneContentsResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := z.report
 	res := &zoneContentsResult{Map: name, zoneStatus: z.status}
 	if line == "" {
-		res.Assets, res.Resident, res.Streamed = totals(r.Assets)
-		res.Lines, res.More = lineSummary(r.Assets)
-		res.Upload = upload(r.OutDir())
+		all := z.assets()
+		res.Assets, res.Resident, res.Streamed = totals(all)
+		res.Lines, res.More = lineSummary(all)
+		res.Upload = upload(z.reports[0].OutDir())
 		return res, nil
 	}
 	ref := parseRef(line)
-	under := r.Under(ref)
+	under := z.under(ref)
 	if len(under) == 0 {
 		return nil, fmt.Errorf("nothing in %s's last link comes from %q (try the asset name alone, or a .zpkg name)", name, line)
 	}

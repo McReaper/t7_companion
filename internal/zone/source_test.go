@@ -44,8 +44,31 @@ func TestInherit(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v (includes followed once, even when circular)", got, want)
 	}
-	if found, err := ZoneFile(root, "zm_x"); err != nil || found != zf {
+	if found, err := ZoneFile(root, "zm_x", "zm_x"); err != nil || found != zf {
 		t.Errorf("ZoneFile = %q, %v", found, err)
+	}
+}
+
+// A map links one zone of its name, a mod each core_mod, mp_mod, cp_mod and
+// zm_mod it has a .zone for, in the order the Launcher links them.
+func TestZones(t *testing.T) {
+	root, _ := fakeRoot(t)
+	dir := filepath.Join(root, "mods", "my_mod", "zone_source")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, z := range []string{"zm_mod", "core_mod", "my_mod"} { // the linker never builds a my_mod.zone
+		if err := os.WriteFile(filepath.Join(dir, z+".zone"), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, want := range map[string][]string{"zm_x": {"zm_x"}, "my_mod": {"core_mod", "zm_mod"}, "zm_none": {"zm_none"}} {
+		if got := Zones(root, name); !reflect.DeepEqual(got, want) {
+			t.Errorf("Zones(%s) = %q, want %q", name, got, want)
+		}
+	}
+	if got, err := ZoneFile(root, "my_mod", "zm_mod"); err != nil || got != filepath.Join(dir, "zm_mod.zone") {
+		t.Errorf("ZoneFile = %q, %v", got, err)
 	}
 }
 

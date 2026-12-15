@@ -86,8 +86,8 @@ func matches(r, want asset.ID) bool {
 	return strings.EqualFold(r.Name, want.Name) && (want.Type == "" || strings.EqualFold(r.Type, want.Type))
 }
 
-// ReportDir is where the linker writes a zone's reports: usermaps/<name> for a
-// map, mods/<name> for a mod.
+// ReportDir is where the linker writes the reports of a map's or mod's Zones:
+// under usermaps/<name> for a map, mods/<name> for a mod.
 func ReportDir(root, name string) (string, error) {
 	var tried []string
 	for _, t := range install.Either(root, name) {

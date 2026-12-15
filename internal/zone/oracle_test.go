@@ -25,7 +25,7 @@ func TestInheritMatchesLinker(t *testing.T) {
 		if !ok {
 			continue
 		}
-		zf, err := ZoneFile(root, name)
+		zf, err := ZoneFile(root, name, name)
 		if err != nil {
 			continue
 		}
