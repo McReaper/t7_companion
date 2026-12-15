@@ -409,20 +409,11 @@ func setOf(list []string) map[string]bool {
 	return set
 }
 
-// unfinished names the .deps a link left unfinished: the linker writes a
-// zone's .deps.partial as it goes and its .deps once that zone is done, so a
-// .deps.partial written by this link and not followed by its .deps is a link
-// that stopped there, and a fatal error writes no errorlog.
+// unfinished names the .deps a target's link left unfinished.
 func (w *RecordWatcher) unfinished(target string, since time.Time) []string {
-	parts, _ := filepath.Glob(filepath.Join(target, "zone_source", "*", "assetinfo", "*.deps.partial"))
-	var cut []string
-	for _, p := range parts {
-		m := fileMTime(p)
-		done := strings.TrimSuffix(p, ".partial")
-		if m.Before(since.Add(-2*time.Second)) || !fileMTime(done).Before(m) {
-			continue
-		}
-		cut = append(cut, w.rel(done))
+	cut := unfinishedDeps(filepath.Join(target, "zone_source"), since)
+	for i, p := range cut {
+		cut[i] = w.rel(p)
 	}
 	return cut
 }

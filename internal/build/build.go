@@ -39,6 +39,7 @@ type StageResult struct {
 	Warnings []string `json:"warnings,omitempty"` // compile: cod2map's WARNING lines and .errlog; link: every ^3 entry of the errorlogs it wrote
 	Missing  []string `json:"missing,omitempty"`  // link: looked up, found in no GDT, linked without
 	output   string   // what the tool printed
+	timedOut bool     // the tool was stopped at its timeout
 }
 
 // Report is a build's result: OK, or the stage that failed.
@@ -268,6 +269,7 @@ func runStage(label, dir, exe string, timeout time.Duration, verbose bool, stdou
 	switch {
 	case ctx.Err() == context.DeadlineExceeded:
 		sr.OK = false
+		sr.timedOut = true
 		sr.Errors = []string{fmt.Sprintf("timed out after %s", timeout)}
 	case err != nil:
 		sr.OK = false
