@@ -52,10 +52,16 @@ if (-not $Force -and (Test-Path $exe) -and ((Test-Path $db) -or (Test-Path $dbZi
 }
 
 # curl.exe is a native command: a failed download sets $LASTEXITCODE, it doesn't throw.
+# It writes to a .part, so a download cut short never passes for the file: a
+# t7kb.db.zip in place is whole.
 function Get-Release([string]$name, [string]$out) {
     Write-Host "  downloading $name ..."
-    curl.exe -L --fail --progress-bar -o $out "$base/$name"
-    if ($LASTEXITCODE -ne 0) { throw "downloading $name failed (curl exit $LASTEXITCODE)" }
+    curl.exe -L --fail --progress-bar -o "$out.part" "$base/$name"
+    if ($LASTEXITCODE -ne 0) {
+        Remove-Item "$out.part" -Force -ErrorAction SilentlyContinue
+        throw "downloading $name failed (curl exit $LASTEXITCODE)"
+    }
+    Move-Item "$out.part" $out -Force
 }
 
 $updating = Test-Path $db
