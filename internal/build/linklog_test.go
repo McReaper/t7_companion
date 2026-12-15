@@ -56,7 +56,7 @@ func TestReadLinkLogs(t *testing.T) {
 	}
 	writeLog(t, zs, "japanese/assetinfo/ja_zm_x.errorlog", "return 1000\n^3a japanese warning\n", 0)
 	writeLog(t, zs, "english/assetinfo/en_zm_x.errorlog", "return 1001000\n^1an old error\n", time.Hour)
-	log, ok := readLinkLogs(zs, time.Now())
+	log, ok := readLinkLogs(zs, "zm_x", time.Now())
 	if !ok {
 		t.Fatal("no errorlog read")
 	}
@@ -77,15 +77,18 @@ func TestReadLinkLogs(t *testing.T) {
 	if !reflect.DeepEqual(log, want) {
 		t.Errorf("got  %#v\nwant %#v", log, want)
 	}
-	if _, ok := readLinkLogs(t.TempDir(), time.Now()); ok {
+	if _, ok := readLinkLogs(t.TempDir(), "zm_x", time.Now()); ok {
 		t.Error("no errorlog, no record")
 	}
 	only := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(only, "all", "assetinfo", "zm_x.errorlog"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := readLinkLogs(only, time.Now()); ok {
+	if _, ok := readLinkLogs(only, "zm_x", time.Now()); ok {
 		t.Error("an errorlog that can't be read is no record")
+	}
+	if log, ok := readLinkLogs(zs, "ZM_X", time.Now()); !ok || len(log.files) != 2 {
+		t.Errorf("Windows ignores a file name's case: %q", log.files)
 	}
 }
 
@@ -103,7 +106,7 @@ func TestReadLinkLogsAge(t *testing.T) {
 		if err := os.Chtimes(filepath.Join(zs, "all", "assetinfo", "zm_x.errorlog"), at, at); err != nil {
 			t.Fatal(err)
 		}
-		if _, ok := readLinkLogs(zs, start); ok != c.fresh {
+		if _, ok := readLinkLogs(zs, "zm_x", start); ok != c.fresh {
 			t.Errorf("an errorlog %v older than the link: read %v", c.age, ok)
 		}
 	}
@@ -133,30 +136,30 @@ func TestApplyLinkLog(t *testing.T) {
 	start := time.Now()
 	writeLog(t, zs, "all/assetinfo/zm_x.errorlog", "return 1000\n^3a warning\n", 0)
 	sr := StageResult{Name: "link", Errors: []string{"exit status 1000"}}
-	applyLinkLog(&sr, zs, "zm_mod: ", start)
+	applyLinkLog(&sr, zs, "zm_x", "zm_mod: ", start)
 	if !sr.OK || sr.Errors != nil || !reflect.DeepEqual(sr.Warnings, []string{"zm_mod: a warning"}) ||
 		sr.Note != "zm_mod: the linker returned 1000 for warnings only: the fastfile is built" {
 		t.Errorf("warnings only: %+v", sr)
 	}
 	ok := StageResult{Name: "link", OK: true, Note: "kept"}
-	applyLinkLog(&ok, zs, "", start)
+	applyLinkLog(&ok, zs, "zm_x", "", start)
 	if !ok.OK || ok.Note != "kept" || len(ok.Warnings) != 1 {
 		t.Errorf("a link that exited 0 keeps its note: %+v", ok)
 	}
 	writeLog(t, zs, "all/assetinfo/zm_x.errorlog", "return 1001000\n^1an error\n^3a warning\n", 0)
 	failed := StageResult{Name: "link", Errors: []string{"UNRECOVERABLE ERROR:"}}
-	applyLinkLog(&failed, zs, "", start)
+	applyLinkLog(&failed, zs, "zm_x", "", start)
 	if failed.OK || !reflect.DeepEqual(failed.Errors, []string{"an error"}) || len(failed.Warnings) != 1 {
 		t.Errorf("errors replace the console's: %+v", failed)
 	}
 	writeLog(t, zs, "all/assetinfo/core_mod.errorlog", "return 1000\n^3a warning\n", 0)
 	stopped := StageResult{Name: "link", Errors: []string{cancelled}, ended: true}
-	applyLinkLog(&stopped, zs, "", start)
+	applyLinkLog(&stopped, zs, "zm_x", "", start)
 	if stopped.OK || !reflect.DeepEqual(stopped.Errors, []string{cancelled}) || stopped.Warnings != nil {
 		t.Errorf("the zone linked before says nothing of a cancelled one: %+v", stopped)
 	}
 	none := StageResult{Name: "link", Errors: []string{"exit status 1"}}
-	applyLinkLog(&none, t.TempDir(), "", start)
+	applyLinkLog(&none, t.TempDir(), "zm_x", "", start)
 	if none.OK || len(none.Errors) != 1 {
 		t.Errorf("no errorlog leaves the result as it is: %+v", none)
 	}
@@ -233,5 +236,42 @@ func TestModLinkErrorsFromTheErrorlog(t *testing.T) {
 	link := rep.Stages[len(rep.Stages)-1]
 	if rep.OK || !reflect.DeepEqual(link.Errors, []string{"zm_mod: first", "zm_mod: second"}) {
 		t.Errorf("%+v", link)
+	}
+}
+
+// A mod's zones link one after the other, so the log of the zone before is as
+// fresh as the next link: a zone whose linker crashed fails with the console's
+// error, whatever warnings the zone before had, and those stay that zone's.
+func TestAModZoneIsJudgedByItsOwnErrorlog(t *testing.T) {
+	t.Setenv("TA_TOOLS_PATH", "")
+	t.Setenv("TA_GAME_PATH", "")
+	for _, crash := range []bool{true, false} {
+		root := fakeTools(t)
+		zoneSource := filepath.Join(root, "mods", "zm_test", "zone_source")
+		writeLog(t, zoneSource, "core_mod.zone", "", 0)
+		writeLog(t, zoneSource, "zm_mod.zone", "", 0)
+		(&fakePipeline{root: root}).install(t)
+		stageRunner = func(_ context.Context, label, _, _ string, _ time.Duration, _ bool, _ io.Writer, args ...string) StageResult {
+			if args[len(args)-1] == "core_mod" { // the linker exits non-zero on a warning
+				writeLog(t, zoneSource, "all/assetinfo/core_mod.errorlog", "return 1000\n^3a warning\n", 0)
+				return StageResult{Name: label, Errors: []string{"exit status 1000"}}
+			}
+			if crash {
+				return StageResult{Name: label, Errors: []string{"exit status 1"}}
+			}
+			return StageResult{Name: label, OK: true}
+		}
+		rep, err := Run(&Options{ToolsPath: root, Stages: "link", Light: "medium", Language: "english", SkipGDT: true, Mod: true}, "zm_test", io.Discard)
+		if err != nil {
+			t.Fatal(err)
+		}
+		link := rep.Stages[len(rep.Stages)-1]
+		var want []string
+		if crash {
+			want = []string{"zm_mod: exit status 1"}
+		}
+		if rep.OK == crash || !reflect.DeepEqual(link.Errors, want) || !reflect.DeepEqual(link.Warnings, []string{"core_mod: a warning"}) {
+			t.Errorf("crash=%v: ok=%v, %+v", crash, rep.OK, link)
+		}
 	}
 }

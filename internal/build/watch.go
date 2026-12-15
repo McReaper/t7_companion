@@ -207,7 +207,7 @@ func (w *RecordWatcher) sayLink(target string, since time.Time) {
 		prev = &lastLink{}
 	}
 	name := w.rel(target)
-	log, _ := readLinkLogs(install.At(target).ZoneSource(), since)
+	log, _ := readLinkLogs(install.At(target).ZoneSource(), "", since)
 	for i, s := range log.errors {
 		log.errors[i] = w.short(s)
 	}
@@ -331,7 +331,7 @@ func (w *RecordWatcher) lastOnDisk() map[string]*lastLink {
 	for _, zoneSource := range install.Glob(w.Root, "zone_source") {
 		target := filepath.Dir(zoneSource)
 		since := lastLinked(zoneSource)
-		log, _ := readLinkLogs(zoneSource, since)
+		log, _ := readLinkLogs(zoneSource, "", since)
 		for i, s := range log.warnings {
 			log.warnings[i] = w.short(s)
 		}
