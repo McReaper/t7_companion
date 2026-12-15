@@ -133,9 +133,10 @@ func (w *Workspace) refresh() {
 		w.idx.restat(w.Root)
 	}
 	if doWalk {
+		before := w.idx.entries()
 		go func() {
 			if fresh, err := loadIndex(w.Root); err == nil {
-				w.idx.replace(fresh)
+				w.idx.replace(fresh, before)
 			}
 			w.refreshMu.Lock()
 			w.walkRunning = false
