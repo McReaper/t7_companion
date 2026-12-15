@@ -53,8 +53,44 @@ func TestEnsureDBUnpacksAMissingDB(t *testing.T) {
 	if got := readFile(t, path); got != "new db" {
 		t.Errorf("db = %q, want the zip's entry", got)
 	}
-	if _, err := os.Stat(path + ".tmp"); err == nil {
-		t.Error("the .tmp the unpack wrote through is left behind")
+	if left := tempsOf(path); len(left) != 0 {
+		t.Errorf("the .tmp the unpack wrote through is left behind: %v", left)
+	}
+}
+
+// tempsOf are the unpacks' temp files beside the database.
+func tempsOf(path string) []string {
+	left, _ := filepath.Glob(path + "*.tmp")
+	return left
+}
+
+// Sessions restarted together after an update each find the database missing
+// and unpack it at once: every one gets it whole. What an unpack cut by a crash
+// left goes, the name earlier versions gave it included.
+func TestUnpackDBByManyServersAtOnce(t *testing.T) {
+	path := dbPath(t)
+	content := strings.Repeat("t7kb", 1<<20)
+	writeDBZip(t, path, content)
+	for _, old := range []string{".tmp", ".123.tmp"} {
+		if err := os.WriteFile(path+old, []byte("half"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	errs := make(chan error)
+	const servers = 8
+	for range servers {
+		go func() { errs <- unpackDB(path+".zip", path) }()
+	}
+	for range servers {
+		if err := <-errs; err != nil {
+			t.Error(err)
+		}
+	}
+	if got := readFile(t, path); got != content {
+		t.Errorf("the database has %d bytes, want the zip's %d", len(got), len(content))
+	}
+	if left := tempsOf(path); len(left) != 0 {
+		t.Errorf("temp files left: %v", left)
 	}
 }
 
