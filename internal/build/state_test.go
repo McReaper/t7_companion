@@ -230,3 +230,29 @@ func TestStatePathIsPerInstallAndTarget(t *testing.T) {
 		t.Errorf("one file per install and target, whatever the case: %s %s %s %s", a, b, c, d)
 	}
 }
+
+// Sessions that start one target at once: one build runs, the others are
+// told one does.
+func TestOneClaimOfATargetAtATime(t *testing.T) {
+	root, _ := stateFixture(t, nil)
+	o := &Options{ToolsPath: root, Stages: "link", Light: "medium"}
+	errs := make(chan error)
+	const sessions = 8
+	for range sessions {
+		go func() {
+			_, err := Start(o, "zm_x", func(string) (int, error) { return 0, nil })
+			errs <- err
+		}()
+	}
+	started := 0
+	for range sessions {
+		if err := <-errs; err == nil {
+			started++
+		} else if !strings.Contains(err.Error(), "runs already") {
+			t.Error(err)
+		}
+	}
+	if started != 1 {
+		t.Errorf("%d builds of one target started", started)
+	}
+}

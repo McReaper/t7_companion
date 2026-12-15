@@ -51,8 +51,8 @@ func TestCancelEndsTheBuildThatRuns(t *testing.T) {
 		t.Errorf("no stage runs after the cancelled one: %q", f.calls)
 	}
 	path, _ := statePath(root, false, "zm_test")
-	if left, _ := filepath.Glob(path + ".*"); len(left) != 0 {
-		t.Errorf("it leaves nothing beside the state: %q", left)
+	if _, err := os.Stat(cancelMark(path)); err == nil {
+		t.Error("what asked it to end stays beside the state")
 	}
 	if _, err := Cancel(o, "zm_test"); err == nil || !strings.Contains(err.Error(), "no build of zm_test runs") {
 		t.Errorf("the build has ended: %v", err)

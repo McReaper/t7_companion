@@ -81,11 +81,12 @@
 // sharing the others' memory: the build's own, the MCP server answering
 // status, and the watch. It outlives the build, so its verdict stays readable,
 // and it holds the target: a build of a target whose state is neither done
-// nor lost is refused. Start writes it as starting (pid 0) and the spawned
-// process writes its own pid at once; a state whose process ended, or still
-// without a pid after startGrace, is lost, and its target free again: a
-// process of that pid that started after the build could is another program's.
-// A state that can't be parsed counts as none. Cancel
+// nor lost is refused, under a lock file beside the state, so two sessions
+// starting a target at once can't both have it. Start writes it as starting
+// (pid 0) and the spawned process writes its own pid at once; a state whose
+// process ended, or still without a pid after startGrace, is lost, and its
+// target free again: a process of that pid that started after the build could
+// is another program's. A state that can't be parsed counts as none. Cancel
 // asks through a file beside the state, which the build's process looks for:
 // it ends the tool it runs itself, so what a stage settles after a failure
 // (the .xpak files set aside) is settled, and no pid read from a file is ever
