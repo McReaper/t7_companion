@@ -24,8 +24,9 @@ type vecIndex struct {
 }
 
 // loadVecIndex reads the embeddings table once. It returns nil when the table
-// is absent or mixes dimensions: the scan's per-chunk dimension check then
-// stays the one rule.
+// is absent or mixes dimensions, so the scan's per-chunk dimension check stays
+// the one rule, and when the read fails: half an index would miss documents
+// the scan finds.
 func loadVecIndex(ctx context.Context, db *sql.DB) (*vecIndex, error) {
 	var n int
 	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM embeddings`).Scan(&n); err != nil {
@@ -65,7 +66,10 @@ func loadVecIndex(ctx context.Context, db *sql.DB) (*vecIndex, error) {
 		ix.rowid = append(ix.rowid, rowid)
 		ix.doc = append(ix.doc, d)
 	}
-	return ix, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return ix, nil
 }
 
 // best scores every chunk on every CPU, then keeps each document's best chunk
