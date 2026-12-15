@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/McReaper/t7_companion/internal/atomicfile"
 	"github.com/McReaper/t7_companion/internal/format/xmodelbin"
 )
 
@@ -87,8 +88,7 @@ func (m *modelMats) save(root string) {
 	if gob.NewEncoder(&b).Encode(&disk) != nil || os.MkdirAll(filepath.Dir(path), 0o755) != nil {
 		return
 	}
-	tmp := path + ".tmp"
-	if os.WriteFile(tmp, b.Bytes(), 0o644) == nil && os.Rename(tmp, path) == nil {
+	if atomicfile.Write(path, b.Bytes()) == nil {
 		m.dirty = false
 	}
 }
