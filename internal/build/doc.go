@@ -29,7 +29,10 @@
 // The linker exits non-zero on warnings too, so its exit code is not the
 // verdict: every errorlog the link wrote is (zone_source/*/assetinfo, one per
 // language pass; linklog.go). An error (^1) fails the stage; warnings (^3) are
-// listed, and a link with only warnings built its fastfile. After a link that
+// listed, and a link with only warnings built its fastfile. The linker writes a
+// zone's neutral errorlog last, after its language pass, so a link that crashed
+// wrote none; a mod's zones link one after the other, each judged on its own
+// logs, never the zone's before. After a link that
 // built, the stage lists what the linker looked up and found in no GDT, read
 // from the zone's .deps (zone.MissingLookups): it links on without it and logs
 // nothing. A mod links each of core_mod, mp_mod, cp_mod and zm_mod present, in

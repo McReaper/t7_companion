@@ -37,7 +37,7 @@ func (p *buildPlan) linkTarget() StageResult {
 	start := time.Now()
 	sr := p.link("-modsource", p.name)
 	zoneSource := p.target.ZoneSource()
-	applyLinkLog(&sr, zoneSource, "", start)
+	applyLinkLog(&sr, zoneSource, p.name, "", start)
 	if sr.OK {
 		sr.Missing = missingAfter(p.game, p.target.AssetInfo(), p.name, start)
 	}
@@ -66,7 +66,7 @@ func (p *buildPlan) linkMod() StageResult {
 		}
 		start := time.Now()
 		sr := p.link("-fs_game", p.name, "-modsource", z)
-		applyLinkLog(&sr, zoneSource, z+": ", start)
+		applyLinkLog(&sr, zoneSource, z, z+": ", start)
 		total.Seconds = round1(total.Seconds + sr.Seconds)
 		total.Warnings = append(total.Warnings, sr.Warnings...)
 		if !sr.OK {

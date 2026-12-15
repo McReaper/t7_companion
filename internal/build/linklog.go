@@ -20,16 +20,16 @@ type linkLog struct {
 	files                   []string // the errorlogs read, relative to zone_source
 }
 
-// readLinkLogs reads every errorlog this link wrote under zoneSource
+// readLinkLogs reads every errorlog the link of zone wrote under zoneSource
 // (<zone>/zone_source): all/assetinfo/<zone>.errorlog for the
 // language-neutral pass and <language>/assetinfo/<prefix>_<zone>.errorlog for
 // each language. One counts when it is no more than 2 s older than since; ok
-// is false when there is none.
-func readLinkLogs(zoneSource string, since time.Time) (log linkLog, ok bool) {
+// is false when there is none. An empty zone reads every zone's.
+func readLinkLogs(zoneSource, zone string, since time.Time) (log linkLog, ok bool) {
 	paths, _ := filepath.Glob(filepath.Join(zoneSource, "*", "assetinfo", "*.errorlog")) // sorted
 	seen := map[string]bool{}
 	for _, p := range paths {
-		if fileMTime(p).Before(since.Add(-2 * time.Second)) {
+		if !strings.HasSuffix(strings.ToLower(p), strings.ToLower(zone+".errorlog")) || fileMTime(p).Before(since.Add(-2*time.Second)) {
 			continue
 		}
 		b, err := os.ReadFile(p)
@@ -111,9 +111,9 @@ func capped(list []string, files []string) []string {
 // applyLinkLog puts what the link's errorlogs say into its stage result: the
 // linker exits non-zero on warnings too, so a link whose errorlogs hold no
 // error built its fastfile. prefix names a mod's zone. A linker t7kb ended wrote
-// none: the errorlog there is an earlier zone's.
-func applyLinkLog(sr *StageResult, zoneSource, prefix string, since time.Time) {
-	log, ok := readLinkLogs(zoneSource, since)
+// none: one there is an earlier link's.
+func applyLinkLog(sr *StageResult, zoneSource, zone, prefix string, since time.Time) {
+	log, ok := readLinkLogs(zoneSource, zone, since)
 	if !ok || sr.ended {
 		return
 	}
