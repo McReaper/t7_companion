@@ -82,6 +82,21 @@ jobs:
       - name: Test the CI scripts
         run: python -m unittest discover -s .github/scripts -p 'test_*.py'
 
+  # The plugin's manifests, and the tests of its Claude Code mod
+  # (plugin/hooks/register.test.tsx): neither needs a login. Claude Code is
+  # pinned, as the mod API the tests run on moves with it: bump it to the
+  # version the plugin was last tested on.
+  plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code@2.1.347
+      - name: Validate the plugin
+        run: claude plugin validate plugin
+      - name: Plugin tests
+        run: claude plugin test plugin
+
   # The installer on Windows PowerShell, what users run, its downloads faked.
   install:
     runs-on: windows-latest
