@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"time"
 
@@ -96,12 +95,5 @@ func spawnBuild(state string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	c := exec.Command(exe, "build", "--resume", state)
-	process.Detach(c)
-	if err := c.Start(); err != nil {
-		return 0, err
-	}
-	pid := c.Process.Pid
-	_ = c.Process.Release()
-	return pid, nil
+	return process.StartDetached(exe, "build", "--resume", state)
 }

@@ -17,6 +17,15 @@ func Alive(pid int, _ time.Time) bool {
 	return pid > 0 && syscall.Kill(pid, 0) == nil
 }
 
-// Detach makes a command run on its own, in a session of its own, so it
-// outlives the starting process.
-func Detach(c *exec.Cmd) { c.SysProcAttr = &syscall.SysProcAttr{Setsid: true} }
+// StartDetached starts exe in a session of its own, so it outlives the
+// starting process, and returns its pid.
+func StartDetached(exe string, args ...string) (int, error) {
+	c := exec.Command(exe, args...)
+	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := c.Start(); err != nil {
+		return 0, err
+	}
+	pid := c.Process.Pid
+	_ = c.Process.Release()
+	return pid, nil
+}
