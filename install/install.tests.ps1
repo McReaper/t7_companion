@@ -13,7 +13,7 @@ $env:TEMP = $root # install.ps1 stages the bundle there
 
 # The mocks run inside install.ps1, whose variables would shadow the test's:
 # everything they read is in this global.
-$global:Release = @{ downloads = @(); digest = $null; apiFails = $false; tag = "v4.3.0" }
+$global:Release = @{ downloads = @(); digest = $null; apiFails = $false; cut = ""; tag = "v4.3.0" }
 New-Item -ItemType Directory -Force -Path "$root\bundle" | Out-Null
 Set-Content "$root\bundle\t7kb.exe" "binary"
 Compress-Archive -Path "$root\bundle\*" -DestinationPath "$root\t7kb_windows_amd64.zip"
@@ -27,6 +27,11 @@ function curl.exe {
     $out = $args[[array]::IndexOf($args, "-o") + 1]
     $name = Split-Path -Leaf $args[-1]
     $global:Release.downloads += $name
+    if ($name -eq $global:Release.cut) {
+        Set-Content $out "half of $name" -NoNewline
+        $global:LASTEXITCODE = 18 # what curl exits with on a partial file
+        return
+    }
     $from = if ($name -eq "t7kb.db.zip") { $global:Release.new } else { $global:Release.bundle }
     Copy-Item $from $out -Force
     $global:LASTEXITCODE = 0
@@ -91,6 +96,19 @@ $cases = [ordered]@{
         Assert ((Get-Content "$dir\t7kb.db.zip" -Raw) -eq "database new") "t7kb.db.zip isn't the release's"
         Assert ($out -match "t7kb installed") "printed: $out"
         Assert ((Get-Content "$dir\release.txt" -Raw).Trim() -eq "v4.3.0") "the install didn't stamp its release"
+    }
+    "a first install cut in the database's download is finished by the next run" = {
+        $global:Release.digest = Get-Digest $global:Release.new
+        $dir = Join-Path $root "cut"
+        $global:Release.cut = "t7kb.db.zip"
+        $failure = ""
+        try { Invoke-Install $dir | Out-Null } catch { $failure = "$_" } finally { $global:Release.cut = "" }
+        Assert ($failure -match "downloading t7kb.db.zip failed \(curl exit 18\)") "the cut download said: $failure"
+        Assert (-not (Get-ChildItem $dir -Filter "t7kb.db*")) "half a database stayed"
+        $out = Invoke-Install $dir
+        Assert-Downloads "t7kb_windows_amd64.zip,t7kb.db.zip"
+        Assert ((Get-Content "$dir\t7kb.db.zip" -Raw) -eq "database new") "t7kb.db.zip isn't the release's"
+        Assert ($out -match "t7kb installed") "printed: $out"
     }
     "an update keeps the database when its zip is the release's" = {
         $global:Release.digest = Get-Digest $global:Release.new
