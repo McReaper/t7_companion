@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -131,6 +132,42 @@ func TestFreshXpakAfterAnInterruptedLink(t *testing.T) {
 	want := map[string]string{"zm_x.xpak": "new", "en_zm_x.xpak": "en-current"}
 	if got := zoneFiles(t, zone); !sameFiles(got, want) {
 		t.Errorf("zone/: %v, want %v", got, want)
+	}
+}
+
+// A link without fresh_xpak settles them too: what one that never finished left
+// aside would otherwise upload with zone/.
+func TestEveryLinkSettlesWhatAnInterruptedOneLeftAside(t *testing.T) {
+	before := map[string]string{"zm_x.xpak" + asideSuffix: "orphan", "en_zm_x.xpak": "en-current", "en_zm_x.xpak" + asideSuffix: "en-stale"}
+	zone, o := xpakLink(t, "usermaps", before, map[string]string{"zm_x.xpak": "appended"}, true)
+	o.FreshXpak = false
+	if _, err := Run(&o, "zm_x", io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"zm_x.xpak": "appended", "en_zm_x.xpak": "en-current"}
+	if got := zoneFiles(t, zone); !sameFiles(got, want) {
+		t.Errorf("zone/: %v, want %v", got, want)
+	}
+}
+
+// A file set aside that can't go back (the game holds the folder) stops the
+// link: its fastfile reads it, and a link would append to a new one.
+func TestALinkStopsWhenWhatWasLeftAsideCantGoBack(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("a folder's write permission blocks a rename only on Unix, and not for root")
+	}
+	zone, o := xpakLink(t, "usermaps", map[string]string{"zm_x.xpak" + asideSuffix: "orphan"}, map[string]string{"zm_x.xpak": "new"}, true)
+	o.FreshXpak = false
+	if err := os.Chmod(zone, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(zone, 0o755) })
+	rep, err := Run(&o, "zm_x", io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.OK || len(rep.Stages[0].Errors) == 0 || !strings.Contains(rep.Stages[0].Errors[0], "can't put back zm_x.xpak") {
+		t.Errorf("report: %+v", rep)
 	}
 }
 

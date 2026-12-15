@@ -20,20 +20,26 @@ type xpakAside struct {
 	sizes map[string]int64 // file name -> its size before the link
 }
 
-// setXpaksAside moves every .xpak in dir aside, after putting back any a link
-// that never finished left aside and didn't replace (one it did replace is
-// overwritten by setting the new file aside).
-func setXpaksAside(dir string) (*xpakAside, error) {
+// settleLeftAside settles what a link that never finished left aside in dir,
+// before every link, fresh or not, or it would upload with zone/: a file it
+// didn't replace goes back, as its fastfile reads it; one it replaced goes.
+func settleLeftAside(dir string) error {
 	left, _ := filepath.Glob(filepath.Join(dir, "*.xpak"+asideSuffix))
 	for _, p := range left {
 		base := strings.TrimSuffix(p, asideSuffix)
 		if _, err := os.Stat(base); err == nil {
+			_ = os.Remove(p) // read by nothing: the next link tries again
 			continue
 		}
 		if err := os.Rename(p, base); err != nil {
-			return nil, err
+			return fmt.Errorf("can't put back %s, which a link that never finished set aside (is the game running?): %w", filepath.Base(base), err)
 		}
 	}
+	return nil
+}
+
+// setXpaksAside moves every .xpak in dir aside.
+func setXpaksAside(dir string) (*xpakAside, error) {
 	a := &xpakAside{dir: dir, sizes: map[string]int64{}}
 	paths, _ := filepath.Glob(filepath.Join(dir, "*.xpak"))
 	for _, p := range paths {
