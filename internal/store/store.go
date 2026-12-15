@@ -48,9 +48,8 @@ const titleWeight = 10.0
 type Store struct {
 	db *sql.DB
 
-	srcOnce sync.Once // sources(): the distinct sources, read once
-	srcList []string
-	srcErr  error
+	srcMu   sync.Mutex // guards srcList
+	srcList []string   // sources(): the distinct sources, once a read worked
 
 	vecOn     bool       // EnableVectorIndex: score an in-memory copy of the vectors
 	vecMu     sync.Mutex // guards vecIx and vecLoaded
