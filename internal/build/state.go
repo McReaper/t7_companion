@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/McReaper/t7_companion/internal/atomicfile"
 )
 
 // State is a build t7kb runs, as the process running it writes it at each
@@ -80,9 +82,7 @@ func readState(path string) (s State, ok bool, err error) {
 	return s, true, nil
 }
 
-// writeState replaces the state whole, so a reader never sees half of it; a
-// reader holding the file open makes the rename fail on Windows, so it tries
-// again.
+// writeState replaces the state whole, so a reader never sees half of it.
 func writeState(path string, s State) error {
 	b, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
@@ -91,17 +91,7 @@ func writeState(path string, s State) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
-		return err
-	}
-	for i := 0; ; i++ {
-		err = os.Rename(tmp, path)
-		if err == nil || i == 20 {
-			return err
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
+	return atomicfile.Write(path, b)
 }
 
 // claim checks no other build of the target runs, and writes its state as

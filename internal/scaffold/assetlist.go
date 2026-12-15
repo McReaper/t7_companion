@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"os"
 	"strings"
+
+	"github.com/McReaper/t7_companion/internal/atomicfile"
 )
 
 // assetlistDir holds the stock assetlists every map and mod of the install
@@ -85,16 +87,8 @@ func applyAssetlist(destPath string, edit AssetlistEdit) (func(), error) {
 		}
 		out.Write(line)
 	}
-	if err := writeAtomic(destPath, out.Bytes()); err != nil {
+	if err := atomicfile.Write(destPath, out.Bytes()); err != nil {
 		return nil, err
 	}
-	return func() { _ = writeAtomic(destPath, orig) }, nil
-}
-
-func writeAtomic(path string, b []byte) error {
-	tmp := path + ".t7kb.tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return func() { _ = atomicfile.Write(destPath, orig) }, nil
 }

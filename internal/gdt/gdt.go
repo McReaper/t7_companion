@@ -1,12 +1,13 @@
 package gdt
 
 import (
-	"bufio"
 	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/McReaper/t7_companion/internal/atomicfile"
 )
 
 // Field is one "key" "value" line; Value keeps the file's escaped form.
@@ -419,33 +420,11 @@ func (f *File) Save() error {
 		return err
 	}
 	if old, err := os.ReadFile(f.Path); err == nil {
-		if err := writeAtomic(f.Path+".bak", old); err != nil {
+		if err := atomicfile.Write(f.Path+".bak", old); err != nil {
 			return fmt.Errorf("backup: %w", err)
 		}
 	}
-	return writeAtomic(f.Path, out)
-}
-
-func writeAtomic(path string, data []byte) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".t7kb-gdt-*")
-	if err != nil {
-		return err
-	}
-	w := bufio.NewWriter(tmp)
-	_, werr := w.Write(data)
-	if ferr := w.Flush(); werr == nil {
-		werr = ferr
-	}
-	if cerr := tmp.Close(); werr == nil {
-		werr = cerr
-	}
-	if werr == nil {
-		werr = os.Rename(tmp.Name(), path) // fails on Windows if another program holds the file
-	}
-	if werr != nil {
-		os.Remove(tmp.Name())
-	}
-	return werr
+	return atomicfile.Write(f.Path, out)
 }
 
 // The replacers are built once: Unquote runs for every field the tools read.

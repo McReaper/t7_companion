@@ -14,6 +14,8 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+
+	"github.com/McReaper/t7_companion/internal/atomicfile"
 )
 
 // The asset index maps every asset name to where it is defined, like the
@@ -104,9 +106,7 @@ func writeIndexCache(cache string, disk indexDisk) {
 	if gob.NewEncoder(&b).Encode(disk) != nil || os.MkdirAll(filepath.Dir(cache), 0o755) != nil {
 		return
 	}
-	tmp := fmt.Sprintf("%s.%d.tmp", cache, os.Getpid())
-	if os.WriteFile(tmp, b.Bytes(), 0o644) != nil || os.Rename(tmp, cache) != nil {
-		_ = os.Remove(tmp)
+	if atomicfile.Write(cache, b.Bytes()) != nil {
 		return
 	}
 	_ = os.Remove(strings.TrimSuffix(cache, ".gob") + ".json") // the version-1 cache, if any
