@@ -36,7 +36,8 @@
 // that order, as the Launcher does. With FreshXpak the link sets the target's
 // .xpak files aside so the linker writes them from scratch (it only ever
 // appends), then keeps the new ones, or puts the old ones back after a failed
-// link (xpak.go). Its language, unless asked for, is the game's own, read from
+// link (xpak.go); every link first settles what one that never finished left
+// aside, or it would upload with zone/. Its language, unless asked for, is the game's own, read from
 // its install (language.go: localization.txt's first line, which the game
 // reads at startup, else Steam's manifest), else english: the game loads a
 // map's <language>_<map>.ff in its own language and stops on a fatal error
