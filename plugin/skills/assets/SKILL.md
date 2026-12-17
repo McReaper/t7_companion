@@ -1,25 +1,21 @@
 ---
 name: assets
-description: How to port a model, material or rig into Black Ops 3 and author or check its GDT (by hand or via gdt_* tools, images from textures too) — picking a ripper (Saluki, Kobra, Cordycep), bridging `_export`/`_bin`, APE material fields (`normalHeightScale`, `colorMap00` emissive, `nocull`, `SurfaceType`), and collision (`CollisionMap`, `scaleCollMap`). Use when a rip's normal map bands per-panel, an emissive part won't glow, a ported model has zero collision, a GDT edit leaves every asset missing (`gdtdb /rebuild`), a material fails with `failed to open source file` on a `techsetdef_*.hlsl`, APE throws `doesn't expose a 'colorMap' texture` / `Duplicate 'material' asset` / a LOD bounding-box mismatch, or `exportxbin` aborts with `Failed to decompress binary file`. Distinct from t7kb:animation (the DCC→`.xanim_bin` compile pipeline), t7kb:anim-retarget (cross-generation Maya HumanIK retargeting), t7kb:crossref (another title's source as reference) and t7kb:shaders (writing a custom shader).
+description: How to port a model, material or rig into Black Ops 3 and author or check its GDT (by hand or via gdt_* tools, images from textures too) — taking a rip into APE, bridging `_export`/`_bin`, APE material fields (`normalHeightScale`, `colorMap00` emissive, `nocull`, `SurfaceType`), and collision (`CollisionMap`, `scaleCollMap`). Use when a rip's normal map bands per-panel, an emissive part won't glow, a ported model has zero collision, a GDT edit leaves every asset missing (`gdtdb /rebuild`), a material fails with `failed to open source file` on a `techsetdef_*.hlsl`, APE throws `doesn't expose a 'colorMap' texture` / `Duplicate 'material' asset` / a LOD bounding-box mismatch, or `exportxbin` aborts with `Failed to decompress binary file`. Distinct from t7kb:animation (the DCC→`.xanim_bin` compile pipeline), t7kb:anim-retarget (cross-generation Maya HumanIK retargeting), t7kb:porting-from-cods (extracting from another CoD) and t7kb:shaders (writing a custom shader).
 ---
 
 # Assets: models, materials, and porting
 
-**A port that looks right in APE can still be wrong in places APE doesn't show** — a donor's leftover fields, a material slot named nothing like its job, collision that was never baked. This skill is the pipeline and those traps; look up APE fields, GDT syntax and material settings in **t7kb** (`t7kb:search` then `t7kb:get`), weighing each hit's `reliability` (**t7kb:knowledge-base**). Ground on the APE schemas in `deffiles/*.awi` and stock GDTs dated with the install. For the *source* game — its engine lineage and script dumps — see **t7kb:crossref**.
+**A port that looks right in APE can still be wrong in places APE doesn't show** — a donor's leftover fields, a material slot named nothing like its job, collision that was never baked. This skill is the pipeline and those traps; look up APE fields, GDT syntax and material settings in **t7kb** (`t7kb:search` then `t7kb:get`), weighing each hit's `reliability` (**t7kb:knowledge-base**). Ground on the APE schemas in `deffiles/*.awi` and stock GDTs dated with the install. Extracting from another CoD (the extractor and its settings) and reading that game's script dumps are **t7kb:porting-from-cods**'s.
 
-## Extraction tools aren't interchangeable — pick by source game and by the output you need
+## What reaches APE depends on the extractor
 
-- **Rip** with **Saluki** (the current default, every PC CoD, emits Cast/SEModel) — or **Kobra** when you also need the old auto-GDT or **`.efx`** (Greyhound dropped both), **Cordycep** to unpack Ricochet-era titles for a ripper, **Legion** for Apex `.rpak`.
-- **Bridge to `_bin`**: the shipped `export2bin.exe`/`exportxbin.exe` read only the text `*_export` format, so a Cast rip goes through Maya/Blender first (re-export as `xmodel_export`); **ExportX** converts both ways from the command line (`exportx.exe -f <file>.xmodel_bin -m export` unpacks a loose bin to text with its skeleton).
-- **GDTs**: a *content* GDT (xmodel/material/image) is APE, MakeCents or Spiki; a *config* GDT (behavior trees, weaponfiles, aliases, script bundles) is decompiled by **HydraX**.
-
-Roles, alternatives, whole-map exporters (Husky, C2M), GDT helpers (NevisX, GDTDupePurger) and their version traps: **`references/extraction-tools.md`**.
+A GrayWolf export (`xmodel_bin` plus a material/image GDT) passes `gdt_check` and links as it is for a static prop (verified on a Modern Warfare 2 prop); what it leaves out is listed in **t7kb:porting-from-cods**. A Cast rip (Saluki, Greyhound) goes through Maya or Blender first, re-exported as `xmodel_export`, because the shipped `export2bin.exe`/`exportxbin.exe` read only the text `*_export` format; Aperion ports a Saluki export by itself (its README). A weapon or a character goes through Maya for its joints and parts (below). A *config* GDT (behavior trees, weaponfiles, aliases, script bundles) is HydraX's, not an extractor's.
 
 ## The weapon porting pipeline (also the template for character/prop ports)
 
 Order matters — skipping ahead (e.g. exporting before attaching joints) silently breaks the port:
 
-1. **Obtain** the source assets (Saluki/Greyhound/Cordycep/Legion — pick per source game, see above). Rip **every** piece — scope, magazine and body are separate models.
+1. **Obtain** the source assets (with the extractor **t7kb:porting-from-cods** picks for the source game). Rip **every** piece — scope, magazine and body are separate models.
 2. **Prepare in Maya.** Open the `.ma` via `File > Open`, never drag-and-drop — dragging merges it into the scene and namespaces everything, causing problems later.
 3. **Attach imported joints** to the main model's root (`j_gun`/`tag_weapon`).
 4. **Export** via **Call of Duty Tools → Export XModel**, selecting the full hierarchy (**`Select > Hierarchy`**, not just the root/`tag_origin` — selecting only the root joint looks complete but is the most common "export fails silently" cause).
