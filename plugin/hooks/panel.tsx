@@ -70,7 +70,7 @@ const TIPS = [
   'Zombies standing still, or a dog round that never ends? The t7kb:zombies-ai skill covers it',
   'Flat or washed-out lighting? The t7kb:lighting skill covers SSI, exposure and reflection probes',
   'Buses, trains, elevators: t7kb:moving-platforms keeps riders and zombies on board',
-  "Porting from another CoD? t7kb:crossref reads that game's scripts for reference",
+  "Porting from another CoD? t7kb:porting-from-cods picks the extractor and reads that game's scripts",
   'HUD, menus, perk icons: t7kb:hud-lui covers LUI and its Lua',
   'Build failed? t7kb:compiling says which stage to rerun, and which warnings are harmless',
   // contributing

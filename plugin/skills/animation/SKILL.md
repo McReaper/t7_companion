@@ -17,9 +17,9 @@ Confirm APE fields and zone syntax in **t7kb** (`t7kb:search` then `t7kb:get`) a
 
 BO3 ships **no Maya plugin** — export is a community tool, **CoDMayaTools** (a Python script, not a `.mll`; it never appears in the Plug-in Manager). It lives in `%USERPROFILE%\Documents\maya\scripts\` with a `usersetup.mel` containing `python("import CoDMayaTools");` — that adds the **Call of Duty Tools** menu to the top bar.
 
-- **Maya version:** the old Ray1235 build is **Python 2** and dies on Maya 2020+ with `Missing parentheses in call to 'print'`. On 2022+/2024 use a **Python-3 fork** (e.g. `xCortlandx/CoDMayaTools`, "Maya 2022+"). If the menu never appears, run `import CoDMayaTools` in the Script Editor and read the error — a `print` SyntaxError means wrong (Py2) fork.
+- **Maya version:** the old Ray1235 build is **Python 2** and dies on Maya 2020+ with `Missing parentheses in call to 'print'`. On 2022+/2024 use a **Python-3 fork**: `ManyAsset/CODMayaTools` (maintained, "For Maya 2022+") or the older `xCortlandx/CoDMayaTools`. If the menu never appears, run `import CoDMayaTools` in the Script Editor and read the error — a `print` SyntaxError means wrong (Py2) fork.
 - **First-run registry:** CoDMayaTools stores its config in `HKCU\Software\CoDMayaTools`. On a fresh install its first-run wizard can crash (`menuItem: Object 'AutoUpdate' not found`); pre-seed the keys to skip it — `CurrentGame`=`CoD12` (BO3's internal id), `RootPath` and `CoD12RootPath` = the BO3 root.
-- **Import format is Cast.** DTZxPorter **deprecated SEanim/SEModel**; the current importer is the **Cast** plugin (`castplugin.py` + `cast.py`), loaded via the Plug-in Manager. Every modern ripper (Greyhound/Kobra/Saluki) already emits `.cast`.
+- **Import format is Cast.** DTZxPorter **deprecated SEanim/SEModel**; the current importer is the **Cast** plugin (`castplugin.py` + `cast.py`), loaded via the Plug-in Manager. Every modern ripper (GrayWolf/Saluki/Greyhound/Kobra) already emits `.cast`.
 - **The FX (`.efx`) that go *with* an animation** (a rotor blur, a muzzle effect) come out of **Kobra, not Greyhound**, which exports no effects (**t7kb:fx-editing**).
 
 ## Importing a ripped anim to re-export it

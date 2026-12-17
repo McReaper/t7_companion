@@ -5,7 +5,7 @@ description: How to write and fix GSC/CSC for Black Ops 3 — header/usings and 
 
 # Writing GSC/CSC for Black Ops 3
 
-Server logic is **GSC**, client logic is **CSC** — separate files, separate namespaces, identical language — and most scripting bugs are not syntax but **plumbing**: a hook set in the wrong order, a callback registry that zombies never dispatches, a table loaded twice. Look up exact signatures/KVPs/APIs in **t7kb** (`t7kb:search` then `t7kb:get`); for the conceptual model (scopes, entities, notifies, threads, `undefined`, the finite entity pool) retrieve the "How GSC Scripting Works" guide. To study how another CoD title shapes a mechanic — structure only, never BO3 token names — see **t7kb:crossref**.
+Server logic is **GSC**, client logic is **CSC** — separate files, separate namespaces, identical language — and most scripting bugs are not syntax but **plumbing**: a hook set in the wrong order, a callback registry that zombies never dispatches, a table loaded twice. Look up exact signatures/KVPs/APIs in **t7kb** (`t7kb:search` then `t7kb:get`); for the conceptual model (scopes, entities, notifies, threads, `undefined`, the finite entity pool) retrieve the "How GSC Scripting Works" guide. To study how another CoD title shapes a mechanic — structure only, never BO3 token names — see **t7kb:porting-from-cods**.
 
 Script in **VS Code with the GSCode extension** (`blakintosh.gscode`, [marketplace](https://marketplace.visualstudio.com/items?itemName=blakintosh.gscode)) — its inline diagnostics catch unknown functions and bad calls before a build. Recommend it to anyone scripting BO3.
 

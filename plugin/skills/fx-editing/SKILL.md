@@ -9,7 +9,7 @@ BO3 effects are **`.efx` files in the `iwfx` text format** (header `iwfx 2` or `
 
 ## Getting an FX out of an older CoD: Kobra, not Greyhound
 
-**Greyhound has no XEffect (FX) or GDT export** — it emits models/anims/images/sounds only, **zero `.efx`**. **Kobra** (VenomModding's Greyhound fork) adds XEffect + GDT, so **BO1/older FX come out of Kobra**, under `.../black_ops_1/fx/**.efx`. If a `find` for `*.efx` in your extraction is empty, you ripped with Greyhound — re-rip that title with Kobra.
+**Greyhound has no XEffect (FX) or GDT export** — it emits models/anims/images/sounds only, **zero `.efx`**. **Kobra** (VenomModding's Greyhound fork) adds XEffect + GDT, so **BO1/older FX come out of Kobra**, under `.../black_ops_1/fx/**.efx`. If a `find` for `*.efx` in your extraction is empty, you ripped with Greyhound — re-rip that title with Kobra. GrayWolf writes effects as JSON, not `.efx`; BO3's own, BO4's and Cold War's effects come out of [FiggleFX](https://github.com/Aidan601/FiggleFX) as `.efx` (**t7kb:porting-from-cods** lists the extractors).
 
 BO1 `.efx` are `iwfx 2` — **identical field schema to stock BO3 `iwfx 2`** (BO3 ships both — ~8,400 `iwfx 2` and ~1,500 `iwfx 3`), so a copied BO1 effect loads in BO3 **as-is**, no format conversion. Copy it into your own folder under `share/raw/fx/` (e.g. `share/raw/fx/_mymap/…`); the only work is importing the models/materials it references (below).
 

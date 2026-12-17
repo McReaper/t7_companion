@@ -30,7 +30,7 @@ Given the anchor is frozen at play time, moving something while it animates is o
 
 ## Driving the first-person camera from an animation
 
-An animation can move the player's **view**, not just render arms (a get-up, a mantle, a scripted first-person moment). The robust mechanism — transposed from MW3's `_id_72AD` (**t7kb:crossref**) — uses **neither a weapon nor an XCam** (both are the wrong path for a camera-*moving* clip):
+An animation can move the player's **view**, not just render arms (a get-up, a mantle, a scripted first-person moment). The robust mechanism — transposed from MW3's `_id_72AD` (**t7kb:porting-from-cods**) — uses **neither a weapon nor an XCam** (both are the wrong path for a camera-*moving* clip):
 
 - Spawn a **node** (a viewhands `script_model`) and play the clip on it via a **camera-less scene bundle** (`scene::play`) — the node's animated `tag_camera` carries the motion.
 - Link the player's view to it: `player PlayerLinkToDelta(mount, "tag_origin", 1, …)`. `PlayerLinkToDelta` seats the player's **ORIGIN** on its target and the engine then re-adds the player's own eye height — so link to a **mount** `LinkTo`'d one `GetPlayerViewHeight()` **below** the node's `tag_camera` (no magic number), and the eye lands on the animated camera.
