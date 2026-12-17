@@ -1,6 +1,6 @@
 ---
 name: knowledge-base
-description: How to search the t7kb knowledge base for Black Ops 3 / BO3 / Treyarch mod-tools questions, and the querying and grounding method every other skill builds on. Use as the entry point for topics without a dedicated craft skill (perks, wonder weapons, easter eggs, community packs, general lore/mechanics). For GSC/CSC, debugging, Radiant mapping, building/compiling, assets/porting, animation, cross-generation animation retargeting, zombies AI, moving platforms and vehicles carrying players or AI (buses, trains, elevators), HUD/Lua, particle-FX editing, custom shaders, atmosphere, lighting and probes, localized on-screen text, or porting from other Call of Duty titles (extractors, GSC dumps, gsc-tool), prefer t7kb:scripting, t7kb:debugging, t7kb:mapping, t7kb:compiling, t7kb:assets, t7kb:animation, t7kb:anim-retarget, t7kb:zombies-ai, t7kb:moving-platforms, t7kb:hud-lui, t7kb:fx-editing, t7kb:shaders, t7kb:atmosphere, t7kb:lighting, t7kb:localization, or t7kb:porting-from-cods instead.
+description: How to answer a Black Ops 3 modding question no craft skill owns, and how to ground any answer — perks and perk packs (Harry Bo21's `hb21_*`, Sphynx's `spx_*`), wonder weapons, easter eggs, the box and Pack-a-Punch, a community pack's rules, how a stock zombies feature works, and the community's optional tools, sites and Discords (UGX, t7wiki, GSCode, Blackbird, MTPlugins, T7Patch). Use when a BO3 question fits no other t7kb skill, when choosing a community tool or a place to ask people, before asserting from memory how BO3 behaves, or to weigh t7kb results (source filters, reliability, full bodies) and check a claim against the raw mod-tools install. A craft skill owns its topic and comes first — t7kb:scripting, t7kb:debugging, t7kb:mapping, t7kb:compiling, t7kb:assets, t7kb:animation, t7kb:anim-retarget, t7kb:zombies-ai, t7kb:moving-platforms, t7kb:hud-lui, t7kb:fx-editing, t7kb:shaders, t7kb:atmosphere, t7kb:lighting, t7kb:localization, t7kb:porting-from-cods.
 ---
 
 # Answering BO3 modding questions with t7kb
@@ -37,6 +37,10 @@ The raw mod-tools install is the preferred ground truth, but it may be absent (n
 ## Community packs are t7kb lookups, not engine behaviour
 
 Perk, box, Pack-a-Punch, trap and craftable packs (Harry Bo21's `hb21_*`, Sphynx's `spx_*`, and the like) install as `include,` zone lines plus copied scripts; their rules — unique trap letters, box numbering — belong to the pack, not to BO3. Answer from the pack's own docs in t7kb, and don't generalise a pack's rule into a claim about stock code. Their scripts often sit inside the install (`share/raw/scripts/Sphynx/`, …) — that doesn't make them ground truth either.
+
+## The community's tools, sites and Discords: search t7kb, then point to them
+
+The optional tools beside the mod tools (other launchers and linkers, editor plugins, script and Lua tooling), the community patch, ready-made packs, and the community's sites and Discords, with their links, are in **`references/community.md`**. Most of those sites' pages are already in the corpus: search t7kb first, then send the user to a site or a Discord for what it lacks, or to ask people. None of these tools is needed, since the stock mod tools build, run and publish without them.
 
 ## When the corpus or a skill turns out wrong
 
