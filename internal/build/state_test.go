@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -18,10 +19,10 @@ func stateFixture(t *testing.T, running map[int]bool) (root string, f *fakePipel
 	t.Setenv("TA_TOOLS_PATH", "")
 	t.Setenv("TA_GAME_PATH", "")
 	dir := t.TempDir()
-	prevDir, prevAlive := stateDir, processAlive
-	t.Cleanup(func() { stateDir, processAlive = prevDir, prevAlive })
+	prevDir, prevStart := stateDir, processStart
+	t.Cleanup(func() { stateDir, processStart = prevDir, prevStart })
 	stateDir = func() (string, error) { return dir, nil }
-	processAlive = func(pid int) bool { return running[pid] || pid == os.Getpid() }
+	processStart = func(pid int) (time.Time, bool) { return time.Time{}, running[pid] || pid == os.Getpid() }
 	root = fakeTools(t)
 	f = &fakePipeline{root: root}
 	f.install(t)
@@ -177,33 +178,81 @@ func TestStatePathIsPerInstallAndTarget(t *testing.T) {
 	}
 }
 
-func TestAliveTellsARunningProcessFromAnEndedOne(t *testing.T) {
+func TestStartedTellsARunningProcessFromAnEndedOne(t *testing.T) {
 	c := exec.Command(os.Args[0], "-test.run=^$") // this test binary, running no test
 	if err := c.Run(); err != nil {
 		t.Fatal(err)
 	}
-	if !alive(os.Getpid()) || alive(0) || alive(c.Process.Pid) {
-		t.Errorf("this process runs, pid 0 is none, an ended one runs no more")
+	start, ok := started(os.Getpid())
+	if _, none := started(0); !ok || none {
+		t.Errorf("this process runs, pid 0 is none")
+	}
+	if _, ended := started(c.Process.Pid); ended {
+		t.Errorf("an ended process runs no more")
+	}
+	if runtime.GOOS == "windows" && (start.IsZero() || start.After(time.Now())) {
+		t.Errorf("this process started at %s", start)
 	}
 }
 
-// A reader holding the state on Windows makes the rename fail for a moment:
-// writeState tries again, and gives up on a path that stays taken.
-func TestWriteStateTriesAgainWhileThePathIsTaken(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "s.json")
-	if err := os.Mkdir(path, 0o755); err != nil { // a rename onto a folder fails on every OS
+// Windows gives an ended build's pid to the next process it starts, after a
+// crash or a reboot: a process started after the state's last write, which the
+// build's own process made, is not the build.
+func TestAStateWhosePidWentToAnotherProcessIsLost(t *testing.T) {
+	root, _ := stateFixture(t, nil)
+	path, err := statePath(root, false, "zm_x")
+	if err != nil {
 		t.Fatal(err)
 	}
-	go func() { time.Sleep(100 * time.Millisecond); _ = os.Remove(path) }()
-	if err := writeState(path, State{Target: "zm_x"}); err != nil {
-		t.Fatalf("written once the path was free: %v", err)
+	if err := writeState(path, State{Tools: root, Target: "zm_x", PID: 4242, Started: time.Now().Add(-2 * time.Hour)}); err != nil {
+		t.Fatal(err)
 	}
-	if s, ok, err := readState(path); !ok || err != nil || s.Target != "zm_x" {
-		t.Errorf("%+v %v %v", s, ok, err)
+	written := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(path, written, written); err != nil {
+		t.Fatal(err)
 	}
-	taken := filepath.Join(t.TempDir(), "taken.json")
-	writeFile(t, filepath.Join(taken, "inside"), "a folder that stays")
-	if err := writeState(taken, State{}); err == nil {
-		t.Error("a path that stays taken is an error, after a few tries")
+	for since, lost := range map[time.Duration]bool{-time.Minute: false, time.Second: false, time.Minute: true} {
+		processStart = func(int) (time.Time, bool) { return written.Add(since), true }
+		if s, _, _ := readState(path); s.Lost != lost {
+			t.Errorf("a process started %s after the last write: lost %v, want %v", since, s.Lost, lost)
+		}
+	}
+}
+
+// Sessions that start one target at once: one build runs, the others are
+// told one does. A lock a crash left doesn't hold the target.
+func TestOneClaimOfATargetAtATime(t *testing.T) {
+	root, _ := stateFixture(t, nil)
+	o := &Options{ToolsPath: root, Stages: "link", Light: "medium"}
+	errs := make(chan error)
+	const sessions = 8
+	for range sessions {
+		go func() {
+			_, err := Start(o, "zm_x", func(string) (int, error) { return 0, nil })
+			errs <- err
+		}()
+	}
+	started := 0
+	for range sessions {
+		if err := <-errs; err == nil {
+			started++
+		} else if !strings.Contains(err.Error(), "runs already") {
+			t.Error(err)
+		}
+	}
+	if started != 1 {
+		t.Errorf("%d builds of one target started", started)
+	}
+	path, _ := statePath(root, false, "zm_y")
+	writeFile(t, path+".lock", "")
+	old := time.Now().Add(-time.Minute)
+	if err := os.Chtimes(path+".lock", old, old); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Start(o, "zm_y", func(string) (int, error) { return 0, nil }); err != nil {
+		t.Errorf("a lock a crash left: %v", err)
+	}
+	if _, err := os.Stat(path + ".lock"); err == nil {
+		t.Error("the claim left its lock")
 	}
 }

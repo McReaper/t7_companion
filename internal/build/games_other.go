@@ -5,6 +5,7 @@ package build
 import (
 	"os/exec"
 	"syscall"
+	"time"
 )
 
 // Games are the running game's processes: the game runs on Windows only.
@@ -26,11 +27,21 @@ func (g *Games) Exit(int) (uint32, bool) { return 0, true }
 // Windows only.
 func Runs(string) bool { return false }
 
-// alive reports whether the process pid still runs.
-func alive(pid int) bool {
-	return pid > 0 && syscall.Kill(pid, 0) == nil
+// started is when the process pid started, and false when it doesn't run.
+// Builds run on Windows only: here the start is unknown, the zero time.
+func started(pid int) (time.Time, bool) {
+	return time.Time{}, pid > 0 && syscall.Kill(pid, 0) == nil
 }
 
-// Detach makes a command run on its own, in a session of its own, so it
-// outlives the starting process.
-func Detach(c *exec.Cmd) { c.SysProcAttr = &syscall.SysProcAttr{Setsid: true} }
+// StartDetached starts exe in a session of its own, so it outlives the
+// starting process, and returns its pid.
+func StartDetached(exe string, args ...string) (int, error) {
+	c := exec.Command(exe, args...)
+	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := c.Start(); err != nil {
+		return 0, err
+	}
+	pid := c.Process.Pid
+	_ = c.Process.Release()
+	return pid, nil
+}

@@ -200,6 +200,9 @@ func (w *Workspace) applyEdit(f *File, req EditRequest) (*EditResult, error) {
 		}
 		res.Issues = append(res.Issues, issues...)
 		f.Add(a)
+	} else if what := req.onlyCreates(a); what != "" {
+		return nil, fmt.Errorf("already exists in %s, and %s only fills a new asset: nothing written; change its fields with set "+
+			"(an image's texture is baseImage), or pick another name", w.Rel(f.Path), what)
 	}
 	before := map[string]string{}
 	for _, fl := range a.Fields {
@@ -231,6 +234,21 @@ func (w *Workspace) applyEdit(f *File, req EditRequest) (*EditResult, error) {
 		res.Changes = append(head, res.Changes...)
 	}
 	return res, nil
+}
+
+// onlyCreates names the part of a request that fills a new asset and would
+// change nothing on a, which exists; "" when there is none. type and the parent
+// it has already only say which asset is meant.
+func (req EditRequest) onlyCreates(a *Asset) string {
+	switch {
+	case req.Image != nil:
+		return "image"
+	case req.CopyFrom != "":
+		return "copy_from"
+	case req.Parent != "" && req.Parent != a.Parent:
+		return "parent"
+	}
+	return ""
 }
 
 // validNames refuses names and keys the GDT format can't hold.

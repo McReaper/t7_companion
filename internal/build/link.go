@@ -4,6 +4,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/McReaper/t7_companion/internal/zone"
 )
 
 // linkStage links the fast files.
@@ -18,6 +20,9 @@ func (p *buildPlan) linkStage() (StageResult, bool) {
 
 // linkXpaks links, the .xpak files set aside first for a fresh one.
 func (p *buildPlan) linkXpaks() StageResult {
+	if err := settleLeftAside(p.zoneDir()); err != nil {
+		return StageResult{Name: "link", Errors: []string{err.Error()}}
+	}
 	if !p.o.FreshXpak {
 		return p.linkTarget()
 	}
@@ -50,15 +55,13 @@ func (p *buildPlan) link(args ...string) StageResult {
 	return stageRunner("link", p.bin, filepath.Join(p.bin, "linker_modtools.exe"), 60*time.Minute, p.o.Verbose, p.stdout, args...)
 }
 
-// modZones are the zones a mod can have, linked one by one in this order, as
-// the Launcher does (`-fs_game <mod> -modsource <zone>` for each present).
-var modZones = []string{"core_mod", "mp_mod", "cp_mod", "zm_mod"}
-
+// linkMod links each of the mod's zones present, one by one, as the Launcher
+// does (`-fs_game <mod> -modsource <zone>`).
 func (p *buildPlan) linkMod() StageResult {
 	total := StageResult{Name: "link", OK: true}
 	var linked []string
 	zoneSource := filepath.Join(p.game, "mods", p.name, "zone_source")
-	for _, z := range modZones {
+	for _, z := range zone.ModZones {
 		if fileMTime(filepath.Join(p.game, "mods", p.name, "zone_source", z+".zone")).IsZero() {
 			continue
 		}

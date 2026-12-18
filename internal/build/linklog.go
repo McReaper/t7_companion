@@ -108,9 +108,29 @@ func capped(list []string, files []string) []string {
 	return append(list[:maxLogEntries:maxLogEntries], fmt.Sprintf("…and %d more in %s", len(list)-maxLogEntries, strings.Join(files, ", ")))
 }
 
+// unfinishedDeps are the .deps a link left unfinished: the linker writes a
+// zone's .deps.partial as it goes and its .deps once that zone is done, so a
+// .deps.partial written by this link and not followed by its .deps is a link
+// that stopped there, and a fatal error writes no errorlog.
+func unfinishedDeps(zoneSource string, since time.Time) []string {
+	parts, _ := filepath.Glob(filepath.Join(zoneSource, "*", "assetinfo", "*.deps.partial"))
+	var cut []string
+	for _, p := range parts {
+		m := fileMTime(p)
+		done := strings.TrimSuffix(p, ".partial")
+		if m.Before(since.Add(-2*time.Second)) || !fileMTime(done).Before(m) {
+			continue
+		}
+		cut = append(cut, done)
+	}
+	return cut
+}
+
 // applyLinkLog puts what the link's errorlogs say into its stage result: the
 // linker exits non-zero on warnings too, so a link whose errorlogs hold no
-// error built its fastfile. prefix names a mod's zone.
+// error built its fastfile, unless it stopped before its end: those are then
+// the logs of the passes it got through, and the console's error stands.
+// prefix names a mod's zone.
 func applyLinkLog(sr *StageResult, zoneSource, prefix string, since time.Time) {
 	log, ok := readLinkLogs(zoneSource, since)
 	if !ok {
@@ -126,7 +146,7 @@ func applyLinkLog(sr *StageResult, zoneSource, prefix string, since time.Time) {
 		}
 		return
 	}
-	if !sr.OK {
+	if !sr.OK && !sr.timedOut && len(unfinishedDeps(zoneSource, since)) == 0 {
 		sr.OK, sr.Errors = true, nil
 		sr.Note = joinNotes(sr.Note, prefix+"the linker returned "+strings.Join(log.codes, ", ")+" for warnings only: the fastfile is built")
 	}

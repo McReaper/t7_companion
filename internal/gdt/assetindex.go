@@ -7,12 +7,15 @@ import (
 	"fmt"
 	"hash/fnv"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"strings"
 	"sync"
+
+	"github.com/McReaper/t7_companion/internal/atomicfile"
 )
 
 // The asset index maps every asset name to where it is defined, like the
@@ -103,9 +106,7 @@ func writeIndexCache(cache string, disk indexDisk) {
 	if gob.NewEncoder(&b).Encode(disk) != nil || os.MkdirAll(filepath.Dir(cache), 0o755) != nil {
 		return
 	}
-	tmp := fmt.Sprintf("%s.%d.tmp", cache, os.Getpid())
-	if os.WriteFile(tmp, b.Bytes(), 0o644) != nil || os.Rename(tmp, cache) != nil {
-		_ = os.Remove(tmp)
+	if atomicfile.Write(cache, b.Bytes()) != nil {
 		return
 	}
 	_ = os.Remove(strings.TrimSuffix(cache, ".gob") + ".json") // the version-1 cache, if any
@@ -263,12 +264,27 @@ func (idx *index) restat(root string) {
 	idx.rebuildNames()
 }
 
-// replace swaps in a freshly walked index.
-func (idx *index) replace(fresh *index) {
+// entries is a copy of the indexed files, for replace to tell what changed
+// since.
+func (idx *index) entries() map[string]*fileEntry {
+	idx.mu.RLock()
+	defer idx.mu.RUnlock()
+	return maps.Clone(idx.files)
+}
+
+// replace swaps in a freshly walked index. before is entries() as the walk
+// began: a GDT read again since (one gdt_edit just wrote) keeps its entry, as
+// the walk may have passed its folder before the write.
+func (idx *index) replace(fresh *index, before map[string]*fileEntry) {
 	fresh.mu.RLock()
 	files := fresh.files
 	fresh.mu.RUnlock()
 	idx.mu.Lock()
+	for rel, fe := range idx.files {
+		if before[rel] != fe {
+			files[rel] = fe
+		}
+	}
 	idx.files = files
 	idx.mu.Unlock()
 	idx.rebuildNames()

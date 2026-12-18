@@ -155,6 +155,37 @@ func TestApplyLinkLog(t *testing.T) {
 	}
 }
 
+// Every link runs a language-neutral pass first, which logs its warnings; a
+// fatal error, a crash or the timeout in a later pass writes no errorlog. That
+// link failed, whatever the first pass's log says, and its own error stays.
+func TestALinkThatStoppedAfterAPassWithWarningsFailed(t *testing.T) {
+	const all, en = "all/assetinfo/zm_x", "english/assetinfo/en_zm_x"
+	for name, c := range map[string]struct {
+		logs     map[string]time.Duration // file -> its age
+		timedOut bool
+		ok       bool
+	}{
+		"a fatal error in the language pass":   {logs: map[string]time.Duration{all + ".deps": 0, en + ".deps.partial": 0}},
+		"over an earlier link's .deps":         {logs: map[string]time.Duration{en + ".deps": time.Hour, en + ".deps.partial": 0}},
+		"a timeout between two passes":         {timedOut: true},
+		"an earlier link's .deps.partial":      {logs: map[string]time.Duration{en + ".deps.partial": time.Hour}, ok: true},
+		"a .deps.partial its .deps followed":   {logs: map[string]time.Duration{en + ".deps.partial": time.Second, en + ".deps": 0}, ok: true},
+		"warnings only, every pass at its end": {logs: map[string]time.Duration{all + ".deps": 0, en + ".deps": 0}, ok: true},
+	} {
+		zs := t.TempDir()
+		start := time.Now()
+		writeLog(t, zs, all+".errorlog", "return 1000\n^3a warning\n", 0)
+		for f, age := range c.logs {
+			writeLog(t, zs, f, "version,1,1\n", age)
+		}
+		sr := StageResult{Name: "link", Errors: []string{"UNRECOVERABLE ERROR:"}, timedOut: c.timedOut}
+		applyLinkLog(&sr, zs, "", start)
+		if sr.OK != c.ok || (len(sr.Errors) == 0) != c.ok || len(sr.Warnings) != 1 {
+			t.Errorf("%s: ok=%v, want %v: %+v", name, sr.OK, c.ok, sr)
+		}
+	}
+}
+
 // Through the build: a map's warnings-only link is OK with its warnings, and
 // a mod's zone too, each warning named by its zone; the summary prints them.
 func TestLinkReturnsTheErrorlogs(t *testing.T) {

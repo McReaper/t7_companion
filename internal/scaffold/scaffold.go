@@ -257,11 +257,14 @@ func (p *Plan) writeOne(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := f.Write(b); err != nil {
-		f.Close()
-		return err
+	_, err = f.Write(b)
+	if cerr := f.Close(); err == nil {
+		err = cerr
 	}
-	return f.Close()
+	if err != nil {
+		_ = os.Remove(dst) // O_EXCL made it ours; Write's undo knows only the files written whole
+	}
+	return err
 }
 
 var guidRE = regexp.MustCompile(`guid "\{(.*)\}"`)

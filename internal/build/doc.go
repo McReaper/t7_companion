@@ -27,14 +27,17 @@
 // The linker exits non-zero on warnings too, so its exit code is not the
 // verdict: every errorlog the link wrote is (zone_source/*/assetinfo, one per
 // language pass; linklog.go). An error (^1) fails the stage; warnings (^3) are
-// listed, and a link with only warnings built its fastfile. After a link that
+// listed, and a link with only warnings built its fastfile, unless it timed out
+// or left a .deps.partial: it stopped in a later pass, which writes no
+// errorlog, and the console's error is the verdict. After a link that
 // built, the stage lists what the linker looked up and found in no GDT, read
 // from the zone's .deps (zone.MissingLookups): it links on without it and logs
 // nothing. A mod links each of core_mod, mp_mod, cp_mod and zm_mod present, in
 // that order, as the Launcher does. With FreshXpak the link sets the target's
 // .xpak files aside so the linker writes them from scratch (it only ever
 // appends), then keeps the new ones, or puts the old ones back after a failed
-// link (xpak.go). Its language, unless asked for, is the game's own, read from
+// link (xpak.go); every link first settles what one that never finished left
+// aside, or it would upload with zone/. Its language, unless asked for, is the game's own, read from
 // its install (language.go: localization.txt's first line, which the game
 // reads at startup, else Steam's manifest), else english: the game loads a
 // map's <language>_<map>.ff in its own language and stops on a fatal error
@@ -76,9 +79,12 @@
 // sharing the others' memory: the build's own, the MCP server answering
 // status, and the watch. It outlives the build, so its verdict stays readable,
 // and it holds the target: a build of a target whose state is neither done
-// nor lost is refused. Start writes it as starting (pid 0) and the spawned
-// process writes its own pid at once; a state whose process ended, or still
-// without a pid after startGrace, is lost, and its target free again.
+// nor lost is refused, under a lock file beside the state, so two sessions
+// starting a target at once can't both have it. Start writes it as starting
+// (pid 0) and the spawned process writes its own pid at once; a state whose
+// process ended, or still without a pid after startGrace, is lost, and its
+// target free again. A process started after the state's last write holds its
+// pid as Windows reuses it: it is not the build's.
 //
 // # Watching builds
 //

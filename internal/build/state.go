@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/McReaper/t7_companion/internal/atomicfile"
 )
 
 // State is a build t7kb runs, as the process running it writes it at each
@@ -29,14 +31,14 @@ type State struct {
 	Options Options   `json:"options,omitzero"`
 }
 
-// The state's folder, how a process is known to still run, and how the
-// detached build starts; variables so tests can stand in.
+// The state's folder, and when a process started; variables so tests can
+// stand in.
 var (
 	stateDir = func() (string, error) {
 		d, err := os.UserCacheDir()
 		return filepath.Join(d, "t7kb", "builds"), err
 	}
-	processAlive = alive
+	processStart = started
 )
 
 // startGrace is how long a started build has to write its own pid: a state
@@ -76,13 +78,24 @@ func readState(path string) (s State, ok bool, err error) {
 	if err := json.Unmarshal(b, &s); err != nil {
 		return State{}, false, fmt.Errorf("%s: %w", path, err)
 	}
-	s.Lost = !s.Done && (s.PID == 0 && time.Since(s.Started) > startGrace || s.PID != 0 && !processAlive(s.PID))
+	written := time.Now()
+	if st, err := os.Stat(path); err == nil {
+		written = st.ModTime()
+	}
+	s.Lost = !s.Done && (s.PID == 0 && time.Since(s.Started) > startGrace || s.PID != 0 && !runs(s.PID, written))
 	return s, true, nil
 }
 
-// writeState replaces the state whole, so a reader never sees half of it; a
-// reader holding the file open makes the rename fail on Windows, so it tries
-// again.
+// runs reports whether the process of a state last written at written still
+// runs. Windows gives an ended process's pid to the next one it starts, and
+// every write of a state with a pid is its process's own: a process started
+// after it is another. The slack is the mtime's precision (FAT keeps 2 s).
+func runs(pid int, written time.Time) bool {
+	start, ok := processStart(pid)
+	return ok && !start.After(written.Add(2*time.Second))
+}
+
+// writeState replaces the state whole, so a reader never sees half of it.
 func writeState(path string, s State) error {
 	b, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
@@ -91,14 +104,29 @@ func writeState(path string, s State) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
-		return err
+	return atomicfile.Write(path, b)
+}
+
+// lockState takes the lock file beside a state, which claim holds while it
+// reads and writes it, so two sessions starting one target at once can't both
+// find it free. A lock older than a claim takes is one a crash left.
+func lockState(path string) (unlock func(), err error) {
+	lock := path + ".lock"
+	if err := os.MkdirAll(filepath.Dir(lock), 0o755); err != nil {
+		return nil, err
 	}
 	for i := 0; ; i++ {
-		err = os.Rename(tmp, path)
-		if err == nil || i == 20 {
-			return err
+		f, err := os.OpenFile(lock, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+		if err == nil {
+			_ = f.Close()
+			return func() { _ = os.Remove(lock) }, nil
+		}
+		if i == 100 {
+			return nil, fmt.Errorf("another build of this target is starting, try again (%s held: %w)", lock, err)
+		}
+		if st, serr := os.Stat(lock); serr == nil && time.Since(st.ModTime()) > 10*time.Second {
+			_ = os.Remove(lock)
+			continue
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
@@ -111,6 +139,11 @@ func claim(p *buildPlan, pid int) (string, State, error) {
 	if err != nil {
 		return "", State{}, err
 	}
+	unlock, err := lockState(path)
+	if err != nil {
+		return "", State{}, err
+	}
+	defer unlock()
 	old, ok, err := readState(path)
 	if err != nil {
 		return "", State{}, err

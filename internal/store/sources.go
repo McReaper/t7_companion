@@ -85,26 +85,33 @@ func (s *Store) ResolveSources(ctx context.Context, names []string) ([]string, e
 	return out, nil
 }
 
-// sources lists the database's distinct sources, once per Store.
+// sources lists the database's distinct sources, read once per Store. A failed
+// read isn't kept: ctx is one search's, and cancelling that search must not
+// fail every later one.
 func (s *Store) sources(ctx context.Context) ([]string, error) {
-	s.srcOnce.Do(func() {
-		rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT source FROM documents ORDER BY source`)
-		if err != nil {
-			s.srcErr = err
-			return
+	s.srcMu.Lock()
+	defer s.srcMu.Unlock()
+	if s.srcList != nil {
+		return s.srcList, nil
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT source FROM documents ORDER BY source`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var list []string
+	for rows.Next() {
+		var src string
+		if err := rows.Scan(&src); err != nil {
+			return nil, err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var src string
-			if err := rows.Scan(&src); err != nil {
-				s.srcErr = err
-				return
-			}
-			s.srcList = append(s.srcList, src)
-		}
-		s.srcErr = rows.Err()
-	})
-	return s.srcList, s.srcErr
+		list = append(list, src)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	s.srcList = list
+	return list, nil
 }
 
 func sourceSet(sources []string) map[string]bool {

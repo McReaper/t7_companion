@@ -112,3 +112,21 @@ func TestSearchHybridFiltersBothRetrievers(t *testing.T) {
 		t.Errorf("without a filter every source is searched: %d", len(all))
 	}
 }
+
+// The first search cancelled (Esc while the model loads) fails alone: the
+// sources are read again by the next one, then kept.
+func TestACancelledSearchLeavesTheNextOnesWorking(t *testing.T) {
+	st, qvec := sourcesDB(t)
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := st.Search(cancelled, "clientfield", qvec, 5); err == nil {
+		t.Fatal("a cancelled search answered")
+	}
+	ctx := context.Background()
+	if hits, err := st.Search(ctx, "clientfield", qvec, 5); err != nil || len(hits) == 0 {
+		t.Fatalf("the search after a cancelled one: %d hits, %v", len(hits), err)
+	}
+	if got, err := st.ResolveSources(cancelled, []string{"wiki"}); err != nil || len(got) != 2 {
+		t.Errorf("the sources are read once: %v, %v", got, err)
+	}
+}

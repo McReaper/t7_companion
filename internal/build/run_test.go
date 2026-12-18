@@ -149,7 +149,7 @@ func TestRunStage(t *testing.T) {
 	t.Run("a timeout", func(t *testing.T) {
 		t.Setenv("T7KB_FAKE_TOOL", "hang")
 		sr := runStage("link", bin, exe, 300*time.Millisecond, false, io.Discard)
-		if sr.OK || len(sr.Errors) != 1 || sr.Errors[0] != "timed out after 300ms" {
+		if sr.OK || len(sr.Errors) != 1 || sr.Errors[0] != "timed out after 300ms" || !sr.timedOut {
 			t.Errorf("%+v", sr)
 		}
 	})

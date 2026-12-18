@@ -3,7 +3,6 @@ package cli
 import (
 	"io"
 	"os"
-	"os/exec"
 
 	"github.com/McReaper/t7_companion/internal/build"
 )
@@ -55,12 +54,5 @@ func spawnBuild(state string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	c := exec.Command(exe, "build", "--resume", state)
-	build.Detach(c)
-	if err := c.Start(); err != nil {
-		return 0, err
-	}
-	pid := c.Process.Pid
-	_ = c.Process.Release()
-	return pid, nil
+	return build.StartDetached(exe, "build", "--resume", state)
 }
