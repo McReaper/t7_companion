@@ -45,7 +45,8 @@ declare module 'claude-code' {
   interface PluginState {
     /**
      * `notice`: what the person must act on, drawn above the prompt; null for
-     * nothing. `watch`: the session hears `t7kb watch`. `twice`: t7kb's MCP
+     * nothing. `watch`: the session hears `t7kb watch`; `watchId`: the id it is
+     * listed under among the sessions that watch, which a /clear changes. `twice`: t7kb's MCP
      * server runs twice, the plugin's and one added by hand. `look`: the
      * session wears the BO3 look this plugin set. `glow`: the step the
      * terminal's underlay lights and embers have moved to. `heard`: the watch's
@@ -63,6 +64,7 @@ declare module 'claude-code' {
       notice: Shaped<string | null>
       tick: number
       watch: boolean
+      watchId: string | null
       twice: boolean
       look: boolean
       glow: number
