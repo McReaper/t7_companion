@@ -399,6 +399,120 @@ test('the watch starts with the first build, and its lines reach the agent idle 
   child.close()
 })
 
+// A session that watches, with the plugin's store, which every session shares:
+// what the test writes there stands for the other sessions.
+function watchingSession(on: On) {
+  const clock = mock.clock(on, { now: NOW })
+  mock.env(on, { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local' })
+  // versioned, as the engine keeps it
+  const store = new Map<string, { value: unknown; version: number }>()
+  const held = (key: string) => store.get(key) ?? { value: undefined, version: 0 }
+  on('store.get', (_, e) => (e.isVersioned ? held(e.key) : { value: held(e.key).value }))
+  on('store.set', (_, e) => {
+    const { version } = held(e.key)
+    if (e.ifVersion !== undefined && e.ifVersion !== version) return { value: { isSet: false, version } }
+    store.set(e.key, { value: e.value, version: version + 1 })
+    return { value: e.ifVersion === undefined ? undefined : { isSet: true, version: version + 1 } }
+  })
+  const session = { id: 'session-a' }
+  on('session.id', () => ({ value: session.id }))
+  on('session.end', (_, e) => ({ sessionId: e.sessionId }))
+  on('process.run', () => ran('t7kb version 4.3.0\n'))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('tool.call', () => ({ result: { content: 'ok' } }))
+  on('skill.prompt', (_, e) => ({ text: e.text }))
+  const child = pipe()
+  on('process.spawn', async function* () {
+    for await (const text of child.read()) yield { stream: 'stdout' as const, text }
+    return { value: { code: 0, signal: null } }
+  })
+  const prompts: string[] = []
+  on('prompt.submit', (_, e) => {
+    prompts.push(e.text)
+    return { text: e.text }
+  })
+  // the watch says `line`: the prompts it started, if any
+  const say = async (line: string) => {
+    const before = prompts.length
+    child.write(`${line}\n`)
+    await clock.advance(500)
+    return prompts.slice(before)
+  }
+  const watchers = () => held('watchers').value
+  // another session's own edit of the list
+  const setWatchers = (ids: string[]) => store.set('watchers', { value: ids, version: held('watchers').version + 1 })
+  return { session, say, watchers, setWatchers, settle: () => clock.settle(), close: () => child.close() }
+}
+
+test('only the session that last worked on the game is told, and the one before it again once that one ends', async ($, on) => {
+  const w = watchingSession(on)
+  await $.session.start({ cwd: 'D:\\BO3', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: 'mcp__plugin_t7kb_t7kb__game_log' } as never)
+  expect(w.watchers()).toEqual(['session-a'])
+  expect(await w.say('fatal error, console_mp.log line 12: Could not find zone')).toEqual([
+    't7kb watch:\nfatal error, console_mp.log line 12: Could not find zone',
+  ])
+
+  // another session works on the game since: it is told, this one isn't
+  w.setWatchers(['session-a', 'session-b'])
+  expect(await w.say('link of zm_mymap failed with 2 error(s): a, b')).toEqual([])
+
+  // that session ended: this one is told again
+  w.setWatchers(['session-a'])
+  expect(await w.say('BlackOps3.exe (pid 42) ended with exit code 0xC0000005')).toHaveLength(1)
+
+  // back to the game here, through a skill, after another session did
+  w.setWatchers(['session-a', 'session-b'])
+  await $.skill.prompt({ skill: 't7kb:debugging', text: 'how to debug' } as never)
+  expect(w.watchers()).toEqual(['session-b', 'session-a'])
+  expect(await w.say('the game crashed')).toEqual(['t7kb watch:\nthe game crashed'])
+
+  // this session ends: it leaves the list, and the one before it is told
+  await $.session.end({ reason: 'prompt_input_exit', sessionId: 'session-a' } as never)
+  expect(w.watchers()).toEqual(['session-b'])
+  w.close()
+})
+
+test('a /clear keeps the session told under its new id, and leaves its place in the list', async ($, on) => {
+  const w = watchingSession(on)
+  w.setWatchers(['session-z'])
+  await $.session.start({ cwd: 'D:\\BO3', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: 'mcp__t7kb__build', name: 'zm_mymap', status: true } as never)
+  expect(w.watchers()).toEqual(['session-z', 'session-a'])
+
+  // the clear ends the conversation, and the process goes on under a new id
+  await $.session.end({ reason: 'clear', sessionId: 'session-a' } as never)
+  w.session.id = 'session-a2'
+  expect(w.watchers()).toEqual(['session-z', 'session-a'])
+  expect(await w.say('the game crashed')).toEqual(['t7kb watch:\nthe game crashed'])
+
+  // its next claim lists it under its new id, in its place
+  w.setWatchers(['session-a', 'session-z'])
+  await $.skill.prompt({ skill: 't7kb:mapping', text: 'how to map' } as never)
+  expect(w.watchers()).toEqual(['session-z', 'session-a2'])
+
+  // and its end takes it out, a /clear after its last claim included
+  await $.session.end({ reason: 'clear', sessionId: 'session-a2' } as never)
+  w.session.id = 'session-a3'
+  await $.session.end({ reason: 'prompt_input_exit', sessionId: 'session-a3' } as never)
+  expect(w.watchers()).toEqual(['session-z'])
+  w.close()
+})
+
+test('a reload keeps the session where it was in the list; missing from it, the session goes first', async ($, on) => {
+  const w = watchingSession(on)
+  // the session watched before the reload
+  on('state.get', (_, e, next) => (e.key === 'watch' ? { value: { value: true, version: 1 } } : next(e)))
+  w.setWatchers(['session-b'])
+  await $.session.start({ cwd: 'D:\\BO3', surface: 'terminal', isInteractive: true })
+  await w.settle()
+  expect(w.watchers()).toEqual(['session-a', 'session-b'])
+  expect(await w.say('the game crashed')).toEqual([])
+  w.setWatchers(['session-a'])
+  expect(await w.say('the game crashed again')).toHaveLength(1)
+  w.close()
+})
+
 test("t7kb's MCP server registered twice is a pinned warning, gone once one is removed", async ($, on) => {
   const clock = mock.clock(on, { now: NOW })
   mock.env(on, { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local' })
