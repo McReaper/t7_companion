@@ -47,6 +47,9 @@ const followed = atom({ plugin: 't7kb', key: 'build' } as const, null, { shape: 
 // Whether this session works on the game, its builds or Radiant: from then on
 // it hears `t7kb watch`, after a reload too.
 const watching = atom({ plugin: 't7kb', key: 'watch' } as const, false)
+// The id the session is listed under among the sessions that watch: a /clear
+// or a /resume goes on in the same process under another.
+const watchId = atom({ plugin: 't7kb', key: 'watchId' } as const, null)
 // The watch's last lines and the last searches, for the T7 Companion panel.
 const heardLog = atom({ plugin: 't7kb', key: 'heard' } as const, [])
 const lookups = atom({ plugin: 't7kb', key: 'lookups' } as const, [])
@@ -200,11 +203,62 @@ function follow($: EngineInterface): void {
   void poll($)
 }
 
+// Every session's watch hears the whole machine: its builds, its Radiants, its
+// game. The sessions that watch are listed in the plugin's store, which every
+// session shares, the last to work on the game last: it alone is told, and the
+// others keep the lines for the panel. A session that ends leaves the list, so
+// the one before it is told again.
+const WATCHERS = 'watchers'
+
+function idsOf(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []
+}
+
+// Edits the list where it stands, again if another session wrote it meanwhile;
+// `id` is this session's, already in place of the one it was listed under.
+async function editWatchers($: EngineInterface, edit: (ids: string[], id: string) => string[]): Promise<void> {
+  try {
+    const id = await $.session.id()
+    const was = await read($, watchId)
+    for (let tries = 0; tries < 3; tries++) {
+      const held = await $.store.get(WATCHERS, { isVersioned: true })
+      const ids = idsOf(held.value)
+      const isRenamed = was !== null && was !== id && ids.includes(was)
+      const edited = edit(isRenamed ? ids.filter(one => one !== id).map(one => (one === was ? id : one)) : ids, id)
+      const isSaved =
+        edited.join('\n') === ids.join('\n') ||
+        (await $.store.set(WATCHERS, edited, { ifVersion: held.version })).isSet
+      if (isSaved) {
+        const listed = edited.includes(id) ? id : null
+        if (listed !== was) await update($, watchId, () => listed)
+        return
+      }
+    }
+  } catch (err) {
+    $.ui.log(`t7kb watch: could not edit the sessions that watch: ${String(err)}`, { to: 'debug' })
+  }
+}
+
+/** This session works on the game: it is told from now on. */
+function claimWatch($: EngineInterface): Promise<void> {
+  return editWatchers($, (ids, id) => [...ids.filter(one => one !== id), id])
+}
+
+// An empty list, or the store unread: every session that watches is told.
+async function isTold($: EngineInterface): Promise<boolean> {
+  try {
+    const top = idsOf(await $.store.get(WATCHERS)).at(-1)
+    return top === undefined || top === (await $.session.id()) || top === (await read($, watchId))
+  } catch {
+    return true
+  }
+}
+
 // Idle, a prompt, which starts a turn. Mid-turn, a row the agent reads with
 // its next request, which a prompt would only reach after the turn.
 async function tell($: EngineInterface): Promise<void> {
   const lines = live.heard.splice(0)
-  if (lines.length === 0) return
+  if (lines.length === 0 || !(await isTold($))) return
   const text = watchMessage(lines)
   try {
     if (live.turn !== undefined) {
@@ -257,6 +311,7 @@ async function watch($: EngineInterface): Promise<void> {
 }
 
 async function wantWatch($: EngineInterface): Promise<void> {
+  await claimWatch($)
   await update($, watching, () => true)
   void watch($)
 }
@@ -379,7 +434,12 @@ async function start($: EngineInterface): Promise<void> {
   // a reload during a build: follow it on
   const b = await read($, followed)
   if (b && !b.isDone && !b.isLost) follow($)
-  if (await read($, watching)) void watch($)
+  if (await read($, watching)) {
+    // a reload keeps the session's place in the list; missing from it, the
+    // session goes first, told once every session after it has ended
+    await editWatchers($, (ids, id) => (ids.includes(id) ? ids : [id, ...ids]))
+    void watch($)
+  }
   await checkTwice($)
 }
 
@@ -441,6 +501,15 @@ export const register: Register = (on, options) => {
       .register({ name: 'panel', description: 'Open the T7 Companion panel: the build, the watch and the last searches' })
       .catch(() => undefined)
     return started
+  })
+
+  // A session that ends leaves the list, so the one before it is told again.
+  // A /clear or a /resume goes on in this process: it keeps its place.
+  on('session.end', async ($, e, next) => {
+    if (e.reason !== 'clear' && e.reason !== 'resume') {
+      await editWatchers($, (ids, id) => ids.filter(one => one !== id && one !== e.sessionId))
+    }
+    return next(e)
   })
 
   // Sets the look again, for an app that joined and shows none, and says why
