@@ -59,6 +59,8 @@ type launch struct {
 	events  int
 	lookups []Line // the failed lookups since the last map load began
 	others  int    // the other Error lines since then
+	errs    int    // the script errors since then, said or not
+	clean   bool   // the last load said was clean
 }
 
 func newLaunch() *launch {
@@ -149,7 +151,7 @@ func (w *Watcher) line(f *follow, l Line) {
 		f.launch = newLaunch()
 		return
 	case strings.HasSuffix(l.Text, "Game Initialization -------"):
-		ln.lookups, ln.others = nil, 0
+		ln.lookups, ln.others, ln.errs = nil, 0, 0
 	case strings.HasPrefix(l.Text, "ModLoad done: "):
 		w.loaded(f, l, strings.TrimPrefix(l.Text, "ModLoad done: "))
 	case strings.HasPrefix(l.Text, "Com_ERROR: "):
@@ -164,6 +166,7 @@ func (w *Watcher) line(f *follow, l Line) {
 	}
 	before := len(ln.Script)
 	ln.line(l)
+	ln.errs += len(ln.Script) - before
 	for _, s := range ln.Script[before:] {
 		if !ln.scripts[s.Text] {
 			ln.scripts[s.Text] = true
@@ -173,7 +176,9 @@ func (w *Watcher) line(f *follow, l Line) {
 }
 
 // loaded says, once the map has loaded, the assets its zone lists that the
-// game didn't find, and how many other Error lines the load printed.
+// game didn't find, the script errors and the other Error lines the load
+// printed, else that it loaded clean: a launch's first clean load, and one
+// after a load with problems, so a reload that changes nothing stays quiet.
 func (w *Watcher) loaded(f *follow, l Line, name string) {
 	ln := f.launch
 	zoned := Zoned(w.Root, name, false)
@@ -183,14 +188,20 @@ func (w *Watcher) loaded(f *follow, l Line, name string) {
 			mine = append(mine, asset)
 		}
 	}
+	at := fmt.Sprintf("%s loaded (%s line %d)", name, f.name, l.N)
 	switch {
 	case len(mine) > 0:
-		w.say(f, fmt.Sprintf("%s loaded (%s line %d), but the game didn't find %d asset(s) its zone lists: %s; game_log %s has the lines",
-			name, f.name, l.N, len(mine), strings.Join(mine[:min(len(mine), 3)], ", "), name))
+		w.say(f, fmt.Sprintf("%s, but the game didn't find %d asset(s) its zone lists: %s; game_log %s has the lines",
+			at, len(mine), strings.Join(mine[:min(len(mine), 3)], ", "), name))
+	case ln.errs > 0:
+		w.say(f, fmt.Sprintf("%s after %d script error(s); game_log %s has them", at, ln.errs, name))
 	case ln.others > 0:
-		w.say(f, fmt.Sprintf("%s loaded (%s line %d) after %d Error line(s) of no known kind; game_log %s has them", name, f.name, l.N, ln.others, name))
+		w.say(f, fmt.Sprintf("%s after %d Error line(s) of no known kind; game_log %s has them", at, ln.others, name))
+	case !ln.clean:
+		w.say(f, at+": no script error, no missing asset")
 	}
-	ln.lookups, ln.others = nil, 0
+	ln.clean = len(mine) == 0 && ln.errs == 0 && ln.others == 0
+	ln.lookups, ln.others, ln.errs = nil, 0, 0
 }
 
 // say says one event, up to maxEvents for a launch.

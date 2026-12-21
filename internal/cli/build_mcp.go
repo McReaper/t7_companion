@@ -39,7 +39,7 @@ func buildToolDef() mcp.Tool {
 		mcp.WithBoolean("wait",
 			mcp.Description("Run the build within this call and answer its report; set a long client timeout (default false).")),
 		mcp.WithString("stages",
-			mcp.Description("Comma list of stages to run: compile,light,link,run (default \"compile,light,link\"). Use \"link\" alone for a script-only change. run starts the game with logfile 2 and watches its start (8 s): a dialog it opens there, or the game quitting at once (Steam not attached), fails the stage. What the game does next, its load included, the t7kb plugin's watch tells you as it happens, and game_log investigates.")),
+			mcp.Description("Comma list of stages to run: compile,light,link,run (default \"compile,light,link\"). Use \"link\" alone for a script-only change. run starts the game with logfile 2 and watches its start (8 s): a dialog it opens there, or the game quitting at once (Steam not attached), fails the stage. What the game does next the t7kb plugin's watch tells you as it happens, the map's load too, clean or not: wait for its line, and call game_log on a problem it reports.")),
 		mcp.WithBoolean("mod",
 			mcp.Description("Target is a mod (mods/<name>) instead of a usermap; skips compile+light (default false).")),
 		mcp.WithString("light",

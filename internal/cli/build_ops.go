@@ -25,7 +25,8 @@ type buildStarted struct {
 }
 
 // buildStartedNext says where the build's verdict comes from.
-const buildStartedNext = "the build runs on its own: the t7kb plugin's watch says each link and compile verdict and when the build ends; " +
+const buildStartedNext = "the build runs on its own: the t7kb plugin's watch says each link and compile verdict, when the build ends " +
+	"and, with run, when the map has loaded, clean or not: end your turn and wait for that line, and call game_log only on a problem it reports; " +
 	"build with status reads how far it got, and its report once done"
 
 // buildOp is build's one operation, for both surfaces: by default it starts

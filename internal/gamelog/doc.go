@@ -46,7 +46,10 @@
 // log a new launch rewrote (its header changed) from its start, reading only
 // complete lines. It says a script error once per launch; a fatal error
 // (Com_ERROR); once the map has loaded, the assets its zone lists that the
-// game didn't find, else the Error lines of no known kind; a dialog the game
+// game didn't find, else the script errors or the Error lines of no known
+// kind the load printed, else that it loaded clean, so an agent can wait for
+// that line after a run (a launch's first clean load, and one after a load
+// with problems: a reload that changes nothing stays quiet); a dialog the game
 // shows, unless it repeats a fatal error the log said; and a process that
 // ended with an error code. Stock noise is never said, and a launch says at
 // most maxEvents lines, the last one pointing to game_log: each line

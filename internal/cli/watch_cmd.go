@@ -40,7 +40,7 @@ type source interface{ Tick() }
 
 func newWatchCmd() *cobra.Command {
 	var toolsPath string
-	c := &cobra.Command{Use: "watch", Short: "Say each problem the game has, each build's verdict and what Radiant reports as it happens, one line each, until stopped",
+	c := &cobra.Command{Use: "watch", Short: "Say each problem the game has, when its map has loaded, each build's verdict and what Radiant reports as it happens, one line each, until stopped",
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			ctx, stop := signal.NotifyContext(c.Context(), os.Interrupt)

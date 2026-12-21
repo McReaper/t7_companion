@@ -116,8 +116,44 @@ func TestWatchSaysTheMapsOwnProblemsOnceItLoaded(t *testing.T) {
 		t.Errorf("a /devmap reload, its own load:\n%q\nwant %q", said, want)
 	}
 	wt.appendTo(LogName, "------- Game Initialization -------\nModLoad done: zm_test\n")
+	want = "zm_test loaded (console_mp.log line 10): no script error, no missing asset"
+	if said := wt.tick(); len(said) != 1 || said[0] != want {
+		t.Errorf("a clean load after one with problems:\n%q\nwant %q", said, want)
+	}
+	wt.appendTo(LogName, "------- Game Initialization -------\nModLoad done: zm_test\n")
 	if said := wt.tick(); said != nil {
-		t.Errorf("a clean load says nothing: %q", said)
+		t.Errorf("a clean reload after a clean load changes nothing, and says nothing: %q", said)
+	}
+}
+
+// After a run the agent waits for the load's line: a clean load says so, once
+// per launch, and a load after a script error says it, though the error was
+// said already.
+func TestWatchSaysACleanLoadAndALoadAfterAScriptError(t *testing.T) {
+	wt := watch(t)
+	wt.tick()
+	wt.write(LogName, "logfile opened on Tue Oct 20 01:52:15 2026\n------- Game Initialization -------\n"+
+		"Error: Could not find fx \"fx/stock\".\nModLoad done: zm_test\n")
+	want := "zm_test loaded (console_mp.log line 4): no script error, no missing asset"
+	if said := wt.tick(); len(said) != 1 || said[0] != want {
+		t.Errorf("a clean first load, stock noise and all:\n%q\nwant %q", said, want)
+	}
+	wt.appendTo(LogName, "------- Game Initialization -------\n"+sre+"ModLoad done: zm_test\n")
+	said := wt.tick()
+	want = "zm_test loaded (console_mp.log line 11) after 1 script error(s); game_log zm_test has them"
+	if len(said) != 2 || !strings.HasPrefix(said[0], "script error: ") || said[1] != want {
+		t.Errorf("the script error, then the load after it:\n%q\nwant %q", said, want)
+	}
+	wt.appendTo(LogName, "------- Game Initialization -------\n"+sre+"ModLoad done: zm_test\n")
+	want = "zm_test loaded (console_mp.log line 18) after 1 script error(s); game_log zm_test has them"
+	if said := wt.tick(); len(said) != 1 || said[0] != want {
+		t.Errorf("the same script error again: not said twice, but the load counts it:\n%q\nwant %q", said, want)
+	}
+
+	// the next launch: its first clean load is said again
+	wt.write(LogName, "logfile opened on Wed Oct 21 09:00:00 2026\nModLoad done: zm_test\n")
+	if said := wt.tick(); len(said) != 1 || said[0] != "zm_test loaded (console_mp.log line 2): no script error, no missing asset" {
+		t.Errorf("the next launch's clean load: %q", said)
 	}
 }
 
