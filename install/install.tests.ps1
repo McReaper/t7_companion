@@ -32,11 +32,20 @@ function curl.exe {
     $global:LASTEXITCODE = 0
 }
 
-function Invoke-RestMethod {
+# The database digest of each earlier release GitHub still lists, by tag.
+$global:Release.past = @{}
+
+function Invoke-RestMethod([string]$Uri) {
     if ($global:Release.apiFails) { throw "API rate limit exceeded" }
-    [pscustomobject]@{ tag_name = $global:Release.tag; assets = @(
+    $tag, $digest = $global:Release.tag, $global:Release.digest
+    if ($Uri -notlike "*/releases/latest") {
+        $tag = Split-Path -Leaf $Uri
+        if ($Uri -notlike "*/releases/tags/*" -or -not $global:Release.past.ContainsKey($tag)) { throw "404: $Uri" }
+        $digest = $global:Release.past[$tag]
+    }
+    [pscustomobject]@{ tag_name = $tag; assets = @(
         [pscustomobject]@{ name = "t7kb_windows_amd64.zip"; digest = "sha256:0123" },
-        [pscustomobject]@{ name = "t7kb.db.zip"; digest = $global:Release.digest }) }
+        [pscustomobject]@{ name = "t7kb.db.zip"; digest = $digest }) }
 }
 
 function Get-Digest([string]$path) { "sha256:" + (Get-FileHash $path -Algorithm SHA256).Hash.ToLower() }
@@ -124,6 +133,43 @@ $cases = [ordered]@{
         Assert-Downloads "t7kb_windows_amd64.zip"
         Assert (-not (Test-Path "$dir\t7kb.db")) "the stale t7kb.db stayed"
         Assert ($out -match "unpacks the new database") "printed: $out"
+    }
+    "an update keeps a current database whose zip was deleted" = {
+        $global:Release.digest = Get-Digest $global:Release.new
+        $global:Release.past = @{ "v4.2.0" = $global:Release.digest }
+        $dir = New-Install "nozip" "new" "newer" "v4.2.0"
+        Remove-Item "$dir\t7kb.db.zip"
+        $out = Invoke-Install $dir
+        Assert-Downloads "t7kb_windows_amd64.zip"
+        Assert ((Get-Content "$dir\t7kb.exe" -Raw).Trim() -eq "binary") "t7kb.exe wasn't updated"
+        Assert (Test-Path "$dir\t7kb.db") "t7kb.db was deleted"
+        Assert ($out -match "database didn't change") "printed: $out"
+        Assert ((Get-Content "$dir\release.txt" -Raw).Trim() -eq "v4.3.0") "the stamp wasn't updated"
+    }
+    "an update replaces an old database whose zip was deleted" = {
+        $global:Release.digest = Get-Digest $global:Release.new
+        $global:Release.past = @{ "v4.1.0" = Get-Digest $global:Release.old }
+        $dir = New-Install "nozip-old" "old" "newer" "v4.1.0"
+        Remove-Item "$dir\t7kb.db.zip"
+        $out = Invoke-Install $dir
+        Assert-Downloads "t7kb_windows_amd64.zip,t7kb.db.zip"
+        Assert ((Get-Content "$dir\t7kb.db.zip" -Raw) -eq "database new") "t7kb.db.zip isn't the release's"
+        Assert (-not (Test-Path "$dir\t7kb.db")) "the old t7kb.db stayed"
+        Assert ($out -match "unpacks the new database") "printed: $out"
+    }
+    "an update downloads the database when nothing says which one a deleted zip left" = {
+        $global:Release.past = @{}
+        foreach ($case in @{ tag = ""; digest = Get-Digest $global:Release.new },
+                          @{ tag = "v4.2.0"; digest = Get-Digest $global:Release.new },
+                          @{ tag = "v4.2.0"; digest = $null }) {
+            $global:Release.digest = $case.digest
+            $dir = New-Install "nozip-unknown" "new" "newer" $case.tag
+            Remove-Item "$dir\t7kb.db.zip"
+            Invoke-Install $dir | Out-Null
+            Assert-Downloads "t7kb_windows_amd64.zip,t7kb.db.zip"
+            Assert (-not (Test-Path "$dir\t7kb.db")) "the old t7kb.db stayed"
+            Remove-Item $dir -Recurse
+        }
     }
     "without -Force, the latest release installed downloads nothing" = {
         $global:Release.digest = Get-Digest $global:Release.new
