@@ -1,6 +1,6 @@
 ---
 name: contribute
-description: How to improve the t7kb plugin's skills and send the change upstream as a pull request to McReaper/t7_companion — from a plugin install (fork, branch, edit, validate, `gh pr create`, only with the user's go-ahead) or from a clone of the repo. Covers when a finding deserves a new skill versus a line in an existing one, the description/trigger craft, the house body style (claim-shaped headings, symptom → cause → fix → why), the grounding bar every BO3 claim must clear (t7kb reliability → raw mod-tools install), the validator, and the mandatory follow-ups. Use when a t7kb skill's advice proved wrong, stale, or missing a step during real modding work; when a session has just verified a silent-failure trap or fix no skill mentions; when the user wants to report, fix or extend a skill, contribute, or open a PR or issue on t7kb; or when editing any `plugin/skills/*/SKILL.md`. Not for answering BO3 questions — that's t7kb:knowledge-base and the craft skills.
+description: How to improve the t7kb plugin's skills and send the change upstream as a pull request to McReaper/t7_companion, from a plugin install or a clone, only with the user's go-ahead. Use when a t7kb skill's advice proved wrong, stale, or missing a step during real modding work; when a session has just verified a silent-failure trap or fix no skill mentions; when the user wants to report, fix or extend a skill, contribute, or open a PR or issue on t7kb; or when editing any `plugin/skills/*/SKILL.md`. Not for answering BO3 questions — that's t7kb:knowledge-base and the craft skills.
 ---
 
 # Contributing to the t7kb skills
@@ -70,10 +70,11 @@ plugin/skills/<name>/references/*.md   ← optional detail, one level deep
 The body only ever gets read if the description won, and Claude **undertriggers** by default — a shy, tasteful description silently loses. The house pattern:
 
 ```
-How to <do the craft> — <sub-topics in real BO3 jargon>. Use when <symptom-side situations, literal error strings>. Distinct from <sibling> (<what it owns>) — this is <the niche>.
+How to <do the craft> — <a short clause naming its tools or files>. Use when <symptom-side situations, literal error strings>. Distinct from <sibling> (<what it owns>) — this is <the niche>.
 ```
 
 - **Hard format rules** (the validator enforces them): ≤ **1,024 characters** — counted as characters, not bytes; **no XML-like tags**, so write placeholders as `…` or `{name}`, never `<name>`; **no `: ` or ` #`** inside the unquoted value (strict YAML rejects it — rephrase a literal error string's colon away); **third person**, no "you". Treat a description that lands at 1,005+ as a smell: it was optimised to the ceiling rather than to the reader.
+- **The listing is shared, so leave out what the body covers.** Claude Code lists every skill of every plugin within 1% of the context window, and past it drops whole descriptions, the least-used skills' first. A run of sub-topics adds length, not triggers: the body has them, and the model ties them to the craft on its own. Spend the characters on symptoms, error strings and the boundary.
 - **Jargon density is a feature.** `iwfx`, `angleVelRoll`, `scriptparsetree`, `clientfield` are what users actually type; "effects and particles" matches nothing.
 - **Trigger on symptoms, not topics** — "a wallbuy shows Cost 0", "zombies blind to a player in plain sight" — and paste the exact error string when the craft has one.
 - **Name the negative** and keep the **"Distinct from" clause** on anything adjacent to a sibling. When trimming, cut connectives and hedges — never a symptom, an error string, or the boundary.
