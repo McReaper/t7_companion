@@ -21,10 +21,16 @@ $dbZip = Join-Path $Target "t7kb.db.zip"
 # The release an install came from, written once it is in place.
 $stamp = Join-Path $Target "release.txt"
 
-# The latest release as GitHub's API describes it, or $null when it can't say
-# (offline, rate-limited).
-function Get-LatestRelease {
-    try { return Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" } catch { return $null }
+# A release as GitHub's API describes it ("latest", or "tags/<tag>"), or $null
+# when it can't say (offline, rate-limited).
+function Get-ReleaseInfo([string]$which) {
+    try { return Invoke-RestMethod "https://api.github.com/repos/$repo/releases/$which" } catch { return $null }
+}
+
+# The SHA-256 of a release's t7kb.db.zip, as GitHub lists it ("sha256:<hex>"),
+# or $null when it doesn't.
+function Get-DatabaseDigest($info) {
+    if ($info) { return ($info.assets | Where-Object { $_.name -eq "t7kb.db.zip" }).digest }
 }
 
 # The version the install at $Target runs, without its "v", or $null when
@@ -39,7 +45,7 @@ function Get-InstalledVersion {
 }
 
 # Return, not exit: piped into iex, exit would close the user's PowerShell.
-$release = Get-LatestRelease
+$release = Get-ReleaseInfo "latest"
 if (-not $Force -and (Test-Path $exe) -and ((Test-Path $db) -or (Test-Path $dbZip))) {
     if (-not $release) {
         Write-Host "t7kb is installed at $Target, and GitHub didn't say which release is the latest (offline or rate-limited): nothing changed. Run this again later, or pass -Force to reinstall."
@@ -89,20 +95,25 @@ Get-ChildItem (Join-Path $Target "bridge") -File -ErrorAction SilentlyContinue |
     Where-Object { $_.Name -like "T7RadiantBridge-*.dll" -or $_.Name -in "MinHook-LICENSE.txt", "T7RadiantBridge.log" } |
     ForEach-Object { try { Remove-Item $_.FullName -Force -ErrorAction Stop } catch {} }
 
-# The database changes far less often than the binary: the zip already here
-# stays when it is the release's. GitHub lists its SHA-256 as "sha256:<hex>";
-# without it (the API couldn't say), the zip downloads.
-$digest = $null
-if ($release) { $digest = ($release.assets | Where-Object { $_.name -eq "t7kb.db.zip" }).digest }
-if ((Test-Path $dbZip) -and "sha256:$((Get-FileHash $dbZip -Algorithm SHA256).Hash)" -eq $digest) {
-    Write-Host "  t7kb.db.zip is the release's: kept"
+# The database changes far less often than the binary: the one already here
+# stays when it is the release's. Its zip's hash tells; with the zip deleted to
+# save its space, t7kb.db is the database of the release the install stamped.
+# When neither can say, the zip downloads.
+$installed = $null
+if (Test-Path $dbZip) {
+    $installed = "sha256:$((Get-FileHash $dbZip -Algorithm SHA256).Hash)"
+} elseif ((Test-Path $db) -and (Test-Path $stamp)) {
+    $installed = Get-DatabaseDigest (Get-ReleaseInfo "tags/$((Get-Content $stamp -Raw).Trim())")
+}
+if ($installed -and $installed -eq (Get-DatabaseDigest $release)) {
+    Write-Host "  the database is the release's: kept"
 } else {
     Get-Release "t7kb.db.zip" $dbZip
 }
 # Left zipped on purpose: the binary unpacks it on its next start, when
 # t7kb.db is missing. A t7kb.db older than the zip wasn't unpacked from it
 # (a new zip, or an update that failed before this line): it goes.
-if ((Test-Path $db) -and (Get-Item $db).LastWriteTime -lt (Get-Item $dbZip).LastWriteTime) {
+if ((Test-Path $db) -and (Test-Path $dbZip) -and (Get-Item $db).LastWriteTime -lt (Get-Item $dbZip).LastWriteTime) {
     Remove-Item $db -Force
 }
 
