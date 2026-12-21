@@ -60,7 +60,6 @@ type launch struct {
 	lookups []Line // the failed lookups since the last map load began
 	others  int    // the other Error lines since then
 	errs    int    // the script errors since then, said or not
-	clean   bool   // the last load said was clean
 }
 
 func newLaunch() *launch {
@@ -176,9 +175,9 @@ func (w *Watcher) line(f *follow, l Line) {
 }
 
 // loaded says, once the map has loaded, the assets its zone lists that the
-// game didn't find, the script errors and the other Error lines the load
-// printed, else that it loaded clean: a launch's first clean load, and one
-// after a load with problems, so a reload that changes nothing stays quiet.
+// game didn't find, else the script errors or the other Error lines the load
+// printed, else that it loaded clean: one line per load, a reload's too, as
+// an agent that asked for one waits for it.
 func (w *Watcher) loaded(f *follow, l Line, name string) {
 	ln := f.launch
 	zoned := Zoned(w.Root, name, false)
@@ -197,10 +196,9 @@ func (w *Watcher) loaded(f *follow, l Line, name string) {
 		w.say(f, fmt.Sprintf("%s after %d script error(s); game_log %s has them", at, ln.errs, name))
 	case ln.others > 0:
 		w.say(f, fmt.Sprintf("%s after %d Error line(s) of no known kind; game_log %s has them", at, ln.others, name))
-	case !ln.clean:
+	default:
 		w.say(f, at+": no script error, no missing asset")
 	}
-	ln.clean = len(mine) == 0 && ln.errs == 0 && ln.others == 0
 	ln.lookups, ln.others, ln.errs = nil, 0, 0
 }
 

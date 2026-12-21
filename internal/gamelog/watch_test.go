@@ -121,14 +121,14 @@ func TestWatchSaysTheMapsOwnProblemsOnceItLoaded(t *testing.T) {
 		t.Errorf("a clean load after one with problems:\n%q\nwant %q", said, want)
 	}
 	wt.appendTo(LogName, "------- Game Initialization -------\nModLoad done: zm_test\n")
-	if said := wt.tick(); said != nil {
-		t.Errorf("a clean reload after a clean load changes nothing, and says nothing: %q", said)
+	want = "zm_test loaded (console_mp.log line 12): no script error, no missing asset"
+	if said := wt.tick(); len(said) != 1 || said[0] != want {
+		t.Errorf("a clean reload after a clean load, said too:\n%q\nwant %q", said, want)
 	}
 }
 
-// After a run the agent waits for the load's line: a clean load says so, once
-// per launch, and a load after a script error says it, though the error was
-// said already.
+// After a run the agent waits for the load's line: a clean load says so, and
+// a load after a script error says it, though the error was said already.
 func TestWatchSaysACleanLoadAndALoadAfterAScriptError(t *testing.T) {
 	wt := watch(t)
 	wt.tick()
