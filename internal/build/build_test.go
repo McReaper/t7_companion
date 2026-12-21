@@ -172,3 +172,27 @@ func TestRunBuildReport_Validation(t *testing.T) {
 		})
 	}
 }
+
+// MapRead is the .map a build hands cod2map or the light bake, which a caller
+// checks Radiant's unsaved changes against.
+func TestMapReadIsTheMapACompileOrALightReads(t *testing.T) {
+	t.Setenv("TA_TOOLS_PATH", "")
+	t.Setenv("TA_GAME_PATH", "")
+	tools := fakeTools(t)
+	zm := filepath.Join(tools, "map_source", "zm", "zm_x.map")
+	for _, tc := range []struct {
+		o    Options
+		want string
+	}{
+		{Options{ToolsPath: tools, Stages: "compile,light,link", Light: "medium"}, zm},
+		{Options{ToolsPath: tools, Stages: "light", Light: "medium"}, zm},
+		{Options{ToolsPath: tools, Stages: "compile", OnlyEnts: true, Light: "medium"}, zm},
+		{Options{ToolsPath: tools, Stages: "link,run", Light: "medium"}, ""},
+		{Options{ToolsPath: tools, Stages: "compile,light,link", Light: "medium", Mod: true}, ""},
+		{Options{}, ""}, // no install: the build can't start
+	} {
+		if got := MapRead(&tc.o, "zm_x"); got != tc.want {
+			t.Errorf("%+v: %q, want %q", tc.o, got, tc.want)
+		}
+	}
+}

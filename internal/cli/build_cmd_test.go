@@ -27,7 +27,7 @@ func sampleReport(ok bool) build.Report {
 // linker linked without.
 func TestPrintBuildReport(t *testing.T) {
 	var out bytes.Buffer
-	if err := finishBuild(&out, false, sampleReport(true)); err != nil {
+	if err := finishBuild(&out, false, builtReport{Report: sampleReport(true)}); err != nil {
 		t.Fatal(err)
 	}
 	want := "build zm_test (usermap)\n" +
@@ -42,7 +42,7 @@ func TestPrintBuildReport(t *testing.T) {
 	}
 
 	out.Reset()
-	err := finishBuild(&out, false, sampleReport(false))
+	err := finishBuild(&out, false, builtReport{Report: sampleReport(false)})
 	if err == nil || err.Error() != "build failed at link" {
 		t.Errorf("err = %v", err)
 	}
@@ -55,7 +55,7 @@ func TestPrintBuildReport(t *testing.T) {
 
 func TestFinishBuildJSON(t *testing.T) {
 	var out bytes.Buffer
-	err := finishBuild(&out, true, sampleReport(false))
+	err := finishBuild(&out, true, builtReport{Report: sampleReport(false)})
 	if err == nil {
 		t.Error("a failed build must still fail the command")
 	}

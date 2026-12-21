@@ -239,7 +239,7 @@ func runSamples(t *testing.T, root string, add func(key, s string)) {
 	sort.Strings(maps)
 	for _, ff := range maps {
 		name := filepath.Base(filepath.Dir(filepath.Dir(ff)))
-		if v, err := buildOp(&build.Options{ToolsPath: root}, name, false, true, io.Discard); err == nil {
+		if v, err := buildOp(context.Background(), &build.Options{ToolsPath: root}, name, false, true, io.Discard); err == nil {
 			run("build|status of a linked map", v, nil)
 			break
 		}

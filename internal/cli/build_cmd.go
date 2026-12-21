@@ -60,23 +60,26 @@ func newBuildCmd() *cobra.Command {
 
 func runBuild(cmd *cobra.Command, o *build.Options, name string, wait, status, jsonOut bool) error {
 	stdout := cmd.OutOrStdout()
-	v, err := buildOp(o, name, wait, status, stdout)
+	v, err := buildOp(cmd.Context(), o, name, wait, status, stdout)
 	if err != nil {
 		return err
 	}
-	if rep, ok := v.(build.Report); ok {
+	if rep, ok := v.(builtReport); ok {
 		return finishBuild(stdout, jsonOut, rep)
 	}
 	return printIndented(stdout)(v, nil)
 }
 
-func finishBuild(out io.Writer, asJSON bool, rep build.Report) error {
+func finishBuild(out io.Writer, asJSON bool, rep builtReport) error {
 	if asJSON {
 		enc := json.NewEncoder(out)
 		enc.SetIndent("", "  ")
 		_ = enc.Encode(rep)
 	} else {
-		printBuildReport(out, rep)
+		printBuildReport(out, rep.Report)
+		if rep.Warning != "" {
+			fmt.Fprintf(out, "warning: %s\n", rep.Warning)
+		}
 	}
 	if !rep.OK {
 		return fmt.Errorf("build failed at %s", rep.FailedStage)

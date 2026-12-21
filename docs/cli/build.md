@@ -19,7 +19,7 @@ t7kb create zm_leviathan --write
 
 ## `t7kb build <name>`
 
-Runs the build pipeline on a map, or a mod with `--mod`: `gdtdb` first (so your GDT edits reach the link), then the stages you ask for. The build runs on its own and the command returns at once; `--status` then says how far it got, and gives its report once done, a short result per stage. One build of a map or mod runs at a time.
+Runs the build pipeline on a map, or a mod with `--mod`: `gdtdb` first (so your GDT edits reach the link), then the stages you ask for. The build runs on its own and the command returns at once; `--status` then says how far it got, and gives its report once done, a short result per stage. One build of a map or mod runs at a time. The compile and the light read the `.map` as last saved: when a Radiant holds unsaved changes to it, the build runs all the same and its answer warns that they aren't in it.
 
 | Stage | What runs |
 | --- | --- |

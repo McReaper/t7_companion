@@ -10,14 +10,18 @@ import (
 	"time"
 
 	"github.com/McReaper/t7_companion/internal/build"
+	"github.com/McReaper/t7_companion/internal/radiant/radianttest"
 )
 
 // standInBuild replaces the build's entry points: each records what it was
 // asked, and answers as a build of zm_x would.
 func standInBuild(t *testing.T) *[]string {
 	t.Helper()
-	oldRun, oldStart, oldStatus, oldResume := buildRun, buildStart, buildStatus, buildResume
-	t.Cleanup(func() { buildRun, buildStart, buildStatus, buildResume = oldRun, oldStart, oldStatus, oldResume })
+	oldRun, oldStart, oldStatus, oldResume, oldMapRead := buildRun, buildStart, buildStatus, buildResume, buildMapRead
+	t.Cleanup(func() {
+		buildRun, buildStart, buildStatus, buildResume, buildMapRead = oldRun, oldStart, oldStatus, oldResume, oldMapRead
+	})
+	buildMapRead = func(*build.Options, string) string { return "" }
 	var calls []string
 	buildRun = func(_ *build.Options, name string, _ io.Writer) (build.Report, error) {
 		calls = append(calls, "wait "+name)
@@ -117,3 +121,53 @@ func TestSpawnBuildStartsADetachedProcess(t *testing.T) {
 type errString string
 
 func (e errString) Error() string { return string(e) }
+
+// A build that reads a .map Radiant holds unsaved changes to still runs, and
+// both surfaces warn that the changes aren't in it.
+func TestBuildWarnsOfUnsavedChangesRadiantHolds(t *testing.T) {
+	calls := standInBuild(t)
+	const zmX = `C:\bo3\map_source\zm\zm_x.map`
+	reads := zmX
+	buildMapRead = func(*build.Options, string) string { return reads }
+	f := radianttest.New(40, `c:/BO3/map_source/zm/zm_x.map`)
+	onMachine(t, f)
+	f.Update(func(f *radianttest.Fake) { f.Modified = true })
+	want := "the Radiant of pid 40 has unsaved changes to c:/BO3/map_source/zm/zm_x.map: this build reads the map as last saved, without them; " +
+		"save them (map_command File/Save) and build again to include them"
+
+	res := callBuildTool(t, map[string]any{"name": "zm_x"})
+	var started buildStarted
+	if err := json.Unmarshal([]byte(resultText(res)), &started); err != nil || started.Warning != want {
+		t.Errorf("the started build warns:\n%s\nwant %q", resultText(res), want)
+	}
+	res = callBuildTool(t, map[string]any{"name": "zm_x", "wait": true})
+	if text := resultText(res); res.IsError || !strings.Contains(text, `"warning": "`+want+`"`) || !strings.Contains(text, `"target": "zm_x"`) {
+		t.Errorf("the report warns beside the build's fields: %s", text)
+	}
+	root := newRootCmd()
+	var out bytes.Buffer
+	root.SetOut(&out)
+	root.SetArgs([]string{"build", "zm_x", "--wait"})
+	if err := root.Execute(); err != nil || !strings.Contains(out.String(), "build OK") || !strings.Contains(out.String(), "warning: "+want) {
+		t.Errorf("the CLI prints the warning after the report: %v\n%s", err, out.String())
+	}
+	if got := strings.Join(*calls, "|"); got != "start zm_x|wait zm_x|wait zm_x" {
+		t.Errorf("each build ran all the same: %s", got)
+	}
+
+	for _, tc := range []struct {
+		why      string
+		reads    string
+		modified bool
+	}{
+		{"saved", zmX, false},
+		{"another map's changes", `C:\bo3\map_source\zm\zm_y.map`, true},
+		{"a build that reads no .map", "", true},
+	} {
+		reads = tc.reads
+		f.Update(func(f *radianttest.Fake) { f.Modified = tc.modified })
+		if text := resultText(callBuildTool(t, map[string]any{"name": "zm_x"})); strings.Contains(text, "warning") {
+			t.Errorf("%s: no warning, got %s", tc.why, text)
+		}
+	}
+}

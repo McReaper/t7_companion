@@ -20,7 +20,7 @@ Radiant holds the open map, and its next save overwrites the file on disk, so ev
 3. Edit in batches the mapper would undo as a whole (`t7kb:map_edit`). A batch refused because the mapper changed something since it was read means read again and check the request still holds before resending.
 4. Look at the result (`t7kb:map_view`).
 5. Use Radiant's own tools for what they do better — CSG, the Patch menu (`t7kb:map_command`).
-6. Save through Radiant (`File/Save`) before a build: the build compiles the file on disk, not Radiant's memory.
+6. Save through Radiant (`File/Save`) before a build: the build compiles the file on disk, not Radiant's memory. A build started over unsaved changes runs on the last save, and its answer's `warning` says so: save, and build again.
 
 The traps of working this way — the template's start room, batches, undo, copies, zones, Radiant's tools — are in `references/map-tools.md`.
 
