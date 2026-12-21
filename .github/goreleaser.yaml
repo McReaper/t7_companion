@@ -87,9 +87,9 @@ release:
 
     **Any other MCP-capable agent (Codex, OpenCode, Cursor, Copilot, ...):** paste this release page, or the [README](https://github.com/McReaper/t7_companion), to your agent and it can run the steps below itself — or do it by hand:
 
-    1. Download `t7kb_windows_amd64.zip` **and** `t7kb.db.zip`.
+    1. Download `t7kb_windows_amd64.zip` **and** `t7kb.db.zip`. On an update, skip `t7kb.db.zip` if its SHA-256 (beside it under Assets) is the same here as on the page of the release you have: your database is current.
     2. Extract `t7kb_windows_amd64.zip` into a folder of its own (the installer uses `%LOCALAPPDATA%\t7kb`), not into the game.
-    3. Drop `t7kb.db.zip` into the same folder, next to the binary — it is unpacked automatically on first run. After an update, delete the old `t7kb.db` so the new zip is unpacked.
+    3. Drop `t7kb.db.zip` into the same folder, next to the binary — it is unpacked automatically on first run. On an update that brings a new one, delete the old `t7kb.db` so the new zip is unpacked.
     4. Register `t7kb mcp` as an MCP stdio server with your agent.
 
     Everything runs locally and offline.
