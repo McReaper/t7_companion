@@ -19,9 +19,7 @@ Referenced from `plugin/skills/anim-retarget/SKILL.md`. Read that file first —
 old-CoD rig + its anim  ──HumanIK retarget──▶  BO3 rig (baked keys)  ──export──▶ .xanim  ──(Player anim? add to all_player.atr)──▶ in-game
 ```
 
-Retarget in **Maya with HumanIK**; manual per-joint constraints are a dead end cross-gen (below). Rip rigs and anims as **Cast** (SEanim/SEModel are deprecated).
-
-**Order (source first, then target, then link):**
+The order the parent skill gives, step by step:
 
 1. **Import the old-CoD (source) rig** alone — fresh Cast import is in bind pose.
 2. **Characterize it** (map the joints, table below).
@@ -32,7 +30,7 @@ Retarget in **Maya with HumanIK**; manual per-joint constraints are a dead end c
 7. On the target, set **Source = the source character** → it retargets live; scrub to check.
 8. **Bake** onto the target skeleton, then **export** (Select > Hierarchy).
 
-The invariant is **step 3 before step 4**: Lock each rig in bind *before* any animation touches it (next sections).
+What must hold is **step 3 before step 4**; the sections below say what a Lock on a posed rig costs.
 
 ## Why not manual constraints
 

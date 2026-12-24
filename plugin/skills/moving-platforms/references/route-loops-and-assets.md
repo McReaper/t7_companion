@@ -2,22 +2,20 @@ Deep-dive detail for **t7kb:moving-platforms** (`plugin/skills/moving-platforms/
 
 Contents:
 
-- [A closed node cycle hangs the server](#a-closed-node-cycle-hangs-the-server)
+- [Loop a route by re-attaching at the end of an open chain](#loop-a-route-by-re-attaching-at-the-end-of-an-open-chain)
 - [A node's `speed` reads back in inches per second](#a-nodes-speed-reads-back-in-inches-per-second)
 - [Per-node stops: node KVPs only act inside `paths()`, which a zombies vehicle never runs](#per-node-stops-node-kvps-only-act-inside-paths-which-a-zombies-vehicle-never-runs)
 - [Two stock vehicle defaults that fight a platform](#two-stock-vehicle-defaults-that-fight-a-platform)
-- [The shipped platform assets are collmap-only and `type=plane`](#the-shipped-platform-assets-are-collmap-only-and-typeplane)
+- [What the community platform GDT holds, and how to size one](#what-the-community-platform-gdt-holds-and-how-to-size-one)
 - [Getting a use prompt to actually appear](#getting-a-use-prompt-to-actually-appear)
 - [The parked-case navmesh cutter (Origins tank)](#the-parked-case-navmesh-cutter-origins-tank)
 - [When an anim's destination isn't a tag](#when-an-anims-destination-isnt-a-tag)
-- [One use trigger at a time](#one-use-trigger-at-a-time)
+- [Keep two use triggers from overlapping on a mover](#keep-two-use-triggers-from-overlapping-on-a-mover)
 - [Traversals can't move](#traversals-cant-move)
 
-## A closed node cycle hangs the server
+## Loop a route by re-attaching at the end of an open chain
 
-(Verified on a real build.) Making the last `info_vehicle_node` `target` the first one — the obvious way to loop a route — produces a black screen at load and `Com_ERROR: EXE_ERR_SERVER_TIMEOUT`, with **no script output at all** in `console_mp.log`; with `SPLINE_NODE` set it is reliably fatal.
-
-So a BO3 vehicle path must be an **open chain**. To loop a route, keep the chain open and catch the engine's own path-end notify (`vehicle_shared.gsc`):
+A closed chain hangs the server at load (parent skill). Keep it open and catch the engine's own path-end notify (`vehicle_shared.gsc`):
 
 ```gsc
 while ( true )
@@ -76,7 +74,7 @@ self notify( "kill_disconnect_paths_forever" );
 
 BO2's bus carried neither, and cut paths surgically instead: explicit `disconnectpaths()` / `connectpaths()` calls on dedicated blocker brushes (its cow-catcher blocker, its path blockers), never on the bus.
 
-## The shipped platform assets are collmap-only and `type=plane`
+## What the community platform GDT holds, and how to size one
 
 If a community prefab pack put `t7_moving_platforms.gdt` in your `source_data/`, you get `moving_platform_32x32` / `_64x64` / `_128x128` and `hovering_platform_128x128` ready to use — no APE authoring for a first pass. Three things to know:
 
@@ -104,9 +102,9 @@ For the *parked* case, the Origins tank does connect the ground navmesh to a mov
 
 The parent skill covers an anim that ends on a tag (`GetStartOrigin`/`GetStartAngles` give the boarding spot). A port whose joints sit outside the vehicle (BO2's window anims are anchored on the window plane) has no tag to land on, so the destination has to be derived instead: read the travel with `GetMoveDelta( anim, 0, 1, self )` and project it on the parent's frame **at the moment of the move**, after `StopAnimScripted`. Deriving it beats measuring a constant per animation, since a re-export carries its own arrival.
 
-## One use trigger at a time
+## Keep two use triggers from overlapping on a mover
 
-**A player holds one use trigger at a time**, so two overlapping volumes cancel and someone standing between them gets **no prompt at all**. BO3's per-player escape for barriers — `zm_unitrigger::unitrigger_force_per_player_triggers` — doesn't reach a mover: unitriggers register at a fixed origin, and there is nothing in `_zm_unitrigger.gsc` to follow a parent.
+Two overlapping volumes cancel each other's prompt (parent skill). BO3's per-player escape for barriers — `zm_unitrigger::unitrigger_force_per_player_triggers` — doesn't reach a mover: unitriggers register at a fixed origin, and there is nothing in `_zm_unitrigger.gsc` to follow a parent.
 
 So shape the volumes so they never touch — Radiant's job, not a radius guessed in script — the way BO2's bus rebuild trigger does: **placed in the map**, wired with `enablelinkto()` / `linkto( bus )` with no tag or offset (preserving the mapper's transform) / `setmovingplatformenabled( 1 )`.
 

@@ -22,7 +22,7 @@ A map made from `ZM Mod Level` opens on the template's start room inside a sky b
 
 ## One batch per step the mapper would undo
 
-A batch is one entry in Radiant's undo menu, its `label` the name the mapper reads there ("t7kb: kitchen"). Make a batch of what the mapper would take back together — a room's floor, walls and ceiling, a corridor, the lights of one space — not one call per brush: each call is its own undo step and its own read of the map.
+Make a batch of what the mapper would take back together — a room's floor, walls and ceiling, a corridor, the lights of one space — and label it with the name they would look for in the undo menu ("kitchen"). One call per brush gives them as many undo steps, and as many reads of the map.
 
 ## Undoing a deleted brush entity brings back world brushes
 
@@ -34,7 +34,7 @@ A row of pillars, wall panels or lamps is one piece built and textured, then cop
 
 ## Zone every space players reach: volumes, spawners, then the script's links
 
-A zone is what the zone manager reads: every `info_volume` named for it, the riser spawners its first volume targets, and an `add_adjacent_zone` call in the map's script for each passage (verified in the install's `_zm_zonemgr.gsc`). Place each volume as a brush entity of class `info_volume` with the keys the template's start zone carries (`targetname` the zone's name, `target` its spawners', `script_noteworthy` `player_volume`), over the floor players reach: real zones aren't rectangles (Treyarch's `zm_giant` has 12 zones of 32 volumes, some angled). For the spawners, copy one of the template's `start_zone_spawners` structs onto the new floor, clear of walls, and set the copies' `targetname` to the new volume's `target`. Then write the `add_adjacent_zone` calls in the map's script, since the map tools write no script: `always_on` opens a link from the start, a door's flag when it is bought. Zombies walk the navmesh compiled from the floors (**t7kb:zombies-ai**).
+What a zone is, and what fails without one, is the parent skill's. The zone manager gathers every `info_volume` of the zone's name, but takes the spawners of the first one alone (verified in the install's `_zm_zonemgr.gsc`). Place each volume as a brush entity of class `info_volume` with the keys the template's start zone carries (`targetname` the zone's name, `target` its spawners', `script_noteworthy` `player_volume`), over the floor players reach: real zones aren't rectangles (Treyarch's `zm_giant` has 12 zones of 32 volumes, some angled). For the spawners, copy one of the template's `start_zone_spawners` structs onto the new floor, clear of walls, and set the copies' `targetname` to the new volume's `target`. Then write an `add_adjacent_zone` call for each passage in the map's script, since the map tools write no script: `always_on` opens a link from the start, a door's flag when it is bought.
 
 ## Radiant's Patch menu reshapes what it is run on
 

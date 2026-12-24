@@ -2,8 +2,6 @@
 
 Referenced from `plugin/skills/anim-retarget/SKILL.md`. Read that file first — this covers the direct-constraint retarget for arms-only rigs in depth: constraint-type selection per joint, the finger-name remapping trap, the "arms rotated 90°" fix, dead ends already ruled out, and the three post-bake fixes (arm length, wrist-twist chain, curled fingers).
 
-A **viewhands** rig is arms-only — no `j_mainroot`, no spine, no legs — so **HumanIK cannot characterise it at all**: Lock only enables once the required biped bones are filled, and they never will be. Drive it with direct constraints instead.
-
 > **The numbers here are one worked example, not constants** (verified on one port): MW3 `berlin_sgt_down_recovery_vm` → `c_zom_der_dempsey_viewhands` (110 bones). The techniques transfer; the angles, offsets and bone counts do not — re-measure on your rig pair.
 
 **`-mo` on every constraint, and co-locate the rigs first.** The two rigs' bind axes differ by **40° (pinky) to 174° (right metacarpals), median 54°** — a plain `orientConstraint` copies the *absolute* source axis and twists every joint at rest, so `-mo` (offset captured in bind) is mandatory, not optional. And co-locate before constraining: MW3 is rooted at `tag_origin` with `tag_view` at Z=152.4 while the **BO3 root IS `tag_view`** at 0. Constrain across that gap and `-mo` bakes a ~150-unit offset into the constraint; every rotation of the source then swings the target through a huge arc and the arms fly off sideways. After co-locating, `tag_view`/`tag_ads`/`tag_cambone`/`tag_camera` match to 0.00.
