@@ -43,6 +43,7 @@ func toolsets(st *store.Store, emb *embed.Embedder) []toolset {
 		shaderToolset(),
 		mapToolset(),
 		gameToolset(),
+		aiToolset(),
 	}
 }
 

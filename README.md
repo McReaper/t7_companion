@@ -83,6 +83,7 @@ https://github.com/user-attachments/assets/2385ffa5-9c33-4aff-ba5c-1b442446d75d
 >             t6["shader_decompile"]
 >             t7["radiant_open<br/>map_find<br/>map_view<br/>map_edit<br/>map_command<br/>map_check<br/>map_bounds"]
 >             t8["game_log"]
+>             t9["ai_check"]
 >         end
 >         K[("10 years of BO3<br/>modding knowledge")]
 >     end
@@ -92,6 +93,7 @@ https://github.com/user-attachments/assets/2385ffa5-9c33-4aff-ba5c-1b442446d75d
 >             sc["GSC / CSC scripts"]
 >             z["Zone files"]
 >             m[".map sources"]
+>             ait["AI trees and anim tables"]
 >         end
 >         subgraph MTB["Treyarch's mod tools"]
 >             radiant_modtools["Radiant"]
@@ -122,6 +124,7 @@ https://github.com/user-attachments/assets/2385ffa5-9c33-4aff-ba5c-1b442446d75d
 >     t6 -.->|"decompiles"| o5
 >     t7 -->|"drives"| radiant_modtools
 >     t8 -.->|"reads"| o6
+>     t9 -.->|"checks"| ait
 > ```
 >
 > Solid arrows change something, dotted ones only read, and the thick one runs Treyarch's tools.

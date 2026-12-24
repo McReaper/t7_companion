@@ -42,7 +42,7 @@ Targets **Go 1.25** (`go.mod`). `GOTOOLCHAIN=auto` (the default) fetches the rig
 
 Any hybrid search (and `TestHybridSearch`) loads the embedding model via go-sentex. By default the model is looked up in a `models/` dir **beside the binary** (the release bundle); for dev, set `HF_HOME` to your global HuggingFace cache or it downloads ~87 MB on first use. `search --bm25` skips the embedder.
 
-Run surfaces. A package with a `doc.go` (`build`, `gdt`, `zone`, `gamelog`, `shader`, `radiant`, `level`; `scaffold`'s is in `scaffold.go`) holds its contributor rules: read it before changing the package or its tools.
+Run surfaces. A package with a `doc.go` (`build`, `gdt`, `zone`, `gamelog`, `shader`, `ai`, `radiant`, `level`; `scaffold`'s is in `scaffold.go`) holds its contributor rules: read it before changing the package or its tools.
 - `t7kb mcp` — stdio MCP server (primary; every tool below)
 - `t7kb search "<query>"` / `t7kb get <doc_id>` — one-shot CLI (`--scores` shows RRF + reliability)
 - `t7kb` (no args) — interactive browse: query → numbered hits → type a number to read one
@@ -54,6 +54,7 @@ Run surfaces. A package with a `doc.go` (`build`, `gdt`, `zone`, `gamelog`, `sha
 - `t7kb zone explain|contents|check` (`internal/zone`, `internal/cli/zone_*.go`) — MCP `zone_*`: why an asset is in a map's build, what each zone line weighs, which of the user's versions of stock assets won't ship, from the records the linker writes on every link.
 - `t7kb game log [name]` (`internal/gamelog`, `internal/cli/game_*.go`) — MCP `game_log`: a run's console_mp.log, sorted; `t7kb watch` (`watch_cmd.go`) says what the game, builds and Radiant report.
 - `t7kb shader decompile <name>` (`internal/shader`, `internal/cli/shader_*.go`) — MCP `shader_decompile`: a compiled shader of the mod tools' cache, decompiled by t7_dxbc.
+- `t7kb ai check <aitype>` (`internal/ai`, `internal/cli/ai_*.go`) — MCP `ai_check`: a behavior tree and its anim tables, checked against one another.
 - `t7kb radiant open <map>`, `t7kb map find|view|edit|command|check|bounds` (`internal/radiant`, `internal/level`, `internal/cli/map_*.go`) — MCP `radiant_open`, `map_*`: `map_check` and `map_bounds` read the files; every map edit goes through the user's running Radiant and the bridge MTPlugins loads into it (McReaper/t7_radiant_bridge, GPLv3, whose `PROTOCOL.md` the client speaks), never the `.map` file. Tests run on `radianttest`'s fake Radiant, on any OS.
 - DB resolution (`resolveDB`, `ensureDB`, `internal/cli/db.go`): `--db` > `$T7KB_DB` > beside the binary > `./t7kb.db`; a missing db is unpacked from a sibling `t7kb.db.zip`.
 
