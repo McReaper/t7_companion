@@ -25,6 +25,9 @@ type mapFindArgs struct {
 	Keys     string // "" for the naming keys, "all", or a comma list
 	Limit    int
 	PID      int
+	// Map is a map's name or .map path, to read the file; "" the map open in Radiant.
+	Map       string
+	ToolsPath string
 }
 
 // mapFindOut is a map_find answer.
@@ -41,7 +44,7 @@ type mapFindOut struct {
 // foundEnt is one entity map_find matched.
 type foundEnt struct {
 	ID       string            `json:"id"`
-	Rev      string            `json:"rev"` // what map_edit's revs want back
+	Rev      string            `json:"rev,omitempty"` // what map_edit's revs want back; none from a file
 	Class    string            `json:"class"`
 	Origin   []float64         `json:"origin,omitempty"`
 	Bounds   []float64         `json:"bounds,omitempty"` // min x y z, then max x y z
@@ -55,7 +58,7 @@ type foundEnt struct {
 // foundBrush is one brush or patch of a matched entity.
 type foundBrush struct {
 	ID       string    `json:"id"`
-	Rev      string    `json:"rev"`
+	Rev      string    `json:"rev,omitempty"`
 	Kind     string    `json:"kind,omitempty"` // curve or mesh; a classic brush has none
 	Material string    `json:"material"`
 	Bounds   []float64 `json:"bounds,omitempty"`
@@ -76,7 +79,7 @@ const (
 	defaultRadius    = 256
 )
 
-// mapFind finds entities of the map open in Radiant.
+// mapFind finds entities of the map open in Radiant, or of a .map file.
 func mapFind(ctx context.Context, a mapFindArgs) (*mapFindOut, error) {
 	q := level.Query{IDs: a.IDs, Class: a.Class, Key: a.Key, Selected: a.Selected, Radius: a.Radius}
 	if a.Near != "" {
@@ -89,12 +92,7 @@ func mapFind(ctx context.Context, a mapFindArgs) (*mapFindOut, error) {
 			q.Radius = defaultRadius
 		}
 	}
-	c, err := radiant.Connect(ctx, radiantMachine, a.PID)
-	if err != nil {
-		return nil, err
-	}
-	defer c.Close()
-	snap, err := level.Read(ctx, c)
+	snap, err := readMap(ctx, a)
 	if err != nil {
 		return nil, err
 	}
@@ -124,9 +122,37 @@ func mapFind(ctx context.Context, a mapFindArgs) (*mapFindOut, error) {
 	return out, nil
 }
 
+// readMap reads the map the args name: the file, else the one open in Radiant.
+func readMap(ctx context.Context, a mapFindArgs) (*level.Snapshot, error) {
+	if a.Map == "" {
+		c, err := radiant.Connect(ctx, radiantMachine, a.PID)
+		if err != nil {
+			return nil, err
+		}
+		defer c.Close()
+		return level.Read(ctx, c)
+	}
+	if a.Selected || a.PID != 0 {
+		return nil, fmt.Errorf("selected and pid are Radiant's: leave map out to read the map open there")
+	}
+	root := toolsRoot(a.ToolsPath)
+	if root == "" {
+		return nil, fmt.Errorf("no mod-tools path: pass tools_path / --tools-path or set TA_TOOLS_PATH")
+	}
+	path, err := mapFile(root, a.Map)
+	if err != nil {
+		return nil, err
+	}
+	return level.ReadFile(path)
+}
+
 func foundOf(h level.Hit, snap *level.Snapshot, a mapFindArgs) foundEnt {
 	e := h.Entity
-	f := foundEnt{ID: snap.IDs.Short(e.Guid()), Rev: level.Rev(e), Class: e.Class(), Layer: e.Layer(), Selected: h.Selected, Keys: keysOf(e, a.Keys)}
+	f := foundEnt{ID: snap.IDs.Short(e.Guid()), Class: e.Class(), Layer: e.Layer(), Selected: h.Selected, Keys: keysOf(e, a.Keys)}
+	edited := a.Map == "" // map_edit works on the map open in Radiant
+	if edited {
+		f.Rev = level.Rev(e)
+	}
 	if o, ok := geom.Origin(e); ok {
 		f.Origin = vec(o)
 	}
@@ -149,8 +175,11 @@ func foundOf(h level.Hit, snap *level.Snapshot, a mapFindArgs) foundEnt {
 		if b.Kind() == mapfile.KindEmpty {
 			continue
 		}
-		fb := foundBrush{ID: snap.IDs.Short(b.Guid()), Rev: level.BrushRev(b), Material: level.Material(b), Contents: b.Contents(),
+		fb := foundBrush{ID: snap.IDs.Short(b.Guid()), Material: level.Material(b), Contents: b.Contents(),
 			Selected: snap.Sel.Brush(b.Guid())}
+		if edited {
+			fb.Rev = level.BrushRev(b)
+		}
 		if k := b.Kind(); k != mapfile.KindFaces {
 			fb.Kind = level.KindName(k)
 			if named {

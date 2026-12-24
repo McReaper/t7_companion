@@ -93,6 +93,8 @@ func newMapCmd() *cobra.Command {
 	fl.StringVar(&a.Keys, "keys", "", "which keys to show: all, or a comma list (default the naming keys)")
 	fl.IntVar(&a.Limit, "limit", 0, "how many entities at most (default 50)")
 	fl.IntVar(&a.PID, "pid", 0, "the Radiant to read when several run")
+	fl.StringVar(&a.Map, "map", "", "read this .map file instead of the map open in Radiant: a map's name, or a path relative to map_source/")
+	fl.StringVar(&a.ToolsPath, "tools-path", "", "with --map: BO3 mod-tools root (default: $TA_TOOLS_PATH)")
 	root.AddCommand(withToolHelp(find, "map_find"), withToolHelp(newMapViewCmd(), "map_view"),
 		withToolHelp(newMapEditCmd(), "map_edit"), withToolHelp(newMapCommandCmd(), "map_command"))
 	return root
