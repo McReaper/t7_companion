@@ -182,16 +182,17 @@ func radiantOpenTool() server.ServerTool {
 	return server.ServerTool{Tool: mcp.NewTool("radiant_open",
 		mcp.WithDescription("Open a map in Radiant, where every map edit happens: never edit a .map file while Radiant may "+
 			"hold it, Radiant's next save overwrites it. Uses the Radiant that has the map open already; else the one running "+
-			"(pid picks one of several), which loads it in place of its map, refused over unsaved changes unless discard, "+
+			"(pid picks one of several), which loads it in place of its map (reload: again when it is already open), refused over unsaved changes unless discard, "+
 			"under a dialog or inside a prefab; else starts Radiant on the map and waits for it (up to 3 minutes). MTPlugins, "+
 			"Radiant's plugin host, loads its bridge: without it nothing is started, and the error says where to get it "+
 			"(the t7kb:setup-or-update skill installs it). Refused while a t7kb build bakes lights, which it would end. Answers the "+
 			"Radiant's pid, the map's path and how it came to be open (already open, reloaded, launched)."),
 		mcp.WithString("map", mcp.Required(), mcp.Description("A map's name (zm_castle: map_source/zm/zm_castle.map) or a .map path, relative to map_source/ unless absolute.")),
 		mcp.WithNumber("pid", mcp.Description("The Radiant to use when several run (the error lists them).")),
+		mcp.WithBoolean("reload", mcp.Description("Load the map again when it is already open (default false): after a script rewrote the map or a prefab it uses, or a material's type changed, which Radiant keeps as it read them.")),
 		mcp.WithBoolean("discard", mcp.Description("Drop the Radiant's unsaved changes to load the map (default false: refused).")),
 		mcp.WithString("tools_path", mcp.Description("BO3 mod-tools root (default $TA_TOOLS_PATH)."))),
 		Handler: jsonHandler(func(ctx context.Context, r mcp.CallToolRequest) (any, error) {
-			return radiantOpen(ctx, r.GetString("tools_path", ""), r.GetString("map", ""), r.GetInt("pid", 0), r.GetBool("discard", false))
+			return radiantOpen(ctx, r.GetString("tools_path", ""), r.GetString("map", ""), r.GetInt("pid", 0), r.GetBool("reload", false), r.GetBool("discard", false))
 		})}
 }

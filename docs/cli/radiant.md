@@ -14,6 +14,7 @@ t7kb radiant open zm_leviathan
 
 | Option | What it does |
 | --- | --- |
+| `--reload` | load the map again when it is already open: after a script rewrote it or one of its prefabs, or a material's type changed, which Radiant keeps as it read them |
 | `--discard` | drop that Radiant's unsaved changes to load the map |
 
 ## `t7kb map find [id…]`

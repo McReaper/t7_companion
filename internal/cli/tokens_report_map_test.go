@@ -46,7 +46,7 @@ func mapSamples(t *testing.T, root string, add func(key, s string), addImage fun
 	}
 
 	var v any
-	v, err = radiantOpen(ctx, root, path, 0, false)
+	v, err = radiantOpen(ctx, root, path, 0, false, false)
 	run("radiant_open|the map already open", v, err)
 	all, err := mapFind(ctx, mapFindArgs{})
 	run("map_find|every entity (the template: 33)", all, err)

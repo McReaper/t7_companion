@@ -75,7 +75,7 @@ func TestMapFileNamesTheMapLikeTheLauncher(t *testing.T) {
 
 func TestRadiantOpenNeedsAToolsPath(t *testing.T) {
 	t.Setenv("TA_TOOLS_PATH", "")
-	if _, err := radiantOpen(context.Background(), "", "zm_b", 0, false); err == nil || !strings.Contains(err.Error(), "no mod-tools path") {
+	if _, err := radiantOpen(context.Background(), "", "zm_b", 0, false, false); err == nil || !strings.Contains(err.Error(), "no mod-tools path") {
 		t.Errorf("err = %v", err)
 	}
 }
@@ -106,6 +106,12 @@ func TestRadiantOpenCommand(t *testing.T) {
 	}
 	if want := (radiantOpenOut{PID: 31, Map: filepath.Join(root, "map_source", "zm", "zm_b.map"), Opened: "reloaded", Plugin: "1.2.0"}); got != want {
 		t.Errorf("open = %+v, want %+v", got, want)
+	}
+	if out, err = runRadiant(root, "open", "zm_b"); err != nil || !strings.Contains(out, `"already open"`) {
+		t.Errorf("open again: %v\n%s", err, out)
+	}
+	if out, err = runRadiant(root, "open", "zm_b", "--reload"); err != nil || !strings.Contains(out, `"reloaded"`) {
+		t.Errorf("open --reload: %v\n%s", err, out)
 	}
 }
 

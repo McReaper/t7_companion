@@ -29,7 +29,9 @@
 //
 // Open finds the Radiant to use: the one with the map open already, else the
 // only one running (or the one named by pid), which reloads the map — never
-// over unsaved changes unless asked, a dialog, or an open prefab. A Radiant
+// over unsaved changes unless asked, a dialog, or an open prefab. Reload loads
+// the map again where it is open, under the same rules, since Radiant keeps a
+// prefab as it read it. A Radiant
 // running without the bridge gets it first. With no Radiant running it starts
 // bin/radiant_modtools.exe on the map from bin/, as the Launcher does, out of
 // the caller's job so it outlives the MCP server, has the bridge loaded into

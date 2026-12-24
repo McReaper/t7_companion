@@ -16,6 +16,7 @@ type OpenOptions struct {
 	Map     string       // the .map file
 	PID     int          // the Radiant to use when several run, 0 for the only one
 	Discard bool         // reload over unsaved changes
+	Reload  bool         // load the map again in the Radiant that has it open
 	Bridge  string       // the folder of the bridge t7kb ships (PluginDLL)
 	Busy    func() error // why no Radiant may start or load a map now; nil for never
 }
@@ -50,7 +51,11 @@ func Open(ctx context.Context, m Machine, o OpenOptions) (Opened, error) {
 	}
 	for _, in := range insts {
 		if SamePath(in.State.Map, o.Map) && (o.PID == 0 || o.PID == in.PID) {
-			return opened(ctx, m, in.PID, AlreadyOpen)
+			if !o.Reload {
+				return opened(ctx, m, in.PID, AlreadyOpen)
+			}
+			o.PID = in.PID
+			break
 		}
 	}
 	if o.Busy != nil {
@@ -110,7 +115,7 @@ func attach(ctx context.Context, m Machine, pid int, o OpenOptions) (Opened, err
 	if err != nil {
 		return Opened{}, err
 	}
-	if SamePath(st.Map, o.Map) {
+	if SamePath(st.Map, o.Map) && !o.Reload {
 		return opened(ctx, m, pid, AlreadyOpen)
 	}
 	return reload(ctx, m, Instance{pid, st}, o)

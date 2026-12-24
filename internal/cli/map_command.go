@@ -57,7 +57,10 @@ func mapCommand(ctx context.Context, command string, ids []string, menu *string,
 			if e.Submenu {
 				s += " >"
 			}
-			if !e.Enabled {
+			switch {
+			case strings.Contains(e.Label, "/"):
+				s += " (can't be run: a / in its label)" // MTPlugins splits a path at every one
+			case !e.Enabled:
 				s += " (disabled)"
 			}
 			out.Entries = append(out.Entries, s)
