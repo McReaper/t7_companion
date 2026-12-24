@@ -110,6 +110,48 @@ func TestEveryTypeIsRead(t *testing.T) {
 	}
 }
 
+func TestStringsAreNumbered(t *testing.T) {
+	w := &hkttest.W{}
+	w.Int(0) // none: it takes no number
+	w.Str("a")
+	w.Int(-2, -1, -3)
+	f := tagFile{b: w.Bytes(), strings: []string{"", ""}}
+	for i, want := range []string{"", "a", "a", ""} {
+		if got := f.string(); got != want || f.err != nil {
+			t.Errorf("string %d: %q, %v, want %q", i, got, f.err, want)
+		}
+	}
+	if f.string(); f.err == nil || !strings.Contains(f.err.Error(), "no string 3") {
+		t.Errorf("one past the last: %v", f.err)
+	}
+}
+
+func TestVectorsAreAsWideAsTheirType(t *testing.T) {
+	w := &hkttest.W{}
+	w.Int(0)
+	w.Real(make([]float64, 2*8+16)...)
+	f := tagFile{b: w.Bytes()}
+	for i, c := range []struct{ kind, n, width int }{{kindVec4, 2, 0}, {kindVec4 + 1, 2, 8}, {kindVec16, 1, 16}} {
+		got := f.vectors(c.kind, c.n)
+		if len(got) != c.n || len(got[0]) != c.width || f.err != nil {
+			t.Errorf("%d: %v, %v, want %d of %d", i, got, f.err, c.n, c.width)
+		}
+	}
+	if f.at != len(f.b) {
+		t.Errorf("read up to %d of %d", f.at, len(f.b))
+	}
+}
+
+func TestAFileHoldsNoMoreValuesThanItsBytesCan(t *testing.T) {
+	f := tagFile{left: 3}
+	if n := f.room(3); n != 3 || f.err != nil {
+		t.Errorf("as many as it can: %d, %v", n, f.err)
+	}
+	if n := f.room(1); n != 0 || f.err == nil {
+		t.Errorf("one more: %d, %v", n, f.err)
+	}
+}
+
 func TestBrokenFilesSayWhere(t *testing.T) {
 	file := func(write func(w *hkttest.W)) []byte {
 		w := hkttest.New()
