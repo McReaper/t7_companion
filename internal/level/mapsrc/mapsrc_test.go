@@ -282,6 +282,7 @@ func TestCheckPlacesAPrefabsProblemInTheMapOnce(t *testing.T) {
 	root := mapSource(t, map[string]string{
 		"zm/a.map": entity("worldspawn", "", thin) + at("1000 0 0") + at("2000 0 0") + at2 + at2 +
 			strings.Replace(entity("misc_prefab", "\"model\" \"_prefabs/gone.map\"\n\"origin\" \"1 2 3\"\n"), "{\n", "{\nguid \"{P}\"\n", 1),
+		"zm/b.map":           at("1000 0 0") + at("2000 0 0") + at("3000 0 0"),
 		"_prefabs/p.map":     entity("worldspawn", "") + entity("trigger_hurt", "", open),
 		"_prefabs/sound.map": entity("worldspawn", "", box("{SOUND}", mapfile.Vec3{}, mapfile.Vec3{8, 8, 8})),
 	})
@@ -305,6 +306,9 @@ func TestCheckPlacesAPrefabsProblemInTheMapOnce(t *testing.T) {
 	}
 	if r.Brushes != 5 || r.Files != 3 {
 		t.Errorf("%d brushes, %d files", r.Brushes, r.Files)
+	}
+	if r, err := Check(root, filepath.Join(root, "zm", "b.map")); err != nil || len(r.Problems) != 1 || r.Problems[0].Placed != 3 {
+		t.Errorf("the only problem, placed three times: %+v, %v", r, err)
 	}
 }
 
@@ -343,6 +347,16 @@ func TestCheckTellsPlanesApart(t *testing.T) {
 		if r, err := Check(root, filepath.Join(root, "zm", "a.map")); err != nil || r.Planes != c.want {
 			t.Errorf("%s: %d planes, want %d (%v)", name, r.Planes, c.want, err)
 		}
+	}
+}
+
+func TestAPlaneIsTheSameFromItsBack(t *testing.T) {
+	up, down := mapfile.Vec3{0.6, 0, 0.8}, mapfile.Vec3{0.6, 0, -0.8}
+	if keyOf(geom.Plane{N: up, D: 5}) == keyOf(geom.Plane{N: down, D: 5}) {
+		t.Error("two slopes, one up and one down, are one plane")
+	}
+	if keyOf(geom.Plane{N: up, D: 5}) != keyOf(geom.Plane{N: mapfile.Vec3{-0.6, 0, -0.8}, D: -5}) {
+		t.Error("a plane and its back are two")
 	}
 }
 

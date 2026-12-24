@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -80,6 +81,20 @@ func TestMapNavmeshOnBothSurfaces(t *testing.T) {
 	}
 	if out, err := run("zm/zm_edge.map"); err != nil || !strings.Contains(out, "_prefabs/floor.map was saved after this navmesh was compiled") {
 		t.Errorf("a prefab saved since the compile: %v\n%s", err, out)
+	}
+
+	// a spawn point off the mesh, of the map itself: no prefab to name
+	f, err := os.OpenFile(filepath.Join(root, "map_source", "zm", "zm_edge.map"), os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.WriteString("{\n\"classname\" \"script_struct\"\n\"script_noteworthy\" \"riser_location\"\n\"origin\" \"0 0 900\"\n}\n")
+	if err := errors.Join(err, f.Close()); err != nil {
+		t.Fatal(err)
+	}
+	var lost *mapNavmeshOut
+	if out, err := run("zm_edge"); err != nil || json.Unmarshal([]byte(out), &lost) != nil || len(lost.Lost) != 1 || lost.Lost[0].In != "" {
+		t.Errorf("a spawn point of the map itself: %v\n%s", err, out)
 	}
 }
 
