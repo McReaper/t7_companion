@@ -31,3 +31,21 @@ func (w *Workspace) zonedTypes() map[string]bool {
 	})
 	return w.zoned
 }
+
+// StockNames are the assets of a linker type the stock assetlists have, in
+// lower case: the game ships them, whether a GDT defines them or not. An entry
+// commented out isn't one.
+func (w *Workspace) StockNames(typ string) map[string]bool {
+	out := map[string]bool{}
+	files, _ := filepath.Glob(filepath.Join(w.Root, filepath.FromSlash(zoneLists[0])))
+	for _, f := range files {
+		b, _ := os.ReadFile(f)
+		for line := range strings.Lines(string(b)) {
+			if t, name, ok := strings.Cut(strings.TrimSpace(line), ","); ok && strings.EqualFold(strings.TrimSpace(t), typ) {
+				name, _, _ = strings.Cut(name, ",")
+				out[strings.ToLower(strings.TrimSpace(name))] = true
+			}
+		}
+	}
+	return out
+}

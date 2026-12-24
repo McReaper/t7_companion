@@ -102,6 +102,23 @@ func (w *Workspace) imageFile(name string) (string, []Field, error) {
 	return w.Abs(strings.ReplaceAll(base, `\`, "/")), fields, nil
 }
 
+// ValuesOf are the effective fields of the first definition of an asset of that
+// type, nil when no GDT defines one.
+func (w *Workspace) ValuesOf(name, typ string) (map[string]string, error) {
+	if locs, err := w.FindTyped(name, typ); err != nil || len(locs) == 0 {
+		return nil, err
+	}
+	fields, err := w.resolvedTyped(name, typ)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, f := range fields {
+		out[f.Key] = f.Value
+	}
+	return out, nil
+}
+
 // resolvedTyped is the effective fields of the first definition of an asset
 // of that type.
 func (w *Workspace) resolvedTyped(name, typ string) ([]Field, error) {
