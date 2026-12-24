@@ -71,7 +71,7 @@ Models have no collision unless their xmodel carries a **collmap**: block moveme
 
 ## Rooms or props vanish in game: Umbra took a model for a wall
 
-Radiant shows everything; in game a room turns flat grey from some positions, props vanish while their shadows stay, or all of it goes at one precise spot. Umbra, the occlusion culling, treats every solid model as a wall: a room made of one closed model hides its own inside, and a wall seen from behind makes it think the camera is inside something. Fix: `"umbra_target_only" "1"` on the `misc_model` at fault, and on whatever it hid that is now seen from behind (pits, the next room's walls), then a full compile. Finding the model, and what must never hide anything (grates, decals, thin sheets), is in `references/occlusion.md`.
+Radiant shows everything; in game a room turns flat grey from some positions, props vanish while their shadows stay, or all of it goes at one precise spot. Umbra, the occlusion culling, treats every solid model as a wall: a room made of one closed model hides its own inside, and a wall seen from behind makes it think the camera is inside something. Fix: `"umbra_target_only" "1"` on the `misc_model` at fault, and on whatever it hid that is now seen from behind (pits, the next room's walls), then a full compile. Finding the model, Umbra's own limits (worldspawn keys), and what must never hide anything (grates, decals, thin sheets) are in `references/occlusion.md`.
 
 ## Treyarch draws with detail and collides with clip
 
