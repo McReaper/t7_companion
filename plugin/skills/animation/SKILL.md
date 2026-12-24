@@ -1,6 +1,6 @@
 ---
 name: animation
-description: Getting a DCC (Maya/Blender) anim into Black Ops 3 and its silent-failure gotchas — CoDMayaTools on modern Maya, Cast import (SEanim deprecated), the Quality field's frame-doubling trap, 30fps/ntsc, export2bin's single-argument mode, notetracks belong in APE not Maya, the required Model File, verifying a `.xanim_bin`'s format, and the `type` field (delta/delta3d/relative/absolute). Use when compiling/porting a character, weapon, or world anim; patching a `.xanim_export` by hand (`PART`/`FRAME`/`OFFSET`); or diagnosing xanim errors (`Unexpected error while processing binary token`, `model was not specified`, `has no XANIM_BIN file specified`, `unable to find animation '…' in tree`, an anim that plays 2x too fast, `has bad angle delta on frame N`, `requires "delta" type animations`, `NUMPARTS 1`). Distinct from t7kb:anim-retarget (cross-gen retargeting), t7kb:assets (broader model/material porting), and t7kb:compiling (whole-map build) — this is the DCC→`.xanim_bin` compile pipeline.
+description: Getting a DCC (Maya/Blender) anim into Black Ops 3 and its silent-failure gotchas — CoDMayaTools on modern Maya, or no Maya at all, Cast import (SEanim deprecated), the Quality field's frame doubling, export2bin's single-argument mode, notetracks belong in APE not Maya, the required Model File, verifying a `.xanim_bin`'s format, and the `type` field (delta/delta3d/relative/absolute). Use when compiling/porting a character, weapon, or world anim; patching a `.xanim_export` by hand (`PART`/`FRAME`/`OFFSET`); or diagnosing xanim errors (`Unexpected error while processing binary token`, `model was not specified`, `has no XANIM_BIN file specified`, `unable to find animation '…' in tree`, an anim that plays 2x too fast, `has bad angle delta on frame N`, `requires "delta" type animations`, `NUMPARTS 1`). Distinct from t7kb:anim-retarget (cross-gen retargeting), t7kb:assets (broader model/material porting), and t7kb:compiling (whole-map build) — this is the DCC→`.xanim_bin` compile pipeline.
 ---
 
 # Getting a custom animation into Black Ops 3
@@ -12,6 +12,8 @@ DCC (Maya) ──export──▶ .xanim_export (TEXT)  ──export2bin──▶
 ```
 
 Confirm APE fields and zone syntax in **t7kb** (`t7kb:search` then `t7kb:get`) and the raw install; this skill is the pipeline and its gotchas. For the broader model/material/rig porting flow see **t7kb:assets**; for retargeting an anim from an older CoD generation onto the BO3 skeleton see **t7kb:anim-retarget**; for the build stages and reading link errors see **t7kb:compiling** / **t7kb:debugging**; for the scene/notify side that *plays* the anim see **t7kb:scripting**.
+
+**No Maya on the machine?** It isn't needed to compile: a script can write the `.xanim_export` text, notetracks included, and `export2bin` converts it (verified in game on a whole boss). The format and its traps: `references/xanim-from-script.md`.
 
 ## Maya setup on a modern install
 
@@ -61,7 +63,7 @@ The text format (`NUMPARTS`, `PART <i> "<joint>"`, per-`FRAME` `OFFSET`/`SCALE`/
 
 ## Notetracks: add them in APE, never bake them in Maya
 
-**CoDMayaTools writes notetracks in a syntax the Treyarch/Scobalula converters cannot parse** — export2bin/exportxbin choke exactly on the `FRAME n "note"` line at the tail of the file (`Failed to find token … at 0x…` near EOF; or the binary form fails deep at a fixed token offset). A silent killer of an otherwise-valid anim.
+**CoDMayaTools writes notetracks in a syntax the Treyarch/Scobalula converters cannot parse** (they take another: `references/xanim-from-script.md`) — export2bin/exportxbin choke on the notes at the tail of the file (`Failed to find token … at 0x…` near EOF; or the binary form fails deep at a fixed token offset). A silent killer of an otherwise-valid anim.
 
 So: **export with the notetrack list cleared** (or strip the `NOTETRACKS` section from the text so every `PART` is `NUMTRACKS 0`), convert cleanly, then re-add the notetracks on the **APE xanim asset** (its Notetrack / FX / Sound sections). Record the frames first — a script that waits on a notify (`… waittill("my_note")`) needs them, but the first build/test usually doesn't.
 
