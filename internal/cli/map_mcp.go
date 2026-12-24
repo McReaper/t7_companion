@@ -14,7 +14,23 @@ import (
 // mapToolset edits the map open in the user's Radiant, through the
 // T7RadiantBridge plugin: internal/radiant has the connection's rules.
 func mapToolset() toolset {
-	return toolset{name: "map", tools: []server.ServerTool{radiantOpenTool(), mapFindTool(), mapViewTool(), mapEditTool(), mapCommandTool()}}
+	return toolset{name: "map", tools: []server.ServerTool{radiantOpenTool(), mapFindTool(), mapViewTool(), mapEditTool(), mapCommandTool(), mapCheckTool()}}
+}
+
+func mapCheckTool() server.ServerTool {
+	return server.ServerTool{Tool: mcp.NewTool("map_check",
+		mcp.WithDescription("Find the brush cod2map stops on, which its message doesn't name (Winding point limit exceeded), and count the "+
+			"planes before MAX_MAP_PLANES. Reads the .map file as last saved and the prefabs it places, ignored layers left out; no Radiant "+
+			"needed. Errors: an open brush (its planes leave a side without end), a prefab that isn't there. Warnings: a brush that encloses "+
+			"nothing, a sliver, a brush of more than 32 faces, a map near the plane limit, with the files that bring the most. Each comes with "+
+			"the brush's id, the prefab that holds it (map_find reads it: map, ids), where it stands in the map, and how many times when its "+
+			"prefab is placed several. For after a compile that fails so, or after a script wrote brushes: a clean answer says nothing of "+
+			"leaks or scripts."),
+		mcp.WithString("map", mcp.Required(), mcp.Description("A map's name (zm_castle) or a .map path, relative to map_source/ unless absolute.")),
+		mcp.WithString("tools_path", mcp.Description("BO3 mod-tools root (default $TA_TOOLS_PATH)."))),
+		Handler: jsonHandler(func(_ context.Context, r mcp.CallToolRequest) (any, error) {
+			return mapCheck(r.GetString("tools_path", ""), r.GetString("map", ""))
+		})}
 }
 
 func mapCommandTool() server.ServerTool {

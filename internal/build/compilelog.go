@@ -15,12 +15,18 @@ import (
 // Its note that no nav_volume gave a nav volume is left out: that volume is
 // for flying AI only.
 
+// askMapCheck goes with an unnamedBrush.
+const askMapCheck = "cod2map doesn't name the brush: map_check looks for it in the map and its prefabs"
+
 const maxPlaced = 20 // problems the .errlog places, listed at most
 
 var (
 	// errlogLine is one problem of a .errlog: the map's path, entity and brush,
 	// the point, a direction, the message.
 	errlogLine = regexp.MustCompile(`^"[^"]*"\s+(-?\d+)\s+(-?\d+)\s+(\S+)\s+(\S+)\s+(\S+)\s+\S+\s+\S+\s+\S+\s+"(.*)"\s*$`)
+	// unnamedBrush is an error of cod2map's about a brush, or all of them, that
+	// says no more: map_check does.
+	unnamedBrush = regexp.MustCompile(`Winding point limit|MAX_MAP_PLANES`)
 	// timesSeen ends a WARNING line that sums up problems the .errlog places.
 	timesSeen = regexp.MustCompile(`\s*\(x\d+\)$`)
 )

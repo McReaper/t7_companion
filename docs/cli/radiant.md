@@ -93,6 +93,21 @@ t7kb map edit --ops move.json --revs '{"5ec8de46":"9f3a0c1b"}'
 | `--revs` | each named element's rev, as JSON `{"id": "rev"}`: a brush's own, not its entity's |
 | `--label` | the undo entry's name (default: the ops counted) |
 
+## `t7kb map check <map name | .map path>`
+
+Names the brush cod2map stops on when it says only `Winding point limit (64) exceeded on brush face`, and counts the map's distinct planes before `MAX_MAP_PLANES`. It reads the `.map` file as last saved, with the prefabs it places, Radiant running or not; a layer the compile ignores is left out.
+
+```
+t7kb map check zm_castle
+t7kb map check _prefabs/zm/zm_castle/rubble.map
+```
+
+Each problem comes with the brush's id, the prefab that holds it, where it stands in the map, and how many times the map holds it. It exits 1 on an error: a brush open on a side, a prefab that isn't there. A brush that encloses nothing, a sliver, a brush of more than 32 faces and a map near the plane limit are warnings.
+
+| Option | What it does |
+| --- | --- |
+| `--tools-path` | the mod-tools root (default `$TA_TOOLS_PATH`) |
+
 ## `t7kb map command <menu path> [id…]`
 
 Runs one of Radiant's own menu entries on the ids named, selected alone for it; your selection comes back after. It's for what `map edit` has no op for: CSG, the patch tools, textures, prefabs. The answer reads the map back: the undo entry, what the command created and deleted, what it left selected. A command that opens a dialog waits on you.

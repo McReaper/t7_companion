@@ -3,7 +3,7 @@
  * server name (see BUILD_TOOL): once the agent calls one, the session hears
  * what `t7kb watch` says.
  */
-export const GAME_TOOL = /^mcp__.*t7kb.*__(build|game_log|radiant_open|map_command|map_edit|map_find|map_view)$/
+export const GAME_TOOL = /^mcp__.*t7kb.*__(build|game_log|radiant_open|map_check|map_command|map_edit|map_find|map_view)$/
 
 /**
  * The plugin's skills on the same work: the agent reads one before asking the

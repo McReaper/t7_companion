@@ -29,6 +29,7 @@ export const TOOL_LINES = {
   map_command: 'generic',
   map_edit: 'generic',
   map_find: 'generic',
+  map_check: 'generic',
   map_view: 'generic',
   radiant_open: 'generic',
   search: 'summary',

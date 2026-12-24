@@ -103,6 +103,8 @@ func TestTheCompileStageReportsWhatCod2mapLogged(t *testing.T) {
 	}{
 		{navNote + problems, errlogRow, true, "entity 0 brush 220 at -50 -50 18: Texture (script_floor_ceiling) repeats more than once per inch."},
 		{noPrefab, "", false, "ERROR: Prefab '_prefabs/zm/zm_core/power_switch.map' not found"},
+		{"ERROR: Winding point limit (64) exceeded on brush face", "", false, "ERROR: Winding point limit (64) exceeded on brush face|" + askMapCheck},
+		{"ERROR: MAX_MAP_PLANES (131072)", "", false, "ERROR: MAX_MAP_PLANES (131072)|" + askMapCheck},
 	} {
 		os.Remove(strings.TrimSuffix(p.mapSrc, ".map") + ".errlog")
 		stageRunner = func(ctx context.Context, label, _, _ string, _ time.Duration, _ bool, _ io.Writer, _ ...string) StageResult {
