@@ -1,6 +1,6 @@
 ---
 name: debugging
-description: How to diagnose Black Ops 3 modding problems — make errors visible (developer/logfile, devblocks, debug macros, the S.R.E. call stack), find and grep the game's `console_mp.log` (and `crashes.log`) and tell whether it is from the latest run, get real line numbers, tell compile vs linker vs unresolved-external vs runtime apart, and drive the dvar/devgui toolkit. Use when a map won't build, won't load, crashes, hangs on a black screen, or a script misbehaves at runtime — `unexpected $end, expecting TOKEN_SEMICOLON`, `Could not find scriptparsetree`, `Error linking script`, `Server Disconnected - Clientfield Mismatch`, a call stack tagged `missing line information`, an `assert fail:` value or an assert that never fires, `spawn prevented by ai_disableSpawn or g_spawnai` — and when reading any BO3 log. Distinct from t7kb:compiling (running the build and judging its verdict) and t7kb:scripting (writing the fix).
+description: How to diagnose Black Ops 3 modding problems — make errors visible (developer/logfile, devblocks, debug macros, the S.R.E. call stack), find and grep the game's `console_mp.log` (and `crashes.log`) and tell whether it is from the latest run, get real line numbers, tell compile vs linker vs unresolved-external vs runtime apart, drive the dvar/devgui toolkit, measure FPS, trace a client script, take pictures of the running game. Use when a map won't build, won't load, crashes, hangs on a black screen, or a script misbehaves at runtime — `unexpected $end, expecting TOKEN_SEMICOLON`, `Could not find scriptparsetree`, `Error linking script`, `Server Disconnected - Clientfield Mismatch`, `Invalid opcode`, a call stack tagged `missing line information`, an `assert fail:` value or an assert that never fires, `spawn prevented by ai_disableSpawn or g_spawnai` — and when reading any BO3 log. Distinct from t7kb:compiling (running the build and judging its verdict) and t7kb:scripting (writing the fix).
 ---
 
 # Debugging BO3 mods
@@ -87,7 +87,9 @@ One run, and the last tag before the error is the line. Unverified hypotheses pr
 - **Compile (GSC/CSC)** — a parse error in your script; the compiler names the file (and line). Fix the source. (`unexpected $end, expecting TOKEN_SEMICOLON` = a missing `;`/brace.)
 - **Linker / build** — builds, but a reference doesn't resolve: `Error linking script "scripts/…"` / `Could not find scriptparsetree "scripts/…"` = the script (or asset) is **not in the `.zone`**, or the path is wrong. Add it / fix the path. `Could not load mesh '….xmodel_bin'` on a file that is there = an automatic LOD failed, which only Radiant's console says (**t7kb:assets**). `layerSortDecalNames.size() == 0`, once per decal material = the map has decals on models only (**t7kb:assets**, decals).
 - **Unresolved external** — a called function the linker can't find: a missing `#using` for its namespace, a typo, or the defining script isn't zoned. A build-time link failure, **not** a runtime bug.
+- **`Unresolved external` on a built-in the API reference lists** — it may be missing on this side, or from the shipped game. Look for a Treyarch script of the same side (`.gsc` or `.csc`) that calls it outside `/# #/`: `ASMGetCurrentState` is only called by a client script, `GroundType` by none, and each stops a server script at load (verified in game).
 - **Runtime** — builds and loads, then errors mid-game (often only under `developer 2`): a bad `self`/`level` assumption, an undefined value (guard with `isdefined`), or a thread on a dead entity (missing `endon`).
+- **`Invalid opcode` from a script that linked** — a function too long for a jump inside it, most often a generated `switch`. The line it names is the function's, or the `#insert`'s, and says nothing more. Split it into functions called through pointers (**t7kb:scripting**, generated data; verified in game).
 - **`PATHFIND_FAILURE_INVALID_START`, or `SetGoal() unsupported goal type` from `_zm_behavior.gsc` every game** — not a stock bug: zombies stand where there is no navmesh (**t7kb:zombies-ai**), or a riser's `script_string` has no `exterior_goal`.
 - **Load dies on `Com_ERROR: Server Disconnected - Clientfield Mismatch.`** (`Check host TTY output for client & server clientfield registration details`) — it names no field. Relaunch with `+set com_clientfieldsdebug 1` and find `Clientfield mismatches :` in the console: each line reads `<SIDE> '<pool>' set does not contain field '<name>'`, and **the named side is the one missing the registration**. Causes, most common first: a `#using` in the map's `.gsc` with no matching `#using` of that feature's `.csc` half (the self-registration runs on one side only); the same field registered with different bits/type/version on the two sides; a stale copied `zm_usermap.gsc`/`.csc` after a mod-tools update; a `clientuimodel` only Lua reads, which still needs its CSC `register` (stock `_load.csc` does it with an `undefined` callback). (community, several sources; one wiki copy of the error list inverts the side — trust the console line.)
 - **Black screen at load, nothing logged** — usually a loop that can iterate without a `wait`/`waittill`, starving the scheduler (**t7kb:scripting**), or a vehicle-path/animtree load death (**t7kb:moving-platforms**).
@@ -109,6 +111,34 @@ Once it loads but *misbehaves*, drive it instead of rebuilding. Set dvars from t
 - **Clientfields**: `com_clientFieldsDebug` for the server↔client state you can't otherwise see.
 - **Your own switches: a `ModVar`, not a plain dvar.** One made with `SetDvar` can't be changed from the console, and `+set <name> <value>` at launch never reaches the script: `GetDvarString` answers `""`, with no error (measured in game). `ModVar("name", "")` registers a console-settable variable; poll `GetDvarString("name", "")` each `WAIT_SERVER_FRAME`, act on a non-empty value, and reset it with `ModVar("name", "")` so it fires once per entry. To set one at launch, with no link in between, pass it in `t7kb:build`'s `modvars` (`+modvar <name> <value>` before `+devmap` by hand), and have the script register it only while `GetDvarString` is still empty, or it erases that value.
 - **In-script**: a `#define`-gated `PRINT_X_DEBUG` macro for map-side debug prints (**t7kb:scripting**); `assert`/`assertmsg` (devblock-gated, above); `IPrintLnBold` for a quick on-screen value; GSC debug-draw built-ins for world-space issues (look the exact names up in t7kb). The full dvar set lives in t7kb — name the symptom and search.
+
+- **Where a screenshot was taken**: ask for `viewpos` in the console. With `logfile 2` the position lands in the log, where `t7kb:game_log` reads it.
+
+## Measure and trace from script, where devblocks never run
+
+- **Frame rate**: a client script that waits less than a frame resumes on the next one, so it counts the frames drawn (checked against caps of 60 and 120):
+
+  ```gsc
+  prev = GetRealTime();
+  while (measuring)
+  {
+      wait 0.001;
+      now = GetRealTime();
+      frames++;
+      worst = Max(worst, now - prev);
+      prev = now;
+  }
+  ```
+
+  Log `nvidia-smi` beside it: near 99% load, the graphics card is the limit; well below, the processor is. A `SetDvar("com_maxfps", …)` for a test is saved to `players/config.ini` when the game quits: back that file up first and put it back after. `cg_drawFPS` set from script shows nothing.
+- **A client script's `PrintLn` never reaches `console_mp.log`.** In solo, client and server share the dvars: write the message with `SetDvar` in the CSC, and have a GSC loop read it and print it with `IPrintLnBold`, which does reach the log.
+- **A switch both sides read** goes in a `.gsh` that each takes with `#insert scripts\zm\<file>.gsh;`. It needs no zone line.
+
+## Driving the game from an agent
+
+- **It can stay open during a link.** Then `/devmap <map>` or `/map_restart` in its console loads the new one (16 s against 41 s for a start, on a small map). `/fast_restart` keeps the old script.
+- **Close it with `CloseMainWindow()`**, the window's own close. After a killed process, the next launch asks about safe mode and waits. After a fatal script error a dialog comes first, then the error console's Quit button.
+- **See it yourself**: a camera script, the capture of its window and typing in its console without its focus are in `references/game-camera.md`. No need to ask the mapper to look.
 
 ## Don't invent
 
