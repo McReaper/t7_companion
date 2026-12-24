@@ -112,8 +112,8 @@ func gdtEditCall(w *gdt.Workspace, r mcp.CallToolRequest) (any, error) {
 func gdtCheckTool(tp mcp.ToolOption) server.ServerTool {
 	return server.ServerTool{Tool: mcp.NewTool("gdt_check",
 		mcp.WithDescription("Diagnose a whole GDT (or one asset in it) the way the linker would, before you build: schema values, "+
-			"material/techset rules, typed references (the referenced asset exists and is the right type, e.g. a material's "+
-			"colorMap names an image), source files on disk (xmodel/xanim exports, image textures), missing parents, and names "+
+			"material/techset rules, an image of the GDT that no material reads (a gloss map on a `lit`), typed references (the "+
+			"referenced asset exists and is the right type, e.g. a material's colorMap names an image), source files on disk (xmodel/xanim exports, image textures), missing parents, and names "+
 			"defined in more than one GDT. Returns only the assets that have issues."),
 		mcp.WithString("file", mcp.Required(), mcp.Description("GDT path relative to the root.")),
 		mcp.WithString("asset", mcp.Description("Only check this asset.")), tp),

@@ -154,19 +154,21 @@ type CheckResult struct {
 //   - a target-type mismatch is an error only for image/material/xmodel/xanim
 //   - a missing file is an error only for xmodel LODs, xanim exports and image
 //     textures (FX/surface-FX/collision paths ship compiled)
-//   - stale texture slots a techset doesn't read are skipped
+//   - a texture slot the techset doesn't read is skipped, unless it names an image
+//     of the GDT that nothing else in it uses (lostImages)
 func (w *Workspace) Check(file, asset string) (*CheckResult, error) {
 	f, err := w.Load(file)
 	if err != nil {
 		return nil, err
 	}
 	res := &CheckResult{File: w.Rel(f.Path), Assets: []AssetReport{}}
+	lost := w.lostImages(f)
 	for _, a := range f.Assets {
 		if asset != "" && a.Name != asset {
 			continue
 		}
 		res.Checked++
-		rep := w.checkAsset(f, a)
+		rep := w.checkAsset(f, a, lost)
 		for _, is := range rep.Issues {
 			if is.Level == "error" {
 				res.Errors++
@@ -184,8 +186,9 @@ func (w *Workspace) Check(file, asset string) (*CheckResult, error) {
 	return res, nil
 }
 
-// checkAsset runs every diagnostic over one asset of f.
-func (w *Workspace) checkAsset(f *File, a *Asset) AssetReport {
+// checkAsset runs every diagnostic over one asset of f, whose lostImages are
+// lost.
+func (w *Workspace) checkAsset(f *File, a *Asset, lost map[string]bool) AssetReport {
 	rep := AssetReport{Asset: a.Name, Line: a.Line}
 	rep.Issues = append(rep.Issues, w.parentIssues(f, a)...)
 	typ, fields, err := w.Resolved(f, a)
@@ -198,7 +201,7 @@ func (w *Workspace) checkAsset(f *File, a *Asset) AssetReport {
 		return rep
 	}
 	rep.Issues = append(rep.Issues, w.duplicateIssues(a.Name, typ)...)
-	rep.Issues = append(rep.Issues, w.schemaIssues(f, typ, fields)...)
+	rep.Issues = append(rep.Issues, w.schemaIssues(f, typ, fields, lost)...)
 	for _, r := range w.Refs(typ, fields) {
 		if strings.HasPrefix(r.Target, "$") { // an engine built-in: no GDT defines it
 			continue
@@ -235,10 +238,12 @@ func (w *Workspace) duplicateIssues(name, typ string) []Issue {
 }
 
 // schemaIssues validates every field, minus the kinds gdt_check doesn't report.
-func (w *Workspace) schemaIssues(f *File, typ string, fields []Field) []Issue {
+func (w *Workspace) schemaIssues(f *File, typ string, fields []Field, lost map[string]bool) []Issue {
 	keys := make([]string, 0, len(fields))
+	images := map[string]string{}
 	for _, fl := range fields {
 		keys = append(keys, fl.Key)
+		images[fl.Key] = Unquote(fl.Value)
 	}
 	var out []Issue
 	for _, is := range w.validate(f, typ, fields, keys) {
@@ -246,6 +251,9 @@ func (w *Workspace) schemaIssues(f *File, typ string, fields []Field) []Issue {
 		case codeUndeclared: // script-built fields APE wrote; only new keys get this warning (gdt_edit)
 		case codeNoAsset: // reported by refIssues with the expected type
 		case codeStaleSlot: // left by an earlier materialType: Treyarch's own GDTs keep ~40k of these and link
+			if lost[images[is.Field]] {
+				out = append(out, w.lostIssue(fields, is.Field))
+			}
 		default:
 			out = append(out, is)
 		}

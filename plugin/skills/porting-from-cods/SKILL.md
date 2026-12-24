@@ -34,7 +34,7 @@ GrayWolf's limits in version 0.21.0, found on that port; check its changelog, si
 - **Ask for `xmodel_bin`.** Its MCP instructions suggest `xmodel_export` for BO3. The GDT then names the `.XMODEL_EXPORT`, `gdt_check` passes it, and the link fails with `Could not load mesh '…XMODEL_EXPORT' for xmodel '<name>'`, because the linker loads only `_bin` meshes.
 - **An asset that isn't in the zone exports nothing, without an error.** The export answers `state: done` and `failures: []` with `written: {models: 0}`: read `written`, and take the zone from `graywolf_find_assets`.
 - **Only LOD0 comes out**, though the barrel has four LODs: the model ships with no lower LOD unless you add one.
-- **The link drops the gloss map.** GrayWolf writes a `lit` material with its gloss in `cosinePowerMap`, which `lit` doesn't read (**t7kb:assets**' material traps): the link packs the colour and normal maps only, and `gdt_check` passes it.
+- **The link drops the gloss map.** GrayWolf writes a `lit` material with its gloss in `cosinePowerMap`, which `lit` doesn't read (**t7kb:assets**' material traps): the link packs the colour and normal maps only. `t7kb:gdt_check` names the lost image and the types that read it: `lit_plus` for a gloss.
 - **Its CLI prints nothing to a pipe.** Pass `--report <file>` and read the file; the MCP needs no such step.
 - **Effects come out as JSON, not `.efx`**, so take them from another extractor (the effects line above).
 
