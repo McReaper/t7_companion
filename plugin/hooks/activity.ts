@@ -26,6 +26,7 @@ export const TOOL_LINES = {
   gdt_refs: 'summary',
   gdt_schema: 'summary',
   get: 'summary',
+  map_bounds: 'generic',
   map_command: 'generic',
   map_edit: 'generic',
   map_find: 'generic',

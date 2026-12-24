@@ -50,6 +50,8 @@ Work on the standard **8-unit grid** (keys 1–9 pick a grid of 1, 2, 4, 8, 16, 
 
 A **BSP leak** means the level isn't fully sealed — compile writes a `.lin` **leakfile** and the log prints `WROTE BSP LEAKFILE: <path>.lin`; load that file in Radiant to see the leak path traced from the map's centre to the gap. The most common cause is a missing or incomplete **sky brush box**: one big brush enclosing the whole map, `Selection → CSG → CSG Hollow`, the resulting shell textured `sky`. If there is one, look for something (a model, a stray brush) poking *through* it — that alone leaks even though the rest of the map looks intact. A leaking map can still run, but the leak is a real fault worth fixing rather than ignoring.
 
+**A sealed map isn't a closed one.** The sky box holds the void out, not the player in: through a gap in the clip they fall for ever, or walk where no zone holds them, and die about ten seconds later with nothing in the log. Run `t7kb:map_bounds` before handing a map over: it walks and jumps everywhere from the spawns and names each way out. Behind a door that is only a model, put a clip.
+
 ## Terrain, curves, and patches
 
 Terrain and curved detail use **patches**, not brushes — drag one out, pick a row×column grid size, then drag its vertices (`V`). Extend a patch with Alt+scroll on a selected edge (community). Join two patches by welding their shared points (Radiant's Weld Equal Patch Pts, which has no key), or toggle a **tolerant weld** (Ctrl+Shift+J) for points that only nearly meet (verified in Radiant's key bindings). Curve patches build roads and arches the same way, with more control points. A patch draws on one side only: seen from its back it is invisible. A `misc_volume_decal` only takes on surfaces within 60° of its X axis: on a pipe or a corner, use a patch (**t7kb:assets**).
@@ -75,7 +77,7 @@ Radiant shows everything; in game a room turns flat grey from some positions, pr
 
 In Treyarch's shipped sources (zm_giant, mp_combine, mp_sector and their prefabs) 60% of the brushes carry a `contents` flag: `nonColliding` (11,482: trims, beams and ironwork nobody bumps into), `weaponClip detail`, with `ai_nosight` or not (about 19,000: bullets hit them, nobody walks into them), `detail` (1,496). Movement collides with a few big hulls laid over that detail: zm_giant has 576 `clip` brushes (median 41 × 163 × 216), 93 `clip_player`, 36 `clip_ai` (verified in the install). Radiant's Make Non-Colliding, Make Weapon Clip and Make Detail set them, as a brush's or patch's `contents`.
 
-**A doorway is an opening with a lintel and a trim frame, not a gap to the ceiling.** zm_giant's `tp_east_door`: an opening through a 12-thick wall, the wall continuing above it as a lintel; a 2-unit trim of `weaponClip detail` round the opening; `clip` hulls on each side; the buyable door a `clip` `script_brushmodel` filling the opening, its look a `script_model` (verified in the install). The trim never narrows the way through: players and zombies stop on the same clip. A blockout's plain walls collide as they are; a finished room's detail takes its flags and the movement its hulls.
+A blockout's plain walls collide as they are; a finished room's detail takes its flags and the movement its hulls. **A doorway is an opening with a lintel and a trim frame, not a gap to the ceiling**: Treyarch's, piece by piece, is in `references/map-plans.md`.
 
 ## Zones: sealing the level isn't just BSP leaks
 
