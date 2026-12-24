@@ -96,8 +96,28 @@ func newMapCmd() *cobra.Command {
 	fl.StringVar(&a.Map, "map", "", "read this .map file instead of the map open in Radiant: a map's name, or a path relative to map_source/")
 	fl.StringVar(&a.ToolsPath, "tools-path", "", "with --map: BO3 mod-tools root (default: $TA_TOOLS_PATH)")
 	root.AddCommand(withToolHelp(find, "map_find"), withToolHelp(newMapViewCmd(), "map_view"),
-		withToolHelp(newMapEditCmd(), "map_edit"), withToolHelp(newMapCommandCmd(), "map_command"))
+		withToolHelp(newMapEditCmd(), "map_edit"), withToolHelp(newMapCommandCmd(), "map_command"),
+		withToolHelp(newMapCheckCmd(), "map_check"))
 	return root
+}
+
+func newMapCheckCmd() *cobra.Command {
+	var toolsPath string
+	check := &cobra.Command{Use: "check <map name | .map path>",
+		Short: "Name the brushes cod2map stops on, and count the map's planes",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(c *cobra.Command, a []string) error {
+			out, err := mapCheck(toolsPath, a[0])
+			if err := printIndented(c.OutOrStdout())(out, err); err != nil {
+				return err
+			}
+			if out.Errors > 0 {
+				return fmt.Errorf("%d error(s) (see \"problems\")", out.Errors)
+			}
+			return nil
+		}}
+	check.Flags().StringVar(&toolsPath, "tools-path", "", "BO3 mod-tools root (default: $TA_TOOLS_PATH)")
+	return check
 }
 
 func newMapCommandCmd() *cobra.Command {

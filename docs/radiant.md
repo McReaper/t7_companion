@@ -15,6 +15,7 @@ Your agent works in the Radiant you have open: it opens a map, finds what's in i
 | Find things | `map_find` | Entities by class, key, distance to a point or your selection, with short ids and bounds; their brushes and patches on request. Also in a `.map` file that isn't open, a stock map or prefab. |
 | Look | `map_view` | An image of the 3D view or a top, front or side view, with ids written on it, optionally under Radiant's baked lighting. Your camera and views are put back after. |
 | Place and edit | `map_edit` | Brushes by their corners, patches by their control points, map text pasted as is, point entities; keys, moves, copies, deletions, materials and per-face textures. |
+| Check the map | `map_check` | The brush cod2map stops on without naming it, in the map or a prefab, and the planes left before its limit. Reads the saved file, Radiant running or not. |
 | Use Radiant's tools | `map_command` | Any menu entry (CSG Hollow, the Patch menu, File > Save…) on the things it names. |
 | Build and play | `build` | Compile, light, link and launch the game, with cod2map's and the linker's problems in the report: [Maps and mods](cli/build.md). |
 
