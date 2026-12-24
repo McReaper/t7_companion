@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/McReaper/t7_companion/internal/install"
 )
 
 // LogName is the game's console log; LogDvar is the logfile value the run
@@ -54,12 +56,11 @@ type Line struct {
 // console_mp.log, then the root's crashes.log and console.log). ok is false
 // when there is none.
 func Find(game, name string) (cur File, others []File, ok bool) {
-	paths, _ := filepath.Glob(filepath.Join(game, "mods", "*", LogName))
-	logs := files(append(paths, filepath.Join(game, LogName)))
+	logs := files(append(install.Mod(game, "*").Glob(LogName), filepath.Join(game, LogName)))
 	sort.SliceStable(logs, func(i, j int) bool { return logs[i].Modified.After(logs[j].Modified) })
 	at := -1
 	for i, l := range logs {
-		if name == "" || l.Path == filepath.Join(game, "mods", name, LogName) || l.Path == filepath.Join(game, LogName) {
+		if name == "" || l.Path == modLog(game, name) || l.Path == filepath.Join(game, LogName) {
 			at = i
 			break
 		}
@@ -71,6 +72,9 @@ func Find(game, name string) (cur File, others []File, ok bool) {
 	rest := append(append([]File(nil), logs[:at]...), logs[at+1:]...)
 	return logs[at], append(rest, others...), true
 }
+
+// modLog is the log the game writes when it runs a mod.
+func modLog(game, name string) string { return filepath.Join(install.Mod(game, name).Dir(), LogName) }
 
 // files are the paths that are files, with their times.
 func files(paths []string) []File {
@@ -89,7 +93,7 @@ func files(paths []string) []File {
 // before start.
 func Written(game, name string, start time.Time) string {
 	best, at := "", start.Add(-time.Second)
-	for _, p := range []string{filepath.Join(game, "mods", name, LogName), filepath.Join(game, LogName)} {
+	for _, p := range []string{modLog(game, name), filepath.Join(game, LogName)} {
 		if fi, err := os.Stat(p); err == nil && !fi.ModTime().Before(at) {
 			best, at = p, fi.ModTime()
 		}
@@ -252,10 +256,10 @@ func (s *sorter) addOwn(l Line) {
 
 // Zoned are the asset names a map's zone, or a mod's zones, list, in lower
 // case: a lookup that fails for one of them is the map's problem.
-func Zoned(game, name string, isMod bool) map[string]bool {
-	files := []string{filepath.Join(game, "usermaps", name, "zone_source", name+".zone")}
-	if isMod {
-		files, _ = filepath.Glob(filepath.Join(game, "mods", name, "zone_source", "*.zone"))
+func Zoned(t install.Target) map[string]bool {
+	files := []string{filepath.Join(t.ZoneSource(), t.Name+".zone")}
+	if t.Mod {
+		files = t.Glob("zone_source", "*.zone")
 	}
 	names := map[string]bool{}
 	for _, f := range files {

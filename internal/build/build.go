@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/McReaper/t7_companion/internal/install"
 )
 
 // Options is one build: the target's install, which stages run, and how.
@@ -81,7 +83,7 @@ func (p *buildPlan) run(t *tracker) Report {
 	var stop func()
 	p.ctx, stop = t.cancellable()
 	defer stop()
-	rep := Report{Target: p.name, Kind: p.kind(), OK: true}
+	rep := Report{Target: p.name, Kind: p.target.Kind(), OK: true}
 	stages := map[string]func() (StageResult, bool){"gdt": p.gdtStage, "compile": p.compileStage, "light": p.lightStage, "link": p.linkStage, "run": p.gameStage}
 	for _, name := range p.planned() {
 		t.running(name)
@@ -115,13 +117,6 @@ func (p *buildPlan) planned() []string {
 	return out
 }
 
-func (p *buildPlan) kind() string {
-	if p.o.Mod {
-		return "mod"
-	}
-	return "usermap"
-}
-
 // buildPlan is a validated build: where the tools and game are, which stages
 // run, and the map's source and outputs.
 type buildPlan struct {
@@ -130,6 +125,7 @@ type buildPlan struct {
 	name                string
 	stdout              io.Writer
 	tools, game, bin    string
+	target              install.Target
 	stages              map[string]bool
 	quality             string
 	mapSrc, d3dbsp, led string
@@ -143,16 +139,18 @@ func newBuildPlan(o *Options, name string, stdout io.Writer) (*buildPlan, error)
 	if len(name) < 2 {
 		return nil, fmt.Errorf("map/mod name %q is too short", name)
 	}
-	tools := strings.TrimRight(firstNonEmpty(o.ToolsPath, os.Getenv("TA_TOOLS_PATH")), `\/`)
-	if tools == "" {
-		return nil, fmt.Errorf("no mod-tools path: pass --tools-path or set TA_TOOLS_PATH")
+	tools, err := install.Tools(o.ToolsPath)
+	if err != nil {
+		return nil, err
 	}
 	p := &buildPlan{ctx: context.Background(), o: o, name: name, stdout: stdout, tools: tools, bin: filepath.Join(tools, "bin")}
-	p.game = strings.TrimRight(firstNonEmpty(o.GamePath, os.Getenv("TA_GAME_PATH"), tools), `\/`)
+	if p.game, err = install.Game(o.GamePath, tools); err != nil {
+		return nil, err
+	}
+	p.target = install.Target{Root: p.game, Name: name, Mod: o.Mod}
 	if _, err := os.Stat(filepath.Join(p.bin, "linker_modtools.exe")); err != nil {
 		return nil, fmt.Errorf("mod tools not found at %s — build needs a Windows BO3 mod-tools install", p.bin)
 	}
-	var err error
 	if p.stages, err = parseStages(o.Stages); err != nil {
 		return nil, err
 	}
@@ -166,10 +164,7 @@ func newBuildPlan(o *Options, name string, stdout io.Writer) (*buildPlan, error)
 		return nil, err
 	}
 	p.language, p.languageNote = linkLanguage(o.Language, p.game)
-	pp := name[:2]
-	p.mapSrc = filepath.Join(p.game, "map_source", pp, name+".map")
-	p.d3dbsp = filepath.Join(p.game, "share", "raw", "maps", pp, name+".d3dbsp")
-	p.led = filepath.Join(p.game, "share", "raw", "maps", pp, name+".led")
+	p.mapSrc, p.d3dbsp, p.led = p.target.Source(), p.target.Compiled(".d3dbsp"), p.target.Compiled(".led")
 	return p, nil
 }
 
@@ -427,15 +422,6 @@ func fileMTime(path string) time.Time {
 		return fi.ModTime()
 	}
 	return time.Time{}
-}
-
-func firstNonEmpty(vals ...string) string {
-	for _, v := range vals {
-		if v != "" {
-			return v
-		}
-	}
-	return ""
 }
 
 func round1(f float64) float64 { return float64(int(f*10+0.5)) / 10 }

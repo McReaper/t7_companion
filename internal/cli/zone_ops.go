@@ -8,6 +8,7 @@ import (
 
 	"github.com/McReaper/t7_companion/internal/asset"
 	"github.com/McReaper/t7_companion/internal/gdt"
+	"github.com/McReaper/t7_companion/internal/install"
 	"github.com/McReaper/t7_companion/internal/zone"
 )
 
@@ -81,9 +82,9 @@ type zoneCtx struct {
 
 // openZone loads a map's (or mod's) last linker report and checks it is current.
 func openZone(toolsPath, name string) (*zoneCtx, error) {
-	root := toolsRoot(toolsPath)
-	if root == "" {
-		return nil, fmt.Errorf("no mod-tools path: pass tools_path / --tools-path or set TA_TOOLS_PATH")
+	root, err := install.Tools(toolsPath)
+	if err != nil {
+		return nil, err
 	}
 	if name == "" {
 		return nil, fmt.Errorf("name the map or mod, e.g. zm_mymap")

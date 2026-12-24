@@ -89,20 +89,9 @@ func TestTileUsesAreReadOnceAndAnUnopenableInstallSaysWhy(t *testing.T) {
 	}
 }
 
-func TestInstallOfIsTheFolderWithDeffilesAboveTheMap(t *testing.T) {
-	root := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(root, "deffiles"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("TA_TOOLS_PATH", `D:\elsewhere\`)
-	if got := installOf(filepath.Join(root, "map_source", "zm", "x.map")); got != root {
-		t.Errorf("installOf = %q, want %q", got, root)
-	}
-	if got := installOf(filepath.Join(t.TempDir(), "x.map")); got != `D:\elsewhere` {
-		t.Errorf("a map in no install: %q, $TA_TOOLS_PATH's", got)
-	}
+func TestNoInstallNoTiles(t *testing.T) {
 	t.Setenv("TA_TOOLS_PATH", "")
-	if installOf("") != "" || mapTiles("") != nil {
+	if mapTiles("") != nil {
 		t.Error("no map and no TA_TOOLS_PATH: no install, no tiles")
 	}
 }

@@ -9,6 +9,7 @@ import (
 
 	"github.com/McReaper/t7_companion/internal/format/mapfile"
 	"github.com/McReaper/t7_companion/internal/gdt"
+	"github.com/McReaper/t7_companion/internal/install"
 	"github.com/McReaper/t7_companion/internal/level"
 	"github.com/McReaper/t7_companion/internal/level/bounds"
 	"github.com/McReaper/t7_companion/internal/level/geom"
@@ -42,9 +43,9 @@ type mapBrush struct {
 // mapBounds finds where a player leaves the map, from its .map file and its
 // prefabs. from is a point to start from, "" for the map's spawns.
 func mapBounds(toolsPath, mapArg, from string) (*mapBoundsOut, error) {
-	root := toolsRoot(toolsPath)
-	if root == "" {
-		return nil, fmt.Errorf("no mod-tools path: pass tools_path / --tools-path or set TA_TOOLS_PATH")
+	root, err := install.Tools(toolsPath)
+	if err != nil {
+		return nil, err
 	}
 	path, err := mapFile(root, mapArg)
 	if err != nil {
@@ -62,7 +63,7 @@ func mapBounds(toolsPath, mapArg, from string) (*mapBoundsOut, error) {
 	if err != nil {
 		return nil, err
 	}
-	src := filepath.Join(root, "map_source")
+	src := install.MapSource(root)
 	r, err := bounds.Check(src, path, starts, playerMaterials(w))
 	if errors.Is(err, bounds.ErrNoStart) {
 		return nil, fmt.Errorf("%s: %w: give a point (from)", baseName(path), err)

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/McReaper/t7_companion/internal/asset"
+	"github.com/McReaper/t7_companion/internal/install"
 )
 
 // Inherited is what a zone takes from its >class chain: the stock assetlists
@@ -26,8 +27,8 @@ type Inherited struct {
 
 // ZoneFile is <map>/zone_source/<map>.zone (or the mod's).
 func ZoneFile(root, name string) (string, error) {
-	for _, kind := range []string{"usermaps", "mods"} {
-		p := filepath.Join(root, kind, name, "zone_source", name+".zone")
+	for _, t := range install.Either(root, name) {
+		p := filepath.Join(t.ZoneSource(), name+".zone")
 		if _, err := os.Stat(p); err == nil {
 			return p, nil
 		}

@@ -21,7 +21,7 @@ func (p *buildPlan) linkXpaks() StageResult {
 	if !p.o.FreshXpak {
 		return p.linkTarget()
 	}
-	aside, err := setXpaksAside(p.zoneDir())
+	aside, err := setXpaksAside(p.target.Zone())
 	if err != nil {
 		return StageResult{Name: "link", Errors: []string{err.Error()}}
 	}
@@ -36,10 +36,10 @@ func (p *buildPlan) linkTarget() StageResult {
 	}
 	start := time.Now()
 	sr := p.link("-modsource", p.name)
-	zoneSource := filepath.Join(p.game, "usermaps", p.name, "zone_source")
+	zoneSource := p.target.ZoneSource()
 	applyLinkLog(&sr, zoneSource, "", start)
 	if sr.OK {
-		sr.Missing = missingAfter(p.game, filepath.Join(zoneSource, "all", "assetinfo"), p.name, start)
+		sr.Missing = missingAfter(p.game, p.target.AssetInfo(), p.name, start)
 	}
 	return sr
 }
@@ -57,9 +57,9 @@ var modZones = []string{"core_mod", "mp_mod", "cp_mod", "zm_mod"}
 func (p *buildPlan) linkMod() StageResult {
 	total := StageResult{Name: "link", OK: true}
 	var linked []string
-	zoneSource := filepath.Join(p.game, "mods", p.name, "zone_source")
+	zoneSource := p.target.ZoneSource()
 	for _, z := range modZones {
-		if fileMTime(filepath.Join(p.game, "mods", p.name, "zone_source", z+".zone")).IsZero() {
+		if fileMTime(filepath.Join(zoneSource, z+".zone")).IsZero() {
 			continue
 		}
 		start := time.Now()
@@ -75,7 +75,7 @@ func (p *buildPlan) linkMod() StageResult {
 			return total
 		}
 		linked = append(linked, z)
-		for _, m := range missingAfter(p.game, filepath.Join(zoneSource, "all", "assetinfo"), z, start) {
+		for _, m := range missingAfter(p.game, p.target.AssetInfo(), z, start) {
 			total.Missing = append(total.Missing, z+": "+m)
 		}
 	}

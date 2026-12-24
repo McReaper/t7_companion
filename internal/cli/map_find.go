@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/McReaper/t7_companion/internal/format/mapfile"
+	"github.com/McReaper/t7_companion/internal/install"
 	"github.com/McReaper/t7_companion/internal/level"
 	"github.com/McReaper/t7_companion/internal/level/geom"
 	"github.com/McReaper/t7_companion/internal/radiant"
@@ -135,9 +136,9 @@ func readMap(ctx context.Context, a mapFindArgs) (*level.Snapshot, error) {
 	if a.Selected || a.PID != 0 {
 		return nil, fmt.Errorf("selected and pid are Radiant's: leave map out to read the map open there")
 	}
-	root := toolsRoot(a.ToolsPath)
-	if root == "" {
-		return nil, fmt.Errorf("no mod-tools path: pass tools_path / --tools-path or set TA_TOOLS_PATH")
+	root, err := install.Tools(a.ToolsPath)
+	if err != nil {
+		return nil, err
 	}
 	path, err := mapFile(root, a.Map)
 	if err != nil {

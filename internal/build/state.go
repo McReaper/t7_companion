@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/McReaper/t7_companion/internal/install"
 )
 
 // State is a build t7kb runs, as the process running it writes it at each
@@ -52,12 +54,8 @@ func statePath(tools string, mod bool, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	kind := "usermap"
-	if mod {
-		kind = "mod"
-	}
 	h := sha256.Sum256([]byte(installKey(tools)))
-	return filepath.Join(dir, fmt.Sprintf("%s-%s-%s.json", kind, strings.ToLower(name), hex.EncodeToString(h[:4]))), nil
+	return filepath.Join(dir, fmt.Sprintf("%s-%s-%s.json", install.Target{Mod: mod}.Kind(), strings.ToLower(name), hex.EncodeToString(h[:4]))), nil
 }
 
 // installKey is an install's root as Windows tells two spellings of it
@@ -130,9 +128,9 @@ func claim(p *buildPlan, pid int) (string, State, error) {
 		return "", State{}, fmt.Errorf("a build of %s runs already (pid %d, started %s, at %s): wait for it, or read it with status",
 			p.name, old.PID, old.Started.Local().Format("15:04"), old.Running)
 	}
-	s := State{Tools: p.tools, Target: p.name, Kind: p.kind(), PID: pid, Started: time.Now(), Planned: p.planned(), Last: old.tookLast(), Options: *p.o}
+	s := State{Tools: p.tools, Target: p.name, Kind: p.target.Kind(), PID: pid, Started: time.Now(), Planned: p.planned(), Last: old.tookLast(), Options: *p.o}
 	s.Plan = p.stagePlans(s.Last)
-	s.Report = Report{Target: p.name, Kind: p.kind(), OK: true}
+	s.Report = Report{Target: p.name, Kind: p.target.Kind(), OK: true}
 	_ = os.Remove(cancelMark(path)) // asked of the last build, which had just ended
 	return path, s, writeState(path, s)
 }
@@ -198,9 +196,9 @@ func Status(o *Options, name string) (State, error) {
 
 // stateOf is the state of the target's last build, and its file.
 func stateOf(o *Options, name string) (State, string, error) {
-	tools := strings.TrimRight(firstNonEmpty(o.ToolsPath, os.Getenv("TA_TOOLS_PATH")), `\/`)
-	if tools == "" {
-		return State{}, "", fmt.Errorf("no mod-tools path: pass --tools-path or set TA_TOOLS_PATH")
+	tools, err := install.Tools(o.ToolsPath)
+	if err != nil {
+		return State{}, "", err
 	}
 	path, err := statePath(tools, o.Mod, name)
 	if err != nil {

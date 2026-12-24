@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/McReaper/t7_companion/internal/install"
 )
 
 func writeFile(t *testing.T, path, body string) {
@@ -96,7 +98,7 @@ func TestReadKeepsTheLastLaunchWithTheFilesLineNumbers(t *testing.T) {
 
 func TestSortGivesTheMapsOwnProblemsAndCountsTheStockNoise(t *testing.T) {
 	l, game := readRunLog(t)
-	s := Sort(l, "zm_test", Zoned(game, "zm_test", false))
+	s := Sort(l, "zm_test", Zoned(install.Map(game, "zm_test")))
 	if s.Loaded != 29 || len(s.MapLoads) != 2 || s.MapLoads[0] != 19 || s.MapLoads[1] != 30 {
 		t.Errorf("ModLoad done at %d, map loads %v", s.Loaded, s.MapLoads)
 	}
@@ -246,17 +248,17 @@ func TestWrittenIsTheNewerSinceTheStart(t *testing.T) {
 func TestZonedReadsTheMapsOrTheModsZones(t *testing.T) {
 	game := t.TempDir()
 	writeFile(t, filepath.Join(game, "usermaps", "zm_test", "zone_source", "zm_test.zone"), strings.ReplaceAll(testZone, "\n", "\r\n"))
-	got := Zoned(game, "zm_test", false)
+	got := Zoned(install.Map(game, "zm_test"))
 	if !got["p7_my_crate"] || !got["scripts/zm/zm_test.gsc"] || got["p7_commented_out"] || got["zm_test"] || len(got) != 3 {
 		t.Errorf("a usermap's zone, its comments and settings left out: %v", got)
 	}
 	writeFile(t, filepath.Join(game, "mods", "my_mod", "zone_source", "core_mod.zone"), "rawfile,gamedata/x.cfg\n")
 	writeFile(t, filepath.Join(game, "mods", "my_mod", "zone_source", "zm_mod.zone"), "XModel,P7_Mod_Crate\n")
-	got = Zoned(game, "my_mod", true)
+	got = Zoned(install.Mod(game, "my_mod"))
 	if !got["gamedata/x.cfg"] || !got["p7_mod_crate"] || len(got) != 2 {
 		t.Errorf("each of a mod's zones, in lower case: %v", got)
 	}
-	if got := Zoned(game, "zm_none", false); len(got) != 0 {
+	if got := Zoned(install.Map(game, "zm_none")); len(got) != 0 {
 		t.Errorf("no zone: %v", got)
 	}
 }

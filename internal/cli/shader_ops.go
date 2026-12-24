@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/McReaper/t7_companion/internal/install"
 	"github.com/McReaper/t7_companion/internal/shader"
 )
 
@@ -44,9 +45,9 @@ var shaderStages = map[string]bool{"": true, "ps": true, "vs": true, "gs": true,
 // file, its source or a material type. all returns the whole HLSL instead of
 // a page.
 func shaderDecompile(toolsPath, name, stage string, offset, maxChars int, all bool) (*shaderOut, error) {
-	root := toolsRoot(toolsPath)
-	if root == "" {
-		return nil, fmt.Errorf("no mod-tools path: pass tools_path / --tools-path or set TA_TOOLS_PATH")
+	root, err := install.Tools(toolsPath)
+	if err != nil {
+		return nil, err
 	}
 	stage = strings.ToLower(stage)
 	if !shaderStages[stage] {
