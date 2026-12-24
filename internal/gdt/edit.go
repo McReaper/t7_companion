@@ -122,7 +122,7 @@ func (w *Workspace) EditBatch(file string, reqs []EditRequest, dryRun bool) (*Ba
 	for _, r := range br.Results {
 		r.Written = true
 	}
-	br.Next = nextSteps(created)
+	br.Next = w.nextSteps(created)
 	return br, nil
 }
 
@@ -162,7 +162,7 @@ func changedSince(path string, before os.FileInfo, statErr error) bool {
 }
 
 // nextSteps tells the agent what to do after a write: build, and zone what it created.
-func nextSteps(created []*EditResult) []string {
+func (w *Workspace) nextSteps(created []*EditResult) []string {
 	next := []string{
 		"Build as usual: its `gdtdb /update` pass indexes the changed GDT (it should report processed (1 GDTs)); " +
 			"only if it reports 0 GDTs and the linker then can't find the asset, rebuild with gdt_rebuild=true",
@@ -176,12 +176,27 @@ func nextSteps(created []*EditResult) []string {
 		case "ssi":
 			next = append(next, fmt.Sprintf("Don't zone ssi %q: Radiant and the light bake read it, through the volume_sun's "+
 				"ssi1-ssi4 (and their _runtime_override), and the map carries what they baked; the linker never packs an ssi", c.Asset))
+		case "fog":
+			next = append(next, fmt.Sprintf("Don't zone fog %q: the map names it through its volumes' `fsi` keys (volume_litfog, "+
+				"volume_worldfog) and carries it once compiled; the linker answers `bad type 'fog'`", c.Asset))
 		case "image", "": // an image is pulled in by the material that uses it
 		default:
-			next = append(next, fmt.Sprintf("Add `%s,%s` to the map/mod .zone (or zone something that references it) so the linker packs it", c.Type, c.Asset))
+			next = append(next, w.zoneStep(c))
 		}
 	}
 	return next
+}
+
+// zoneStep is the advice to zone a created asset, under the name the linker
+// packs its type as (a bulletweapon is a `weapon,` line), or, for a type no
+// zone list of the install names, not to unless the link asks for it.
+func (w *Workspace) zoneStep(c *EditResult) string {
+	typ := w.LinkerType(c.Type)
+	if known := w.zonedTypes(); len(known) > 0 && !known[typ] {
+		return fmt.Sprintf("No zone list of the install has a `%s,` line: %q is probably packed through what references it. "+
+			"Zone it only if the linker reports it missing", typ, c.Asset)
+	}
+	return fmt.Sprintf("Add `%s,%s` to the map/mod .zone (or zone something that references it) so the linker packs it", typ, c.Asset)
 }
 
 // applyEdit applies one request to an in-memory file and validates the result.
