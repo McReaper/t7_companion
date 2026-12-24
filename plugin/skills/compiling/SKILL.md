@@ -1,6 +1,6 @@
 ---
 name: compiling
-description: How to build a Black Ops 3 map or mod — the Mod Tools Launcher pipeline (Compile, Light/LEDs, Link, Run), each mod-tools binary, the TA_* environment, the `zm_`/`mp_` prefix, converting GDT/assets before linking, usermap-vs-mod builds, overriding a stock asset or script by commenting its line out of `zone_source/all/assetlist/*.csv` (`zm_patch`, `zm_levelcommon`), which stage to re-run, headless builds (`t7kb:build`). Use when building, compiling, linking or lighting a map or mod, driving the binaries by hand, when an edited or replaced stock asset is ignored and the original still ships, a published map is huge or its `.xpak` grows every link, or judging whether a build succeeded — the linker exits non-zero on warnings too (`exit status 1000`, `Found 1 bad bulletmeshes`, `ok` false on a current Fast File), and the verdict lives in `zone_source/all/assetinfo/` (`.errorlog`, `.csv`). Distinct from t7kb:debugging (reading the errors) and t7kb:mapping (the geometry behind compile failures).
+description: How to build a Black Ops 3 map or mod — the Mod Tools Launcher pipeline (Compile, Light, Link, Run, Publish), the TA_* environment, the `zm_`/`mp_` prefix, converting GDT/assets before linking, usermap-vs-mod builds, overriding a stock asset or script by commenting its line out of `zone_source/all/assetlist/*.csv` (`zm_patch`, `zm_levelcommon`), which stage to re-run, headless builds (`t7kb:build`). Use when building, compiling, linking or lighting a map or mod, driving the binaries by hand, when an edited or replaced stock asset is ignored and the original still ships, Publish fails (`Error updating Steam Workshop item`), a published map is huge or its `.xpak` grows every link, or judging whether a build succeeded — the linker exits non-zero on warnings too (`exit status 1000`, `Found 1 bad bulletmeshes`, `ok` false on a current Fast File), and the verdict lives in `zone_source/all/assetinfo/`. Distinct from t7kb:debugging (reading the errors) and t7kb:mapping (the geometry behind compile failures).
 ---
 
 # Building & compiling BO3 maps and mods
@@ -112,9 +112,9 @@ For each entry, `t7kb:search` its fixed words, names and numbers stripped, unfil
 
 To prove an asset was packed rather than infer it from a green build, ask `t7kb:zone_explain` or `t7kb:zone_contents`, and relink first if they say sources changed. Without MCP, grep the link's report, `<map>.csv` beside the errorlog, and check the `.ff`'s modification time.
 
-## Publishing: link fresh, then shrink your images
+## Publishing: link fresh, shrink your images, keep `workshop.json`
 
-What Publish uploads, why the `.xpak` grows on every link, and how to cut the upload without cutting content (`fresh_xpak`, `mipBase`, `t7kb:zone_contents` `images`) are in **`references/publish.md`**.
+What Publish uploads, why the `.xpak` grows on every link, how to cut the upload without cutting content (`fresh_xpak`, `mipBase`, `t7kb:zone_contents` `images`), and what a Workshop error means are in **`references/publish.md`**.
 
 ## Don't invent
 
