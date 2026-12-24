@@ -219,8 +219,10 @@ func (p *buildPlan) compileStage() (StageResult, bool) {
 	}
 	args = append(args, "-loadFrom", p.mapSrc, p.d3dbsp)
 	start := time.Now()
-	sr := stageRunner(p.ctx, "compile", p.bin, filepath.Join(p.bin, "cod2map64.exe"), 15*time.Minute, p.o.Verbose, p.stdout, args...)
+	sr := p.cod2map(args)
 	switch {
+	case !sr.ended && gdtLocked.MatchString(sr.output):
+		sr.OK, sr.Errors, sr.Note = false, []string{gdtLockedError}, ""
 	case !sr.OK:
 	case !fileMTime(p.d3dbsp).After(start.Add(-2 * time.Second)): // cod2map exits 0 even when it skips navmesh; trust the .d3dbsp mtime
 		sr.OK = false
@@ -233,6 +235,22 @@ func (p *buildPlan) compileStage() (StageResult, bool) {
 		sr.Errors = append(sr.Errors, askMapCheck)
 	}
 	return sr, true
+}
+
+// cod2map runs cod2map, once more when it found the GDT database locked: it
+// reads each material there, and an open Radiant holds the database for a
+// moment after a GDT changed.
+func (p *buildPlan) cod2map(args []string) StageResult {
+	run := func() StageResult {
+		return stageRunner(p.ctx, "compile", p.bin, filepath.Join(p.bin, "cod2map64.exe"), 15*time.Minute, p.o.Verbose, p.stdout, args...)
+	}
+	sr := run()
+	if !sr.ended && gdtLocked.MatchString(sr.output) {
+		first := sr.Seconds
+		sr = run()
+		sr.Seconds = round1(first + sr.Seconds)
+	}
+	return sr
 }
 
 // lightStage bakes the lighting (maps only).

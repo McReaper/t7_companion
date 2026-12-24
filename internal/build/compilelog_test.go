@@ -125,3 +125,39 @@ func TestTheCompileStageReportsWhatCod2mapLogged(t *testing.T) {
 		}
 	}
 }
+
+// A compile that couldn't read the GDT database runs once more, and one that
+// still can't blames the database, not the map.
+func TestACompileThatFoundTheGDTDatabaseLocked(t *testing.T) {
+	const locked = "GdtDBQuery error: asset 'script_wall' type 'material', sqlite3_prepare_v2 failed. error 5 (database is locked)\nERROR: Cannot find material '$default'"
+	const step = "GdtDBQuery error: asset 'script_wall' type 'material', sqlite3_step returned 5."
+	root := t.TempDir()
+	p := &buildPlan{o: &Options{}, stages: map[string]bool{"compile": true}, mapSrc: filepath.Join(root, "zm_x.map"), d3dbsp: filepath.Join(root, "zm_x.d3dbsp")}
+	prev := stageRunner
+	t.Cleanup(func() { stageRunner = prev })
+	for _, c := range []struct {
+		name   string
+		runs   []StageResult
+		ok     bool
+		errors string
+		ran    int
+	}{
+		{"once", []StageResult{{output: locked, Seconds: 1}, {OK: true, output: "fine", Seconds: 2}}, true, "", 2},
+		{"twice, one material of many the second time", []StageResult{{output: locked, Seconds: 1}, {OK: true, output: step, Seconds: 2}}, false, gdtLockedError, 2},
+		{"cancelled while locked", []StageResult{{ended: true, output: locked, Errors: []string{cancelled}, Seconds: 3}}, false, cancelled, 1},
+		{"another error of the database's", []StageResult{{OK: true, output: "GdtDBQuery error: asset 'a' type 'material', sqlite3_step returned 15.", Seconds: 3}}, true, "", 1},
+	} {
+		ran := 0
+		stageRunner = func(context.Context, string, string, string, time.Duration, bool, io.Writer, ...string) StageResult {
+			if err := os.WriteFile(p.d3dbsp, []byte("bsp"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			ran++
+			return c.runs[ran-1]
+		}
+		sr, _ := p.compileStage()
+		if sr.OK != c.ok || strings.Join(sr.Errors, "|") != c.errors || ran != c.ran || sr.Seconds != 3 {
+			t.Errorf("%s: ran %d, %+v", c.name, ran, sr)
+		}
+	}
+}
