@@ -239,6 +239,21 @@ func gdtEdit(w *gdt.Workspace, req gdt.EditRequest) (any, error) {
 	return w.Edit(req)
 }
 
+// gdtErrors is how many errors gdt_edit's or gdt_check's answer holds.
+func gdtErrors(v any) int {
+	switch r := v.(type) {
+	case *gdt.EditResult:
+		return r.Errors()
+	case *gdt.BatchResult:
+		return r.Errors
+	case *gdt.CheckResult:
+		return r.Errors
+	case gdtCheckSummary:
+		return r.Errors
+	}
+	return 0
+}
+
 // gdtEditItem is one asset of a batch edit, as the MCP tool and --batch JSON take it.
 type gdtEditItem struct {
 	Asset    string         `json:"asset"`
@@ -336,12 +351,18 @@ func gdtCheck(w *gdt.Workspace, file, asset string) (any, error) {
 	for i, k := range kinds {
 		summary[i] = fmt.Sprintf("%d× %s", counts[k], k)
 	}
-	return map[string]any{
-		"file": r.File, "assets_checked": r.Checked, "errors": r.Errors, "warnings": r.Warnings,
-		"issue_kinds":        summary,
-		"assets_with_issues": r.Assets[:checkLimit],
-		"truncated":          fmt.Sprintf("showing %d of %d assets with issues — pass asset to check one", checkLimit, len(r.Assets)),
-	}, nil
+	total := len(r.Assets)
+	r.Assets = r.Assets[:checkLimit]
+	return gdtCheckSummary{CheckResult: *r, Kinds: summary,
+		Truncated: fmt.Sprintf("showing %d of %d assets with issues — pass asset to check one", checkLimit, total)}, nil
+}
+
+// gdtCheckSummary is gdt_check's answer for a GDT with more assets in trouble
+// than checkLimit: the first ones, and every issue counted by kind.
+type gdtCheckSummary struct {
+	gdt.CheckResult
+	Kinds     []string `json:"issue_kinds"`
+	Truncated string   `json:"truncated"`
 }
 
 // checkLimit caps gdt_check's per-asset detail (and its grouped summary).
