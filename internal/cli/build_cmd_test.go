@@ -74,17 +74,17 @@ func TestFinishBuildJSON(t *testing.T) {
 // The MCP dvars object becomes the CLI's name=value pairs, sorted; a number or
 // a boolean is a value too.
 func TestDvarPairs(t *testing.T) {
-	pairs, err := dvarPairs(map[string]any{"logfile": float64(2), "developer": "2", "scr_mod_enable_devblock": true, "ai_disableSpawn": false, "timescale": 0.5})
+	pairs, err := dvarPairs("dvars", map[string]any{"logfile": float64(2), "developer": "2", "scr_mod_enable_devblock": true, "ai_disableSpawn": false, "timescale": 0.5})
 	if err != nil || strings.Join(pairs, " ") != "ai_disableSpawn=0 developer=2 logfile=2 scr_mod_enable_devblock=1 timescale=0.5" {
 		t.Fatalf("MCP dvars: %v %v", pairs, err)
 	}
-	if pairs, err := dvarPairs(nil); err != nil || pairs != nil {
+	if pairs, err := dvarPairs("dvars", nil); err != nil || pairs != nil {
 		t.Errorf("no dvars: %v %v", pairs, err)
 	}
-	if _, err := dvarPairs("developer=2"); err == nil {
+	if _, err := dvarPairs("dvars", "developer=2"); err == nil {
 		t.Error("a string instead of an object: want an error")
 	}
-	if _, err := dvarPairs(map[string]any{"developer": []any{2}}); err == nil {
+	if _, err := dvarPairs("dvars", map[string]any{"developer": []any{2}}); err == nil {
 		t.Error("a list value: want an error")
 	}
 }

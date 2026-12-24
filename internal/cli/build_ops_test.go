@@ -117,3 +117,30 @@ func TestSpawnBuildStartsADetachedProcess(t *testing.T) {
 type errString string
 
 func (e errString) Error() string { return string(e) }
+
+// The engine's dvars and the script's own reach the build apart, the same from
+// either surface.
+func TestBuildTakesModvarsOnBothSurfaces(t *testing.T) {
+	standInBuild(t)
+	var got []string
+	buildStart = func(o *build.Options, name string) (build.State, error) {
+		got = append(got, strings.Join(o.Dvars, " ")+" | "+strings.Join(o.Modvars, " "))
+		return build.State{Target: name}, nil
+	}
+	root := newRootCmd()
+	root.SetOut(io.Discard)
+	root.SetArgs([]string{"build", "zm_x", "--dvar", "developer=2", "--modvar", "my_a=1", "--modvar", "my_b=two words"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if res := callBuildTool(t, map[string]any{"name": "zm_x", "dvars": map[string]any{"developer": 2.0}, "modvars": map[string]any{"my_b": "two words", "my_a": true}}); res.IsError {
+		t.Fatal(resultText(res))
+	}
+	want := "developer=2 | my_a=1 my_b=two words"
+	if len(got) != 2 || got[0] != want || got[1] != want {
+		t.Errorf("got %q, want %q twice", got, want)
+	}
+	if res := callBuildTool(t, map[string]any{"name": "zm_x", "modvars": "my_a=1"}); !res.IsError || !strings.Contains(resultText(res), "modvars must be an object") {
+		t.Errorf("a string instead of an object: %s", resultText(res))
+	}
+}

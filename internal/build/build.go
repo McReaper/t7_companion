@@ -26,6 +26,7 @@ type Options struct {
 	FreshXpak     bool     `json:"fresh_xpak,omitempty"` // link: write the .xpak files from scratch
 	Verbose       bool     `json:"-"`
 	Dvars         []string `json:"dvars,omitempty"`          // run: name=value dvars to start the game with
+	Modvars       []string `json:"modvars,omitempty"`        // run: name=value dvars the map's own script reads
 	LauncherDvars bool     `json:"launcher_dvars,omitempty"` // run: also the Launcher's saved Dvar Options
 }
 
@@ -122,6 +123,7 @@ type buildPlan struct {
 	quality             string
 	mapSrc, d3dbsp, led string
 	dvars               []dvar // the game's dvars, for the run stage
+	modvars             []dvar // the ones the map's own script reads
 	language            string // the link's, and why when it wasn't asked for
 	languageNote        string
 }
@@ -147,6 +149,9 @@ func newBuildPlan(o *Options, name string, stdout io.Writer) (*buildPlan, error)
 		return nil, err
 	}
 	if p.dvars, err = gameDvars(o); err != nil {
+		return nil, err
+	}
+	if p.modvars, err = parseDvars("modvar", o.Modvars); err != nil {
 		return nil, err
 	}
 	p.language, p.languageNote = linkLanguage(o.Language, p.game)
@@ -222,7 +227,8 @@ func (p *buildPlan) gameStage() (StageResult, bool) {
 		return StageResult{}, false
 	}
 	start := time.Now()
-	sr := gameRunner(p.game, append(dvarArgs(withGameLog(p.dvars)), gameArgs(p.name, p.o.Mod)...))
+	args := append(dvarArgs(withGameLog(p.dvars)), modvarArgs(p.modvars)...)
+	sr := gameRunner(p.game, append(args, gameArgs(p.name, p.o.Mod)...))
 	noteRunLog(&sr, p.game, p.name, start)
 	return sr, true
 }
@@ -230,7 +236,7 @@ func (p *buildPlan) gameStage() (StageResult, bool) {
 // gameDvars are the dvars the run stage starts the game with: the Launcher's
 // saved ones if asked, overridden by the explicit ones.
 func gameDvars(o *Options) ([]dvar, error) {
-	extra, err := parseDvars(o.Dvars)
+	extra, err := parseDvars("dvar", o.Dvars)
 	if err != nil {
 		return nil, err
 	}

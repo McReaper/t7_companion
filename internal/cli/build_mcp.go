@@ -55,7 +55,9 @@ func buildToolDef() mcp.Tool {
 		mcp.WithBoolean("fresh_xpak",
 			mcp.Description("link stage: write the .xpak from scratch. The linker only appends to it, so the data every earlier link replaced stays in it and uploads with the zone/ folder the Launcher publishes; zone_contents says how much. Use it for the link you publish (default false).")),
 		mcp.WithObject("dvars",
-			mcp.Description("run stage: dvars to start the game with, as {\"developer\": \"2\"}; logfile is 2 unless set here. Overrides launcher_dvars.")),
+			mcp.Description("run stage: the engine's dvars to start the game with, as {\"developer\": \"2\"}; logfile is 2 unless set here. Overrides launcher_dvars. A dvar your own script reads goes in modvars.")),
+		mcp.WithObject("modvars",
+			mcp.Description("run stage: dvars your map's own script reads with GetDvarString, as {\"my_test\": \"1\"}: switches a script without a link.")),
 		mcp.WithBoolean("launcher_dvars",
 			mcp.Description("run stage: start the game with the dvars saved in the mod tools Launcher's Dvars dialog, as the Launcher does (default false).")),
 		mcp.WithString("tools_path",
@@ -85,7 +87,10 @@ func buildToolHandler() server.ToolHandlerFunc {
 
 			LauncherDvars: req.GetBool("launcher_dvars", false),
 		}
-		if o.Dvars, err = dvarPairs(req.GetArguments()["dvars"]); err != nil {
+		if o.Dvars, err = dvarPairs("dvars", req.GetArguments()["dvars"]); err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
+		if o.Modvars, err = dvarPairs("modvars", req.GetArguments()["modvars"]); err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
 		v, err := buildOp(o, name, req.GetBool("wait", false), req.GetBool("status", false), io.Discard)
@@ -100,15 +105,15 @@ func buildToolHandler() server.ToolHandlerFunc {
 	}
 }
 
-// dvarPairs turns the MCP dvars object into sorted "name=value" pairs; numbers
-// and booleans are accepted as values (true -> 1, false -> 0).
-func dvarPairs(v any) ([]string, error) {
+// dvarPairs turns the MCP dvars or modvars object into sorted "name=value"
+// pairs; numbers and booleans are accepted as values (true -> 1, false -> 0).
+func dvarPairs(arg string, v any) ([]string, error) {
 	if v == nil {
 		return nil, nil
 	}
 	m, ok := v.(map[string]any)
 	if !ok {
-		return nil, fmt.Errorf("dvars must be an object of name: value")
+		return nil, fmt.Errorf("%s must be an object of name: value", arg)
 	}
 	names := make([]string, 0, len(m))
 	for k := range m {
@@ -126,7 +131,7 @@ func dvarPairs(v any) ([]string, error) {
 		case float64:
 			s = strconv.FormatFloat(x, 'f', -1, 64)
 		default:
-			return nil, fmt.Errorf("dvar %q: value must be a string, number or boolean", k)
+			return nil, fmt.Errorf("%s: the value of %q must be a string, number or boolean", arg, k)
 		}
 		out = append(out, k+"="+s)
 	}
