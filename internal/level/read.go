@@ -3,12 +3,13 @@ package level
 import (
 	"context"
 	"fmt"
+	"os"
 
 	"github.com/McReaper/t7_companion/internal/format/mapfile"
 	"github.com/McReaper/t7_companion/internal/radiant"
 )
 
-// Snapshot is the map open in a Radiant, read once.
+// Snapshot is the map open in a Radiant, or a .map file, read once.
 type Snapshot struct {
 	State radiant.State
 	Map   *mapfile.Map
@@ -39,4 +40,19 @@ func Read(ctx context.Context, c *radiant.Client) (*Snapshot, error) {
 		return nil, err
 	}
 	return &Snapshot{State: st, Map: m, IDs: NewIDs(GUIDs(m)), Sel: ParseSelection(string(sel.Body))}, nil
+}
+
+// ReadFile reads a .map file, a map's or a prefab's, as last saved: no Radiant
+// is asked, so nothing is selected and State holds the path alone. A prefab
+// it places stays a misc_prefab entity, as Radiant shows it.
+func ReadFile(path string) (*Snapshot, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	m, err := mapfile.Parse(b)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return &Snapshot{State: radiant.State{Map: path}, Map: m, IDs: NewIDs(GUIDs(m))}, nil
 }

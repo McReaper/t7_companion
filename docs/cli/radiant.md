@@ -25,6 +25,7 @@ The entities that match every filter given, each with its id, its rev (what `map
 t7kb map find --class "light*"
 t7kb map find --near 0,0,64 --radius 512
 t7kb map find 5ec8de46 --brushes
+t7kb map find --map _prefabs/zm/zm_giant/geo/factory_doors.map --key target --brushes
 ```
 
 | Option | What it does |
@@ -33,6 +34,7 @@ t7kb map find 5ec8de46 --brushes
 | `--key` | a key the entity has, or `key=value` |
 | `--near`, `--radius` | what comes within the radius of a point `x,y,z` (default 256) by bounds, nearest first: an entity that owns brushes, the worldspawn too, by its brushes', listing those near the point (its bounds and count stay the whole entity's) |
 | `--selected` | only the entities with a brush selected in Radiant |
+| `--map` | read a `.map` file as last saved, Radiant running or not, a stock map or prefab too: a map's name, or a path under `map_source/`. A prefab it places shows as a `misc_prefab`, whose `model` is the path to read next |
 | `--brushes` | each entity's brushes and patches; a patch named by its id comes with its control points |
 | `--keys` | which keys to show: `all`, or a comma list |
 | `--limit` | how many entities at most (default 50) |

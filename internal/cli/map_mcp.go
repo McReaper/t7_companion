@@ -146,7 +146,8 @@ func mapViewTool() server.ServerTool {
 func mapFindTool() server.ServerTool {
 	return server.ServerTool{Tool: mcp.NewTool("map_find",
 		mcp.WithDescription("Find entities in the map open in Radiant (the one running, or pid), as it is now, unsaved edits "+
-			"included. Every filter given must hold: ids, class, key, near, selected. Each entity comes with its short id "+
+			"included, or in a .map file (map), Radiant running or not: a stock map or prefab, to see how Treyarch built a thing. "+
+			"Every filter given must hold: ids, class, key, near, selected. Each entity comes with its short id "+
 			"(the map tools' name for it: a GUID's first 8 hex digits) and its rev (what map_edit's revs want back), class, origin, and for brush entities their bounds "+
 			"(min x y z, max x y z) and brush count; keys are the naming ones (targetname, target, script_noteworthy, "+
 			"script_string, script_int, name, model) unless keys asks for others. brushes lists each one's brushes and "+
@@ -154,7 +155,9 @@ func mapFindTool() server.ServerTool {
 			"control points as rows, as map_edit's patch op takes them. near goes by bounds: a point entity by its own, an "+
 			"entity that owns brushes (the worldspawn too) by its brushes', coming with just those within radius, nearest "+
 			"first, and sorted by the nearest; its bounds and brush count stay the whole entity's. "+
-			"No face is shown: Radiant holds the geometry."),
+			"No face is shown: Radiant holds the geometry. A prefab shows as its misc_prefab entity, whose model is the path to "+
+			"give map; a file's entities have no rev, as only the open map is edited."),
+		mcp.WithString("map", mcp.Description("Read this .map file as last saved, instead of the map open in Radiant: a map's name (zm_giant) or a .map path, relative to map_source/ unless absolute (_prefabs/zm/zm_giant/geo/factory_doors.map).")),
 		mcp.WithString("ids", mcp.Description("Entity or brush ids (or GUIDs, or any start of one), comma- or space-separated.")),
 		mcp.WithString("class", mcp.Description("Classname; * matches any run of characters (light*, script_*).")),
 		mcp.WithString("key", mcp.Description("An entity key the entity has, or key=value (* in the value), e.g. targetname=door_1.")),
@@ -164,12 +167,13 @@ func mapFindTool() server.ServerTool {
 		mcp.WithBoolean("brushes", mcp.Description("List each entity's brushes and patches (default false).")),
 		mcp.WithString("keys", mcp.Description("Which keys to show: all, or a comma list (default the naming keys).")),
 		mcp.WithNumber("limit", mcp.Description("How many entities at most (default 50); brush lists stop at 200 rows.")),
-		mcp.WithNumber("pid", mcp.Description("The Radiant to read when several run."))),
+		mcp.WithNumber("pid", mcp.Description("The Radiant to read when several run.")),
+		mcp.WithString("tools_path", mcp.Description("With map: BO3 mod-tools root (default $TA_TOOLS_PATH)."))),
 		Handler: jsonHandler(func(ctx context.Context, r mcp.CallToolRequest) (any, error) {
 			return mapFind(ctx, mapFindArgs{IDs: splitIDs(r.GetString("ids", "")), Class: r.GetString("class", ""),
 				Key: r.GetString("key", ""), Near: r.GetString("near", ""), Radius: r.GetFloat("radius", 0),
 				Selected: r.GetBool("selected", false), Brushes: r.GetBool("brushes", false), Keys: r.GetString("keys", ""),
-				Limit: r.GetInt("limit", 0), PID: r.GetInt("pid", 0)})
+				Limit: r.GetInt("limit", 0), PID: r.GetInt("pid", 0), Map: r.GetString("map", ""), ToolsPath: r.GetString("tools_path", "")})
 		})}
 }
 

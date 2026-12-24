@@ -3,7 +3,10 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
+	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -219,4 +222,73 @@ func mcpRequest(name string, args map[string]any) mcp.CallToolRequest {
 	req := mcp.CallToolRequest{}
 	req.Params.Name, req.Params.Arguments = name, args
 	return req
+}
+
+// A stock map or a prefab is read from its file, with no Radiant running: what
+// it answers is what the same map open in Radiant does, less the revs and the
+// selection.
+func TestMapFindReadsAMapFile(t *testing.T) {
+	testRadiant(t)
+	open := find(t, mapFindArgs{Brushes: true})
+	root := radiantRoot(t)
+	b, err := os.ReadFile("../level/testdata/test_claude.map")
+	if err != nil {
+		t.Fatal(err)
+	}
+	prefab := filepath.Join(root, "map_source", "_prefabs", "zm", "door.map")
+	if err := errors.Join(os.MkdirAll(filepath.Dir(prefab), 0o755), os.WriteFile(prefab, b, 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	onMachine(t) // no Radiant
+	a := mapFindArgs{Map: "_prefabs/zm/door.map", ToolsPath: root, Brushes: true}
+	file := find(t, a)
+	for i := range open.Found {
+		open.Found[i].Rev = ""
+		for j := range open.Found[i].List {
+			open.Found[i].List[j].Rev = ""
+		}
+	}
+	open.Map = "door.map"
+	if !reflect.DeepEqual(file, open) {
+		t.Errorf("the file:\n got %+v\nwant %+v", file, open)
+	}
+	out, err := json.Marshal(file)
+	if err != nil || strings.Contains(string(out), `"rev"`) {
+		t.Errorf("a file's entities have no rev: %v\n%s", err, out)
+	}
+
+	for want, a := range map[string]mapFindArgs{
+		"selected and pid are Radiant's": {Map: "_prefabs/zm/door.map", ToolsPath: root, Selected: true},
+		"leave map out":                  {Map: "_prefabs/zm/door.map", ToolsPath: root, PID: 4},
+		"no map at":                      {Map: "zm_nope", ToolsPath: root},
+		"no mod-tools path":              {Map: "zm_nope"},
+	} {
+		t.Setenv("TA_TOOLS_PATH", "")
+		if _, err := mapFind(context.Background(), a); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%+v: err = %v, want %q", a, err, want)
+		}
+	}
+	if err := os.WriteFile(prefab, []byte("{\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mapFind(context.Background(), a); err == nil || !strings.Contains(err.Error(), "door.map") {
+		t.Errorf("a broken file is named: %v", err)
+	}
+}
+
+func TestMapFindReadsAMapFileOnBothSurfaces(t *testing.T) {
+	root := radiantRoot(t)
+	onMachine(t)
+	c, _ := mcpClient(t)
+	text, isErr := call(t, c, "map_find", map[string]any{"map": "zm_b", "tools_path": root})
+	if isErr || !strings.Contains(text, `"map":"zm_b.map"`) {
+		t.Errorf("map_find: %s", text)
+	}
+	cmd := newMapCmd()
+	var out strings.Builder
+	cmd.SetOut(&out)
+	cmd.SetArgs([]string{"find", "--map", "zm_b", "--tools-path", root})
+	if err := cmd.Execute(); err != nil || !strings.Contains(out.String(), `"map": "zm_b.map"`) {
+		t.Errorf("map find: %v\n%s", err, out.String())
+	}
 }
