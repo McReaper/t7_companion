@@ -31,7 +31,7 @@ type buildStarted struct {
 }
 
 // buildStartedNext says where the build's verdict comes from.
-const buildStartedNext = "the build runs on its own: the t7kb plugin's watch says each link and compile verdict and when the build ends; " +
+const buildStartedNext = "the build runs on its own: the t7kb plugin's watch says each link and compile verdict, when the build ends and, after a run, that the map has loaded; " +
 	"build with status reads how far it got, and its report once done; with cancel it ends"
 
 // buildAsk is what build is asked instead of starting one in the background:

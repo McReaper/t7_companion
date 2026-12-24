@@ -45,10 +45,17 @@
 // map_restart) included. It follows every console_mp.log from its end, and a
 // log a new launch rewrote (its header changed) from its start, reading only
 // complete lines. It says a script error once per launch; a fatal error
-// (Com_ERROR); once the map has loaded, the assets its zone lists that the
-// game didn't find, else the Error lines of no known kind; a dialog the game
+// (Com_ERROR); that a map has loaded, at each load, with the assets its zone
+// lists that the game didn't find, else the Error lines of no known kind, else
+// its script errors, else none so far, as an agent that ran it waits for this
+// line; an asset the zone lists that is looked up after it; a dialog the game
 // shows, unless it repeats a fatal error the log said; and a process that
 // ended with an error code. Stock noise is never said, and a launch says at
 // most maxEvents lines, the last one pointing to game_log: each line
-// reaches the agent, so a crash loop must not flood it.
+// reaches the agent, so a crash loop must not flood it. Clean loads don't
+// count towards it.
+//
+// A load ends at the line of dashes that closes its `Game Initialization`: a
+// /devmap typed in the console prints no `ModLoad done`. The last `Loading
+// fastfile` names the map (verified on real logs).
 package gamelog

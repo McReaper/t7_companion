@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -59,9 +61,20 @@ type launch struct {
 	sorter
 	scripts map[string]bool
 	events  int
-	lookups []Line // the failed lookups since the last map load began
-	others  int    // the other Error lines since then
+	mapName string          // the map its lines name last
+	begun   bool            // a map load began, and hasn't ended
+	lookups []Line          // the failed lookups since the last map load began
+	others  int             // the other Error lines since then
+	broke   int             // the script errors the launch had logged by then
+	zoned   map[string]bool // once the map has loaded, the assets its zone lists that no line said missing
 }
+
+// fastfile is the line of a load that names its map, or the menu; shared are
+// the fastfiles every map loads.
+var (
+	fastfile = regexp.MustCompile(`^Loading fastfile '((?:zm|mp|cp)_\w+|core_frontend)'`)
+	shared   = regexp.MustCompile(`_(?:patch|mod|\w*common)$`)
+)
 
 func newLaunch() *launch {
 	return &launch{sorter: sorter{Summary: Summary{Noise: map[string]int{}}, seen: map[string]bool{}}, scripts: map[string]bool{}}
@@ -151,16 +164,23 @@ func (w *Watcher) line(f *follow, l Line) {
 		f.launch = newLaunch()
 		return
 	case strings.HasSuffix(l.Text, "Game Initialization -------"):
-		ln.lookups, ln.others = nil, 0
-	case strings.HasPrefix(l.Text, "ModLoad done: "):
-		w.loaded(f, l, strings.TrimPrefix(l.Text, "ModLoad done: "))
+		ln.loading()
+	case ln.begun && len(l.Text) > 20 && strings.Trim(l.Text, "-") == "": // the rule that closes it, ModLoad done after it only in some launches
+		w.loaded(f, l)
 	case strings.HasPrefix(l.Text, "Com_ERROR: "):
 		w.fatal = append(w.fatal, errorText(l.Text))
 		w.say(f, fmt.Sprintf("fatal error, %s line %d: %s", f.name, l.N, strings.TrimPrefix(l.Text, "Com_ERROR: ")))
 		return
 	}
-	if _, _, ok := lookupOf(l.Text); ok {
+	if m := fastfile.FindStringSubmatch(l.Text); m != nil && !shared.MatchString(m[1]) {
+		ln.mapName = m[1]
+	}
+	if _, asset, ok := lookupOf(l.Text); ok {
 		ln.lookups = append(ln.lookups, l)
+		if key := strings.ToLower(asset); ln.zoned[key] { // the client looks some up seconds after the load
+			delete(ln.zoned, key)
+			w.say(f, fmt.Sprintf("%s: the game didn't find %s, which its zone lists, %s line %d", ln.mapName, asset, f.name, l.N))
+		}
 	} else if errorLine.MatchString(l.Text) && !cfgExec.MatchString(l.Text) && !strings.HasPrefix(l.Text, "Error: throwing script exception") && ln.sre == nil && !sreStart.MatchString(l.Text) {
 		ln.others++
 	}
@@ -174,25 +194,54 @@ func (w *Watcher) line(f *follow, l Line) {
 	}
 }
 
-// loaded says, once the map has loaded, the assets its zone lists that the
-// game didn't find, and how many other Error lines the load printed.
-func (w *Watcher) loaded(f *follow, l Line, name string) {
+// loading starts counting a map load's problems afresh.
+func (ln *launch) loading() {
+	ln.begun, ln.lookups, ln.others, ln.broke, ln.zoned = true, nil, 0, len(ln.Script), nil
+}
+
+// loaded says that the map has loaded: with the assets its zone lists that the
+// game didn't find, else how many other Error lines or script errors the load
+// printed, else that it had none, so an agent waiting on a run hears it either
+// way. A clean load is no problem: it doesn't count towards maxEvents.
+func (w *Watcher) loaded(f *follow, l Line) {
 	ln := f.launch
-	zoned := Zoned(w.Root, name, false)
+	ln.begun = false
+	name := ln.mapName
+	if name == "core_frontend" {
+		return // the game's menu
+	}
+	mod, isMod := strings.CutPrefix(path.Dir(f.name), "mods/")
+	if !isMod {
+		mod = name
+	}
+	log := strings.TrimSpace("game_log " + mod)
+	if name == "" {
+		name = "the map"
+	}
+	ln.zoned = Zoned(w.Root, mod, isMod)
 	var mine []string
 	for _, lk := range ln.lookups {
-		if _, asset, _ := lookupOf(lk.Text); zoned[strings.ToLower(asset)] {
+		_, asset, _ := lookupOf(lk.Text)
+		if key := strings.ToLower(asset); ln.zoned[key] {
 			mine = append(mine, asset)
+			delete(ln.zoned, key)
 		}
+	}
+	broke := len(ln.Script) - ln.broke // a repeated one too, though it is said once a launch
+	if ln.sre != nil {
+		broke++
 	}
 	switch {
 	case len(mine) > 0:
-		w.say(f, fmt.Sprintf("%s loaded (%s line %d), but the game didn't find %d asset(s) its zone lists: %s; game_log %s has the lines",
-			name, f.name, l.N, len(mine), strings.Join(mine[:min(len(mine), 3)], ", "), name))
+		w.say(f, fmt.Sprintf("%s loaded (%s line %d), but the game didn't find %d asset(s) its zone lists: %s; %s has the lines",
+			name, f.name, l.N, len(mine), strings.Join(mine[:min(len(mine), 3)], ", "), log))
 	case ln.others > 0:
-		w.say(f, fmt.Sprintf("%s loaded (%s line %d) after %d Error line(s) of no known kind; game_log %s has them", name, f.name, l.N, ln.others, name))
+		w.say(f, fmt.Sprintf("%s loaded (%s line %d) after %d Error line(s) of no known kind; %s has them", name, f.name, l.N, ln.others, log))
+	case broke > 0:
+		w.say(f, fmt.Sprintf("%s loaded (%s line %d) after %d script error(s)", name, f.name, l.N, broke))
+	default:
+		w.Out(fmt.Sprintf("%s loaded (%s line %d): no script error, no missing asset so far", name, f.name, l.N))
 	}
-	ln.lookups, ln.others = nil, 0
 }
 
 // say says one event, up to maxEvents for a launch.

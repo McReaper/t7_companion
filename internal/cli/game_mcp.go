@@ -22,8 +22,8 @@ func gameLogTool() server.ServerTool {
 			"asked for (grep, tail), and the dialogs the running game shows. `stale` instead of all that: the game running "+
 			"started after the log's last write, so it is an earlier launch's. The answer names the file and the other logs "+
 			"beside it (crashes.log, older ones): read around a line yourself when the sorting misses something. In Claude "+
-			"Code the t7kb plugin's watch (t7kb watch) tells you each problem as it happens; elsewhere, after reads "+
-			"only what is new."),
+			"Code the t7kb plugin's watch (t7kb watch) tells you each problem as it happens, and each map load once done, clean or not: after a run, wait "+
+			"for that line; elsewhere, after reads only what is new."),
 		mcp.WithString("name", mcp.Description("The map or mod the run was of: picks its log and the zone to sort against. Omit for the newest log.")),
 		mcp.WithString("path", mcp.Description("A log file to read instead of finding the current one.")),
 		mcp.WithString("grep", mcp.Description("A regular expression (RE2, case-insensitive): the last launch's lines that match, with context.")),
