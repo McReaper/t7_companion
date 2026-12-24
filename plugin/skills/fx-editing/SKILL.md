@@ -26,6 +26,8 @@ So, for a sprite that turns by a whole number of turns over a life of `L` second
 
 So on a compound rotor FX you'll see BOTH: a spinning **model** disc (angleVelRoll) plus **sprite** overlays whose spin lives in the rotGraph. What the other fields do (velocity, size, colour, gravity), and the units they take: `references/efx-fields.md`.
 
+**Check a field with two effects side by side**, one key changed, on black; then in game, whose brightness differs from Radiant's (`references/efx-fields.md` has the bench).
+
 ## Clouds: thousands of grains, under ceilings nobody documents
 
 A `cloud` element with an `effect_cloud_*` material fills a room with dust or sparks for the price of one particle. Its limits don't show in the editor (all measured in game):

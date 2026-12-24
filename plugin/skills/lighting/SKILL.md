@@ -34,7 +34,7 @@ Then set the `volume_sun`'s `ssi1` (and `ssi`) to it. **A new SSI is unknown to 
 - **Give the light a source.** `p7_light_fixture_led_ceiling_01` (a flat LED panel, 120 stock placements) or `p7_light_metal_recessed_led` (a round downlight); the fixture is the mapper's choice.
 - **Fill with `PROBE_ONLY` lights, not more visible ones.** Only the probes see them: they lift the bounce on walls and ceiling with no hot spot anywhere. Treyarch's zm_giant sources hold 155 among their 577 lights, big and low (verified in the install).
 - **A neon tube is an omni with a `bulbLength`**: mp_combine's is 28.5 long, `bulbRadius` 2, `angles` `270 0 0` for a vertical one.
-- **Judge one light alone**, in an empty map with one key changed, by the edges in the picture and not by an average: a description trusted without that has cost a whole relighting.
+- **Judge one light alone**, in an empty map with one key changed, by the edges in the picture and not by an average (**t7kb:mapping**, visual check).
 
 A recipe that baked well in a 112-high office at `evmin` 11.5 / `evmax` 12.5 (verified in Radiant's bake): a spot under each panel every ~320 units, `stops` 16, `falloffdistance` 24, `radius` 260, shadows on; a `PROBE_ONLY` omni at each, 24 units under the ceiling, `stops` 9, `radius` 320, `falloffdistance` 64. The exposure then rests at 11.7. Change the SSI and every number moves with it.
 
@@ -74,7 +74,7 @@ The worldspawn's `numSpotShadowSlices` (64) and `numOmniShadowSlices` (24) bound
 
 ## See it baked before building it
 
-Bake in Radiant (`t7kb:map_view` `bake`), read the exposure line and the bake's warnings, look from inside each space, then build. Radiant's view lights only Radiant: the game reads the `.led` the build's light stage writes (**t7kb:compiling**), and Radiant asks to export one on close, an answer that is the mapper's.
+Bake in Radiant (`t7kb:map_view` `bake`), read the exposure line and the bake's warnings, look from inside each space at the same camera before and after, under real lighting (F8), then build. Radiant's view lights only Radiant: the game reads the `.led` the build's light stage writes (**t7kb:compiling**), and Radiant asks to export one on close, an answer that is the mapper's.
 
 ## Don't invent
 

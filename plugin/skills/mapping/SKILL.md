@@ -18,7 +18,7 @@ Radiant holds the open map, and its next save overwrites the file on disk, so ev
 1. Open the map (`t7kb:radiant_open`), which has MTPlugins load t7kb's bridge into Radiant; when it answers that the map tools need MTPlugins, **t7kb:setup-or-update** installs it. Drop the mapper's unsaved changes only on their yes.
 2. Find what is there (`t7kb:map_find`) before touching it.
 3. Edit in batches the mapper would undo as a whole (`t7kb:map_edit`). A batch refused because the mapper changed something since it was read means read again and check the request still holds before resending.
-4. Look at the result (`t7kb:map_view`).
+4. Look at the result (`t7kb:map_view`): the same camera before and after, one change between them (`references/visual-check.md`).
 5. Use Radiant's own tools for what they do better — CSG, the Patch menu (`t7kb:map_command`).
 6. Save through Radiant (`File/Save`) before a build: it compiles the file on disk, and `t7kb:build` refuses while Radiant holds changes the file lacks.
 
@@ -28,7 +28,9 @@ The traps of working this way — the template's start room, batches, undo, copi
 
 The map is the mapper's: its layout, geometry detail, materials, props, lights, probes and mood. The agent places the pieces it is asked for, each one its own, so every piece is a choice it can name and the mapper can read in the batch. It leaves the rest of the map alone: nothing retextured, propped or reshaped beyond the request.
 
-**When a request leaves a choice open, ask.** A look, a layout, a size: the mapper's answer, the plan, or Treyarch's own references settle it, never a number the agent picks alone. Treyarch's reference sizes (walls, floors, storeys, doors, windows, hallways, stairs, jumps) are in `docs_modtools/Scale_Standards.pdf`, searchable in t7kb; a zombies map trades real proportions for gameplay, so a plan's sizes are a start, not a limit. Building from a plan or a brief is in `references/map-plans.md`; materials and looking at the result in `references/map-looks.md`.
+**An area handed over to dress is the other case: there, the agent chooses.** Its materials, props and sizes are the work asked for, so pick them, then report the choices instead of asking about each. Ask for one thing first, a reference: a picture, or a place in a map they like. Without one the result is generic, so say so. Work on one room or street corner at a time, large furniture first, then what sits on it, then the clutter, a picture beside the reference after each.
+
+**Otherwise, when a request leaves a choice open, ask.** A look, a layout, a size: the mapper's answer, the plan, or Treyarch's own references settle it, never a number the agent picks alone. Treyarch's reference sizes (walls, floors, storeys, doors, windows, hallways, stairs, jumps) are in `docs_modtools/Scale_Standards.pdf`, searchable in t7kb; a zombies map trades real proportions for gameplay, so a plan's sizes are a start, not a limit. Building from a plan or a brief is in `references/map-plans.md`; materials and looking at the result in `references/map-looks.md`.
 
 ## Learn each task from Treyarch's maps before building it
 
