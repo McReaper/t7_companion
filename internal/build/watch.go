@@ -135,6 +135,9 @@ func buildLine(s State) string {
 		}
 		return fmt.Sprintf("build of %s finished ok in %s: %s%s", s.Target, took, strings.Join(names, ", "), more)
 	}
+	if s.Report.Cancelled {
+		return fmt.Sprintf("build of %s cancelled at %s after %s", s.Target, s.Report.FailedStage, took)
+	}
 	why := "no error said"
 	for _, st := range s.Report.Stages {
 		if st.Name == s.Report.FailedStage && len(st.Errors) > 0 {

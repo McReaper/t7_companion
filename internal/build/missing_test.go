@@ -1,6 +1,7 @@
 package build
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -39,7 +40,7 @@ func TestLinkListsWhatTheLinkerFoundNowhere(t *testing.T) {
 		f := &fakePipeline{root: root}
 		f.install(t)
 		fake := stageRunner
-		stageRunner = func(label, dir, exe string, d time.Duration, v bool, w io.Writer, args ...string) StageResult {
+		stageRunner = func(ctx context.Context, label, dir, exe string, d time.Duration, v bool, w io.Writer, args ...string) StageResult {
 			if label == "link" { // the linker writes the zone's .deps
 				kind, zoneName := "usermaps", "zm_test"
 				if mod {
@@ -47,7 +48,7 @@ func TestLinkListsWhatTheLinkerFoundNowhere(t *testing.T) {
 				}
 				writeDepsAt(t, filepath.Join(root, kind, "zm_test", "zone_source", "all", "assetinfo"), zoneName, "img_gone")
 			}
-			return fake(label, dir, exe, d, v, w, args...)
+			return fake(ctx, label, dir, exe, d, v, w, args...)
 		}
 		if mod {
 			zf := filepath.Join(root, "mods", "zm_test", "zone_source", "zm_mod.zone")

@@ -14,6 +14,7 @@ var (
 	buildStart  = func(o *build.Options, name string) (build.State, error) { return build.Start(o, name, spawnBuild) }
 	buildStatus = build.Status
 	buildResume = build.Resume
+	buildCancel = build.Cancel
 )
 
 // buildStarted is build's answer when it starts the build in the background.
@@ -26,19 +27,27 @@ type buildStarted struct {
 
 // buildStartedNext says where the build's verdict comes from.
 const buildStartedNext = "the build runs on its own: the t7kb plugin's watch says each link and compile verdict and when the build ends; " +
-	"build with status reads how far it got, and its report once done"
+	"build with status reads how far it got, and its report once done; with cancel it ends"
+
+// buildAsk is what build is asked instead of starting one in the background:
+// to run it here, or to read or end the target's last one.
+type buildAsk struct{ wait, status, cancel bool }
 
 // buildOp is build's one operation, for both surfaces: by default it starts
 // the build in the background and answers at once; with wait it runs it here
 // and answers its report; with status it reads the state of the target's last
-// build.
-func buildOp(o *build.Options, name string, wait, status bool, stdout io.Writer) (any, error) {
+// build, and with cancel ends it.
+func buildOp(o *build.Options, name string, ask buildAsk, stdout io.Writer) (any, error) {
 	switch {
-	case status:
-		s, err := buildStatus(o, name)
+	case ask.cancel, ask.status:
+		read := buildStatus
+		if ask.cancel {
+			read = buildCancel
+		}
+		s, err := read(o, name)
 		s.Tools, s.Options = "", build.Options{}
 		return s, err
-	case wait:
+	case ask.wait:
 		return buildRun(o, name, stdout)
 	}
 	s, err := buildStart(o, name)

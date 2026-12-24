@@ -12,7 +12,8 @@ import (
 
 func newBuildCmd() *cobra.Command {
 	o := &build.Options{}
-	var jsonOut, wait, status bool
+	var jsonOut bool
+	var ask buildAsk
 	var resume string
 	cmd := &cobra.Command{
 		Use:   "build <name>",
@@ -21,7 +22,8 @@ func newBuildCmd() *cobra.Command {
 			"GUI Launcher. It calls the same binaries the Launcher does (cod2map64,\n" +
 			"radiant_modtools, linker_modtools, gdtdb). The build runs on its own and the\n" +
 			"command returns at once: --status reads how far it got and its report once\n" +
-			"done, and --wait runs it here and prints a compact per-stage result.\n\n" +
+			"done, --cancel ends it, and --wait runs it here and prints a compact per-stage\n" +
+			"result.\n\n" +
 			"Requires a Windows BO3 mod-tools install; the path comes from --tools-path or\n" +
 			"$TA_TOOLS_PATH. Example: t7kb build zm_mymap --stages compile,light,link",
 		Args: cobra.RangeArgs(0, 1),
@@ -33,12 +35,13 @@ func newBuildCmd() *cobra.Command {
 			if len(args) != 1 {
 				return fmt.Errorf("build needs the map's or mod's name")
 			}
-			return runBuild(cmd, o, args[0], wait, status, jsonOut)
+			return runBuild(cmd, o, args[0], ask, jsonOut)
 		},
 	}
 	f := cmd.Flags()
-	f.BoolVar(&wait, "wait", false, "run the build here and print its report, instead of starting it on its own")
-	f.BoolVar(&status, "status", false, "read the state of the target's last build t7kb ran: the stage it is at, its report once done")
+	f.BoolVar(&ask.wait, "wait", false, "run the build here and print its report, instead of starting it on its own")
+	f.BoolVar(&ask.status, "status", false, "read the state of the target's last build t7kb ran: the stage it is at, its report once done")
+	f.BoolVar(&ask.cancel, "cancel", false, "end the target's build that runs, and the tool it is running")
 	f.StringVar(&resume, "resume", "", "run the build a state file holds (how a started build runs on its own)")
 	_ = f.MarkHidden("resume")
 	f.StringVar(&o.ToolsPath, "tools-path", "", "BO3 mod-tools root (default: $TA_TOOLS_PATH)")
@@ -59,9 +62,9 @@ func newBuildCmd() *cobra.Command {
 	return cmd
 }
 
-func runBuild(cmd *cobra.Command, o *build.Options, name string, wait, status, jsonOut bool) error {
+func runBuild(cmd *cobra.Command, o *build.Options, name string, ask buildAsk, jsonOut bool) error {
 	stdout := cmd.OutOrStdout()
-	v, err := buildOp(o, name, wait, status, stdout)
+	v, err := buildOp(o, name, ask, stdout)
 	if err != nil {
 		return err
 	}

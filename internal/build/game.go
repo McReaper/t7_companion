@@ -1,6 +1,7 @@
 package build
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -50,8 +51,9 @@ const (
 const consoleLines = 5
 
 // runGame starts the game and watches its start: the stage fails if it exits or
-// opens a dialog before gameStartup passes. The game keeps running either way.
-func runGame(game string, args []string) StageResult {
+// opens a dialog before gameStartup passes. The game keeps running either way,
+// unless the build is cancelled meanwhile.
+func runGame(ctx context.Context, game string, args []string) StageResult {
 	start := time.Now()
 	exe := filepath.Join(game, "BlackOps3.exe")
 	c := exec.Command(exe, args...)
@@ -62,14 +64,17 @@ func runGame(game string, args []string) StageResult {
 	}
 	exited := make(chan error, 1)
 	go func() { exited <- c.Wait() }()
-	sr := watchGame(c.Process.Pid, exited, start)
+	sr := watchGame(ctx, c.Process.Pid, exited)
+	if ctx.Err() != nil && !sr.OK {
+		_ = c.Process.Kill()
+	}
 	sr.Name, sr.Seconds = "run", round1(time.Since(start).Seconds())
 	return sr
 }
 
 // watchGame waits on the started game until it opens a dialog, exits, or
 // gameStartup passes.
-func watchGame(pid int, exited <-chan error, start time.Time) StageResult {
+func watchGame(ctx context.Context, pid int, exited <-chan error) StageResult {
 	tick := time.NewTicker(gamePoll)
 	defer tick.Stop()
 	deadline := time.After(gameStartup)
@@ -77,6 +82,8 @@ func watchGame(pid int, exited <-chan error, start time.Time) StageResult {
 		select {
 		case err := <-exited:
 			return gameExit(err)
+		case <-ctx.Done():
+			return StageResult{Errors: []string{cancelled}}
 		case <-deadline:
 			return StageResult{OK: true, Note: fmt.Sprintf("launched BlackOps3.exe: it stayed up its first %s", gameStartup)}
 		case <-tick.C:

@@ -36,6 +36,8 @@ func buildToolDef() mcp.Tool {
 			mcp.Description("Map or mod name, e.g. \"zm_mymap\".")),
 		mcp.WithBoolean("status",
 			mcp.Description("Read the state of the target's last build instead of starting one: the stages planned, the one running, done, lost (its process ended before the build did), and the report of the stages ended (default false).")),
+		mcp.WithBoolean("cancel",
+			mcp.Description("End the target's build that runs, and the tool it is running, instead of starting one; answers the state it ended in (default false).")),
 		mcp.WithBoolean("wait",
 			mcp.Description("Run the build within this call and answer its report; set a long client timeout (default false).")),
 		mcp.WithString("stages",
@@ -93,7 +95,8 @@ func buildToolHandler() server.ToolHandlerFunc {
 		if o.Modvars, err = dvarPairs("modvars", req.GetArguments()["modvars"]); err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
-		v, err := buildOp(o, name, req.GetBool("wait", false), req.GetBool("status", false), io.Discard)
+		ask := buildAsk{wait: req.GetBool("wait", false), status: req.GetBool("status", false), cancel: req.GetBool("cancel", false)}
+		v, err := buildOp(o, name, ask, io.Discard)
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}

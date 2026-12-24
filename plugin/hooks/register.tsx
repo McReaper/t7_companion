@@ -79,7 +79,7 @@ const looking = atom({ plugin: 't7kb', key: 'look' } as const, false)
 // session, a reload of the plugin included.
 const lookAsked = atom({ plugin: 't7kb', key: 'lookAsked' } as const, false)
 
-type BuildArgs = { name?: unknown; status?: unknown; wait?: unknown; mod?: unknown; tools_path?: unknown }
+type BuildArgs = { name?: unknown; status?: unknown; wait?: unknown; cancel?: unknown; mod?: unknown; tools_path?: unknown }
 
 // The module's own state: a reload starts it over, the atoms stay.
 const live: {
@@ -533,7 +533,7 @@ export const register: Register = (on, options) => {
     const target = args.name
     // status reads a build; any other call starts one, wait too, whose call
     // returns only once it ended: follow it from the start
-    if (typeof target !== 'string' || args.status === true) return next(e)
+    if (typeof target !== 'string' || args.status === true || args.cancel === true) return next(e)
     const previous = await read($, followed)
     const b: T7kbBuild = {
       target,
@@ -545,6 +545,7 @@ export const register: Register = (on, options) => {
       stages: [],
       isDone: false,
       isLost: false,
+      isCancelled: false,
       isOk: false,
       totalSeconds: 0,
     }

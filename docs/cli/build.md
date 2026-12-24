@@ -19,12 +19,12 @@ t7kb create zm_leviathan --write
 
 ## `t7kb build <name>`
 
-Runs the build pipeline on a map, or a mod with `--mod`: `gdtdb` first (so your GDT edits reach the link), then the stages you ask for. The build runs on its own and the command returns at once; `--status` then says how far it got, and gives its report once done, a short result per stage. One build of a map or mod runs at a time.
+Runs the build pipeline on a map, or a mod with `--mod`: `gdtdb` first (so your GDT edits reach the link), then the stages you ask for. The build runs on its own and the command returns at once; `--status` then says how far it got, and gives its report once done, a short result per stage; `--cancel` ends it. One build of a map or mod runs at a time.
 
 | Stage | What runs |
 | --- | --- |
 | `compile` | `cod2map64` turns the `.map` into the `.d3dbsp` |
-| `light` | Radiant's lighting pass, at `--light` quality |
+| `light` | Radiant's lighting pass, at `--light` quality; a pass that crashes fails the stage at once |
 | `link` | `linker_modtools` packs the fastfile: its errors and warnings come back whole, with what it looked for in no GDT |
 | `run` | starts the game on the map, writing a fresh `console_mp.log`, and checks its start; [`t7kb watch`](../cli.md#t7kb-watch) and `game log` take it from there |
 
@@ -41,6 +41,7 @@ After a script-only change, `--stages link` is enough. A full compile and light 
 | --- | --- |
 | `--wait` | run the build in the terminal and print its report as it ends |
 | `--status` | the state of the map's last build: the stage running, its report once done |
+| `--cancel` | end the map's build that runs, and the tool it is running |
 | `--stages` | which stages, comma-separated (default `compile,light,link`) |
 | `--mod` | the name is a mod (`mods/<name>`), not a usermap |
 | `--light` | light quality: `low`, `medium` (default) or `high` |

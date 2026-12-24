@@ -1,10 +1,12 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { On, ThemeSetArgs } from 'claude-code'
+import type { T7kbBuild } from '../types'
 
 import { checkColors } from './make-colors.js'
 import { DONE, WORKING } from './terminal-look'
 import { buildCard, gdtCard, parseHits, parseRead } from './cards'
 import { doneLine, runningLine, summaryOf } from './activity'
+import { finishedText, toBuild } from './build'
 import { gdtEditCard, gdtFindCard, gdtGetCard, gdtRefsCard, gdtSchemaCard } from './gdt-cards'
 import { tipsFor } from './panel'
 import { APP_QUESTION, LOOK_CHOICES, LOOK_NOTE, TERMINAL_QUESTION } from './register'
@@ -39,6 +41,19 @@ const FAILED = {
       { name: 'compile', ok: true, seconds: 2 },
       { name: 'light', ok: true, seconds: 5 },
       { name: 'link', ok: false, seconds: 3, errors: ['a', 'b', 'c'] },
+    ],
+  },
+}
+
+const CANCELLED = {
+  ...FAILED,
+  report: {
+    ok: false,
+    cancelled: true,
+    failed_stage: 'light',
+    stages: [
+      { name: 'compile', ok: true, seconds: 2 },
+      { name: 'light', ok: false, seconds: 5, errors: ['cancelled'] },
     ],
   },
 }
@@ -143,6 +158,12 @@ test('a build the agent starts shows its stages, then its verdict', async ($, on
   const reads = runs.length
   await clock.advance(30_000)
   expect(runs.length).toBe(reads)
+})
+
+test('a build the agent cancels says so, not that its stage has an error', () => {
+  const base = { target: 'zm_mymap', isMod: false, toolsPath: null, sinceMs: 0 } as T7kbBuild
+  expect(finishedText(toBuild(CANCELLED, NOW, base))).toBe('t7kb build zm_mymap: cancelled at light')
+  expect(finishedText(toBuild(FAILED, NOW, base))).toBe('t7kb build zm_mymap: link ✗ 3 errors')
 })
 
 test('a missing t7kb is a pinned warning, anywhere: the plugin runs its MCP server', async ($, on) => {
@@ -389,10 +410,12 @@ test('the watch starts with the first build, and its lines reach the agent idle 
 
   // a build the agent waited for: its call answered the report, and the
   // watch's line on its end is dropped, once
-  await $.tool.call({ tool: 'mcp__t7kb__build', name: 'zm_Waited', wait: true } as never)
-  child.write("build of zm_waited failed at link after 3s: 2 errors; build's status has the report\n")
-  await clock.advance(500)
-  expect(prompts).toHaveLength(2)
+  for (const end of ["failed at link after 3s: 2 errors; build's status has the report", 'cancelled at link after 3s']) {
+    await $.tool.call({ tool: 'mcp__t7kb__build', name: 'zm_Waited', wait: true } as never)
+    child.write(`build of zm_waited ${end}\n`)
+    await clock.advance(500)
+    expect(prompts).toHaveLength(2)
+  }
   child.write('build of zm_waited finished ok in 9s: link\n')
   await clock.advance(500)
   expect(prompts.at(-1)).toBe('t7kb watch:\nbuild of zm_waited finished ok in 9s: link')

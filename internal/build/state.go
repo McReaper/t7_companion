@@ -64,9 +64,14 @@ func installKey(tools string) string {
 	return strings.ToLower(strings.TrimRight(strings.ReplaceAll(tools, `\`, "/"), "/"))
 }
 
-// readState reads a state; ok is false when there is none.
+// readState reads a state; ok is false when there is none. On Windows a
+// writer replacing the file can hold it for a moment, so it tries again.
 func readState(path string) (s State, ok bool, err error) {
 	b, err := os.ReadFile(path)
+	for i := 0; err != nil && !os.IsNotExist(err) && i < 20; i++ {
+		time.Sleep(50 * time.Millisecond)
+		b, err = os.ReadFile(path)
+	}
 	if os.IsNotExist(err) {
 		return State{}, false, nil
 	}
@@ -121,6 +126,7 @@ func claim(p *buildPlan, pid int) (string, State, error) {
 	}
 	s := State{Tools: p.tools, Target: p.name, Kind: p.kind(), PID: pid, Started: time.Now(), Planned: p.planned(), Options: *p.o}
 	s.Report = Report{Target: p.name, Kind: p.kind(), OK: true}
+	_ = os.Remove(cancelMark(path)) // asked of the last build, which had just ended
 	return path, s, writeState(path, s)
 }
 
@@ -179,19 +185,25 @@ func Resume(path string, stdout io.Writer) (Report, error) {
 
 // Status reads the state of the target's last build t7kb ran.
 func Status(o *Options, name string) (State, error) {
+	s, _, err := stateOf(o, name)
+	return s, err
+}
+
+// stateOf is the state of the target's last build, and its file.
+func stateOf(o *Options, name string) (State, string, error) {
 	tools := strings.TrimRight(firstNonEmpty(o.ToolsPath, os.Getenv("TA_TOOLS_PATH")), `\/`)
 	if tools == "" {
-		return State{}, fmt.Errorf("no mod-tools path: pass --tools-path or set TA_TOOLS_PATH")
+		return State{}, "", fmt.Errorf("no mod-tools path: pass --tools-path or set TA_TOOLS_PATH")
 	}
 	path, err := statePath(tools, o.Mod, name)
 	if err != nil {
-		return State{}, err
+		return State{}, "", err
 	}
 	s, ok, err := readState(path)
 	if err == nil && !ok {
 		err = fmt.Errorf("t7kb has run no build of %s", name)
 	}
-	return s, err
+	return s, path, err
 }
 
 // States are the states of every build t7kb ran on the install at tools.
@@ -208,6 +220,19 @@ func States(tools string) []State {
 		}
 	}
 	return out
+}
+
+// Baking is an error while a build t7kb runs on the install at tools bakes
+// lights: the bake is a Radiant process too, and starting a Radiant, or
+// loading a map in what looks like one, ends it.
+func Baking(tools string) error {
+	for _, s := range States(tools) {
+		if s.Running == "light" && !s.Done && !s.Lost {
+			return fmt.Errorf("a light bake of %s is running (build started %s, light=%s), and opening Radiant now would end it: "+
+				"wait for the watch to say the build ended, or end it with build's cancel", s.Target, s.Started.Local().Format("15:04"), s.Options.Light)
+		}
+	}
+	return nil
 }
 
 // tracker writes a build's state as it goes; a nil one writes nothing.

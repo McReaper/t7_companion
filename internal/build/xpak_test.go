@@ -1,6 +1,7 @@
 package build
 
 import (
+	"context"
 	"io"
 	"os"
 	"path/filepath"
@@ -36,7 +37,7 @@ func xpakLink(t *testing.T, kind string, before, writes map[string]string, ok bo
 	}
 	prev := stageRunner
 	t.Cleanup(func() { stageRunner = prev })
-	stageRunner = func(label, _, _ string, _ time.Duration, _ bool, _ io.Writer, _ ...string) StageResult {
+	stageRunner = func(ctx context.Context, label, _, _ string, _ time.Duration, _ bool, _ io.Writer, _ ...string) StageResult {
 		if label == "link" {
 			for name, body := range writes {
 				if err := os.WriteFile(filepath.Join(zone, name), []byte(body), 0o644); err != nil {

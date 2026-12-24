@@ -20,7 +20,9 @@
 // codes. cod2map exits 0 even when it wrote nothing, so the compile stage
 // trusts the .d3dbsp's mtime, and on what it logs as a problem, so its
 // verdict is its output and the .errlog beside the map (compilelog.go). The light bake (radiant_modtools -ledSilent)
-// detaches and gives no usable exit code: the stage polls for its .led.
+// detaches and gives no usable exit code: the stage polls for its .led, and
+// fails once no radiant_modtools process started since the bake is left to
+// write it (light.go).
 //
 // # The link's verdict
 //
@@ -79,7 +81,11 @@
 // and it holds the target: a build of a target whose state is neither done
 // nor lost is refused. Start writes it as starting (pid 0) and the spawned
 // process writes its own pid at once; a state whose process ended, or still
-// without a pid after startGrace, is lost, and its target free again.
+// without a pid after startGrace, is lost, and its target free again. Cancel
+// asks through a file beside the state, which the build's process looks for:
+// it ends the tool it runs itself, so what a stage settles after a failure
+// (the .xpak files set aside) is settled, and no pid read from a file is ever
+// ended.
 //
 // # Watching builds
 //

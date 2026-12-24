@@ -2,9 +2,11 @@ package build
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -41,6 +43,18 @@ func TestMain(m *testing.M) {
 	case "led": // radiant's light bake: it writes the .led, later
 		time.Sleep(200 * time.Millisecond)
 		_ = os.WriteFile(os.Getenv("T7KB_FAKE_LED"), []byte("led"), 0o644)
+	case "detach": // radiant's launcher: it starts the process that bakes, and ends
+		startWorker("led")
+	case "leaves-one": // a tool whose child holds its output
+		c := exec.Command(os.Args[0])
+		c.Env = append(os.Environ(), "T7KB_FAKE_TOOL=hang")
+		c.Stdout = os.Stdout
+		_ = c.Start()
+	case "stuck-worker": // a launcher that waits on a bake that never ends
+		startWorker("stuck")
+		time.Sleep(time.Minute)
+	case "stuck":
+		time.Sleep(time.Minute)
 	case "quit": // a game Steam refused
 		os.Exit(1)
 	case "late": // a game that crashed while it loaded
@@ -50,6 +64,13 @@ func TestMain(m *testing.M) {
 		time.Sleep(600 * time.Millisecond)
 	}
 	os.Exit(0)
+}
+
+// startWorker starts this stand-in again, in another mode.
+func startWorker(mode string) {
+	c := exec.Command(os.Args[0])
+	c.Env = append(os.Environ(), "T7KB_FAKE_TOOL="+mode, "T7KB_FAKE_OUT=")
+	_ = c.Start()
 }
 
 // fakeTool copies this test binary to dir/name, so it runs as that tool.
@@ -104,7 +125,7 @@ func TestRunStage(t *testing.T) {
 	t.Run("exit 0 keeps a logged error as a note, in the tool's own directory", func(t *testing.T) {
 		t.Setenv("T7KB_FAKE_TOOL", "ok")
 		var echo bytes.Buffer
-		sr := runStage("link", bin, exe, time.Minute, true, &echo, "-language", "english", "/update")
+		sr := runStage(t.Context(), "link", bin, exe, time.Minute, true, &echo, "-language", "english", "/update")
 		if !sr.OK || sr.Name != "link" || sr.Note != "ERROR: a lightmap is missing" || sr.Errors != nil {
 			t.Errorf("%+v", sr)
 		}
@@ -123,7 +144,7 @@ func TestRunStage(t *testing.T) {
 	t.Run("quiet unless verbose", func(t *testing.T) {
 		t.Setenv("T7KB_FAKE_TOOL", "ok")
 		var echo bytes.Buffer
-		runStage("link", bin, exe, time.Minute, false, &echo)
+		runStage(t.Context(), "link", bin, exe, time.Minute, false, &echo)
 		if echo.Len() != 0 {
 			t.Errorf("printed %q", echo.String())
 		}
@@ -131,7 +152,7 @@ func TestRunStage(t *testing.T) {
 
 	t.Run("a failure returns its error lines", func(t *testing.T) {
 		t.Setenv("T7KB_FAKE_TOOL", "fail")
-		sr := runStage("link", bin, exe, time.Minute, false, io.Discard)
+		sr := runStage(t.Context(), "link", bin, exe, time.Minute, false, io.Discard)
 		if sr.OK || len(sr.Errors) != 1 || sr.Errors[0] != "SCRIPT ERROR: bad token" {
 			t.Errorf("%+v", sr)
 		}
@@ -139,7 +160,7 @@ func TestRunStage(t *testing.T) {
 
 	t.Run("an unknown failure returns the whole output", func(t *testing.T) {
 		t.Setenv("T7KB_FAKE_TOOL", "silent-fail")
-		sr := runStage("link", bin, exe, time.Minute, false, io.Discard)
+		sr := runStage(t.Context(), "link", bin, exe, time.Minute, false, io.Discard)
 		if sr.OK || len(sr.Errors) != 3 || sr.Errors[0] != "something the patterns don't know" ||
 			!strings.Contains(sr.Errors[1], "4") || sr.Errors[2] != unknownFailure {
 			t.Errorf("%+v", sr)
@@ -148,61 +169,37 @@ func TestRunStage(t *testing.T) {
 
 	t.Run("a timeout", func(t *testing.T) {
 		t.Setenv("T7KB_FAKE_TOOL", "hang")
-		sr := runStage("link", bin, exe, 300*time.Millisecond, false, io.Discard)
-		if sr.OK || len(sr.Errors) != 1 || sr.Errors[0] != "timed out after 300ms" {
+		sr := runStage(t.Context(), "link", bin, exe, 300*time.Millisecond, false, io.Discard)
+		if sr.OK || !sr.ended || len(sr.Errors) != 1 || sr.Errors[0] != "timed out after 300ms" {
 			t.Errorf("%+v", sr)
 		}
+	})
+
+	t.Run("a cancelled build ends the tool", func(t *testing.T) {
+		t.Setenv("T7KB_FAKE_TOOL", "stuck")
+		ctx, cancel := context.WithCancel(t.Context())
+		time.AfterFunc(100*time.Millisecond, cancel)
+		sr := runStage(ctx, "link", bin, exe, time.Minute, false, io.Discard)
+		if sr.OK || !sr.ended || !slices.Equal(sr.Errors, []string{cancelled}) || sr.Seconds > 10 {
+			t.Errorf("%+v", sr)
+		}
+	})
+
+	t.Run("a tool that ended well, one it started still running", func(t *testing.T) {
+		old := outputGrace
+		t.Cleanup(func() { outputGrace = old })
+		outputGrace = 200 * time.Millisecond
+		t.Setenv("T7KB_FAKE_TOOL", "leaves-one")
+		sr := runStage(t.Context(), "link", bin, exe, time.Minute, false, io.Discard)
+		if !sr.OK || sr.ended || sr.Errors != nil {
+			t.Errorf("%+v", sr)
+		}
+		time.Sleep(3 * time.Second) // it exits, so its directory can be removed
 	})
 
 	t.Run("a tool that isn't there", func(t *testing.T) {
-		sr := runStage("link", bin, filepath.Join(bin, "missing.exe"), time.Minute, false, io.Discard)
+		sr := runStage(t.Context(), "link", bin, filepath.Join(bin, "missing.exe"), time.Minute, false, io.Discard)
 		if sr.OK || len(sr.Errors) != 2 || sr.Errors[1] != unknownFailure {
-			t.Errorf("%+v", sr)
-		}
-	})
-}
-
-func TestRunLight(t *testing.T) {
-	oldTimeout, oldPoll := lightTimeout, lightPoll
-	t.Cleanup(func() { lightTimeout, lightPoll = oldTimeout, oldPoll })
-	lightTimeout, lightPoll = 2*time.Second, 50*time.Millisecond
-
-	bin := t.TempDir()
-	fakeTool(t, bin, "radiant_modtools.exe")
-	led := filepath.Join(t.TempDir(), "zm_test.led")
-	out := filepath.Join(t.TempDir(), "rec")
-	t.Setenv("T7KB_FAKE_OUT", out)
-	t.Setenv("T7KB_FAKE_LED", led)
-
-	t.Run("waits for the .led the detached bake writes", func(t *testing.T) {
-		t.Setenv("T7KB_FAKE_TOOL", "led")
-		sr := runLight(bin, "C:/bo3/map_source/zm/zm_test.map", led, "high")
-		if !sr.OK || sr.Name != "light" || sr.Note != "wrote zm_test.led" {
-			t.Errorf("%+v", sr)
-		}
-		rec := record(t, out)
-		if rec["args"] != "-ledSilent +high +localprobes +forceclean +recompute C:/bo3/map_source/zm/zm_test.map" {
-			t.Errorf("args %q", rec["args"])
-		}
-		if !sameDir(t, rec["cwd"], bin) {
-			t.Errorf("cwd %q, want %q", rec["cwd"], bin)
-		}
-	})
-
-	t.Run("an old .led doesn't count", func(t *testing.T) {
-		t.Setenv("T7KB_FAKE_TOOL", "quit") // exits without baking
-		if err := os.WriteFile(led, []byte("old"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		sr := runLight(bin, "zm_test.map", led, "medium")
-		if sr.OK || len(sr.Errors) != 1 || !strings.HasPrefix(sr.Errors[0], "no zm_test.led after 2s") {
-			t.Errorf("%+v", sr)
-		}
-	})
-
-	t.Run("radiant isn't there", func(t *testing.T) {
-		sr := runLight(t.TempDir(), "zm_test.map", led, "medium")
-		if sr.OK || len(sr.Errors) != 1 || !strings.HasPrefix(sr.Errors[0], "could not launch radiant_modtools: ") {
 			t.Errorf("%+v", sr)
 		}
 	})
@@ -223,7 +220,7 @@ func TestRunGame(t *testing.T) {
 
 	t.Run("a game still up and showing no dialog after its start launched", func(t *testing.T) {
 		t.Setenv("T7KB_FAKE_TOOL", "stay")
-		sr := runGame(game, []string{"+set", "fs_game", "zm_test", "+devmap", "zm_test"})
+		sr := runGame(t.Context(), game, []string{"+set", "fs_game", "zm_test", "+devmap", "zm_test"})
 		if !sr.OK || sr.Name != "run" || sr.Note != "launched BlackOps3.exe: it stayed up its first 1s" || sr.Errors != nil || sr.Seconds < 1 || sr.Seconds > 2 {
 			t.Errorf("%+v", sr)
 		}
@@ -249,7 +246,7 @@ func TestRunGame(t *testing.T) {
 			}
 			return []window{{Class: dialogClass, Title: "Erreur fatale", Controls: []control{{"Button", "OK"}, {"Static", "ERROR: Could not find zone 'fr_zm_test'\n"}}}}
 		}
-		sr := runGame(game, nil)
+		sr := runGame(t.Context(), game, nil)
 		want := []string{`the game opened a dialog, "Erreur fatale": ERROR: Could not find zone 'fr_zm_test' [OK]`}
 		if sr.OK || sr.Name != "run" || !slices.Equal(sr.Errors, want) || polls != 3 || sr.Seconds > 0.5 {
 			t.Errorf("%+v after %d looks", sr, polls)
@@ -260,15 +257,34 @@ func TestRunGame(t *testing.T) {
 
 	t.Run("a game that exits at once failed", func(t *testing.T) {
 		t.Setenv("T7KB_FAKE_TOOL", "quit")
-		sr := runGame(game, nil)
+		sr := runGame(t.Context(), game, nil)
 		if sr.OK || len(sr.Errors) != 1 || !strings.HasPrefix(sr.Errors[0], "the game exited right after starting (exit status 1)") ||
 			!strings.Contains(sr.Errors[0], "is Steam running and signed in?") {
 			t.Errorf("%+v", sr)
 		}
 	})
 
+	t.Run("a cancelled build ends the game it started", func(t *testing.T) {
+		t.Setenv("T7KB_FAKE_TOOL", "stuck")
+		ctx, cancel := context.WithCancel(t.Context())
+		pid := 0
+		gameStartup = 10 * time.Second // the cancel ends it, not this
+		gameWindows = func(p int) []window { pid = p; cancel(); return nil }
+		sr := runGame(ctx, game, nil)
+		if sr.OK || !slices.Equal(sr.Errors, []string{cancelled}) || sr.Seconds > 5 {
+			t.Errorf("%+v", sr)
+		}
+		for range 100 {
+			if !alive(pid) {
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		t.Errorf("the game (pid %d) still runs", pid)
+	})
+
 	t.Run("no game there", func(t *testing.T) {
-		sr := runGame(t.TempDir(), nil)
+		sr := runGame(t.Context(), t.TempDir(), nil)
 		if sr.OK || len(sr.Errors) != 1 || !strings.HasPrefix(sr.Errors[0], "could not launch game: ") {
 			t.Errorf("%+v", sr)
 		}

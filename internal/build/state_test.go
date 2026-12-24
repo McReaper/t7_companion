@@ -1,6 +1,7 @@
 package build
 
 import (
+	"context"
 	"io"
 	"os"
 	"os/exec"
@@ -69,10 +70,10 @@ func TestResumeRunsTheBuildAndKeepsItsState(t *testing.T) {
 	}
 	var mid []string // the stage the state said was running as each stage ran
 	prev := stageRunner
-	stageRunner = func(label, dir, exe string, timeout time.Duration, v bool, out io.Writer, args ...string) StageResult {
+	stageRunner = func(ctx context.Context, label, dir, exe string, timeout time.Duration, v bool, out io.Writer, args ...string) StageResult {
 		s, _, _ := readState(path)
 		mid = append(mid, s.Running)
-		return prev(label, dir, exe, timeout, v, out, args...)
+		return prev(ctx, label, dir, exe, timeout, v, out, args...)
 	}
 	f.fail = "link"
 	rep, err := Resume(path, io.Discard)
@@ -163,6 +164,57 @@ func TestStatusErrors(t *testing.T) {
 	}
 	if States(root) != nil {
 		t.Error("no states without a cache folder")
+	}
+}
+
+func TestBakingNamesTheBakeThatRuns(t *testing.T) {
+	root, _ := stateFixture(t, map[int]bool{7: true})
+	put := func(name string, s State) {
+		t.Helper()
+		path, _ := statePath(root, false, name)
+		s.Tools, s.Target, s.Started, s.Options = root, name, time.Now(), Options{Light: "high"}
+		if err := writeState(path, s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("zm_linking", State{PID: 7, Running: "link"})
+	put("zm_died", State{PID: 8, Running: "light"})
+	put("zm_baked", State{PID: 7, Running: "light", Done: true})
+	if err := Baking(root); err != nil {
+		t.Errorf("no bake runs: %v", err)
+	}
+	put("zm_x", State{PID: 7, Running: "light"})
+	if err := Baking(root); err == nil || !strings.Contains(err.Error(), "a light bake of zm_x is running") || !strings.Contains(err.Error(), "light=high") {
+		t.Errorf("%v", err)
+	}
+	if err := Baking(t.TempDir()); err != nil {
+		t.Errorf("another install's: %v", err)
+	}
+}
+
+// A state being replaced can't be read for a moment on Windows: here a folder
+// stands where the file will be, which no OS reads.
+func TestReadStateTriesAgainWhileThePathIsTaken(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "s.json")
+	if err := os.Mkdir(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		time.Sleep(100 * time.Millisecond)
+		_ = os.Remove(path)
+		_ = writeState(path, State{Target: "zm_x"})
+	}()
+	for deadline := time.Now().Add(5 * time.Second); ; {
+		s, ok, err := readState(path)
+		if err != nil {
+			t.Fatalf("read once the path was free: %v", err)
+		}
+		if ok && s.Target == "zm_x" {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the state never came")
+		}
 	}
 }
 
