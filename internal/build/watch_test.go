@@ -16,7 +16,7 @@ import (
 func recordWatch(t *testing.T, runs map[string]bool) (*RecordWatcher, *[]string) {
 	t.Helper()
 	var said []string
-	w := &RecordWatcher{Root: t.TempDir(), Runs: func(exe string) bool { return runs[exe] }, Out: func(s string) { said = append(said, s) }}
+	w := &RecordWatcher{Root: t.TempDir(), Runs: func(exe string) bool { return runs[exe] }, Out: func(_ []string, s string) { said = append(said, s) }}
 	w.Tick()
 	return w, &said
 }
@@ -163,7 +163,7 @@ func TestRecordWatcherLeavesRecordsOlderThanTheWatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	var said []string
-	w := &RecordWatcher{Root: root, Out: func(s string) { said = append(said, s) }}
+	w := &RecordWatcher{Root: root, Out: func(_ []string, s string) { said = append(said, s) }}
 	w.Tick()
 	w.Tick()
 	if len(said) != 0 {
@@ -491,7 +491,7 @@ func TestRecordWatcherTakesTheLastLinkBeforeItFromDisk(t *testing.T) {
 	writeFileAt(t, root, "usermaps/zm_stopped/zone_source/all/assetinfo/zm_stopped.deps.partial", "version,1,1\n", before)
 	writeFileAt(t, root, "usermaps/zm_missing/zone_source/all/assetinfo/zm_missing.deps", "version,1,1\nxmodel,m\n\tgdt,image,img_a,\n", before)
 	var said []string
-	w := &RecordWatcher{Root: root, Out: func(s string) { said = append(said, s) }}
+	w := &RecordWatcher{Root: root, Out: func(_ []string, s string) { said = append(said, s) }}
 	w.Tick()
 	for _, name := range []string{"zm_same", "zm_near", "zm_stale", "zm_stopped"} {
 		writeRecord(t, w, "usermaps/"+name+"/zone_source/all/assetinfo/"+name+".deps", "version,1,1\n")

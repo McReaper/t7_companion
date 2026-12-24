@@ -10,7 +10,18 @@ import { doneLine, runningLine, summaryOf } from './activity'
 import { buildText, finishedText, stageTimeText, toBuild } from './build'
 import { gdtEditCard, gdtFindCard, gdtGetCard, gdtRefsCard, gdtSchemaCard } from './gdt-cards'
 import { tipsFor } from './panel'
-import { isGameCommand, isStageStart } from './watch'
+import {
+  answeredMap,
+  commandClaims,
+  hearerOf,
+  isGameCommand,
+  isStageStart,
+  ownerOfFile,
+  parseSaid,
+  toolClaims,
+  withClaims,
+  withoutStart,
+} from './watch'
 import { APP_QUESTION, LOOK_CHOICES, LOOK_NOTE, TERMINAL_QUESTION } from './register'
 
 const MOD = 't7kb'
@@ -410,6 +421,7 @@ test('the watch starts with the first build, and its lines reach the agent idle 
   const spawns: string[][] = []
   on('process.spawn', async function* (_, e) {
     spawns.push([...e.argv])
+    expect(e.env).toEqual({ T7KB_WATCH_ABOUT: '1' })
     for await (const text of child.read()) yield { stream: 'stdout' as const, text }
     return { value: { code: 0, signal: null } }
   })
@@ -517,7 +529,9 @@ function watchingSession(on: On) {
   on('session.end', (_, e) => ({ sessionId: e.sessionId }))
   on('process.run', () => ran('t7kb version 4.3.0\n'))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  on('tool.call', () => ({ result: { content: 'ok' } }))
+  // what every tool answers, for the test to set
+  const tool = { answer: { result: { content: 'ok' } } as object }
+  on('tool.call', () => tool.answer as never)
   on('skill.prompt', (_, e) => ({ text: e.text }))
   const child = pipe()
   on('process.spawn', async function* () {
@@ -539,7 +553,7 @@ function watchingSession(on: On) {
   const watchers = () => held('watchers').value
   // another session's own edit of the list
   const setWatchers = (ids: string[]) => store.set('watchers', { value: ids, version: held('watchers').version + 1 })
-  return { session, say, watchers, setWatchers, settle: () => clock.settle(), close: () => child.close() }
+  return { session, tool, say, watchers, setWatchers, settle: () => clock.settle(), close: () => child.close() }
 }
 
 test('only the session that last worked on the game is told, and the one before it again once that one ends', async ($, on) => {
@@ -578,9 +592,143 @@ test("a session that works on the game with t7kb's command alone is the one told
   await $.tool.call({ tool: 'Bash', command: 'ls usermaps' } as never)
   expect(w.watchers()).toEqual(['session-b'])
   await $.tool.call({ tool: 'PowerShell', command: 't7kb build zm_mymap' } as never)
-  expect(w.watchers()).toEqual(['session-b', 'session-a'])
+  expect(w.watchers()).toEqual(['session-b', 'session-a build:zm_mymap', 'session-a zm_mymap', 'session-a'])
   expect(await w.say('build of zm_mymap finished ok in 9s: link')).toEqual(['t7kb watch:\nbuild of zm_mymap finished ok in 9s: link'])
   w.close()
+})
+
+test('each session hears of what it works on: its build, its map, its mod, and no other', async ($, on) => {
+  const w = watchingSession(on)
+  const about = (line: string, ...keys: string[]) => w.say(JSON.stringify({ about: keys, line }))
+  const told = (line: string) => [`t7kb watch:\n${line}`]
+  await $.session.start({ cwd: 'D:\\BO3', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: 'mcp__t7kb__build', name: 'zm_Mine' } as never)
+  // since, another session works on its own map, and is the last on the game
+  w.setWatchers([...(w.watchers() as string[]), 'session-b build:zm_other', 'session-b zm_other', 'session-b'])
+  expect(await about('build of zm_other finished ok', 'build:zm_other', 'zm_other')).toEqual([])
+  expect(await about('build of zm_mine finished ok', 'build:zm_mine', 'zm_mine')).toEqual(told('build of zm_mine finished ok'))
+  expect(await about('Radiant printed 1 error(s)', 'zm_mine')).toHaveLength(1)
+  // about nothing anyone works on: the last session on the game
+  expect(await about('link of usermaps/zm_third ok', 'zm_third')).toEqual([])
+  expect(await about('the watch ended')).toEqual([])
+
+  // the other session works on this map too: its game and its Radiant are the
+  // other's to hear of, the build this one started stays its own
+  w.setWatchers([...(w.watchers() as string[]), 'session-b zm_mine', 'session-b'])
+  expect(await about('script error', 'zm_mine')).toEqual([])
+  expect(await about('build of zm_mine failed', 'build:zm_mine', 'zm_mine')).toEqual(told('build of zm_mine failed'))
+
+  // back on it here, by editing one of its scripts
+  await $.tool.call({ tool: 'Edit', file_path: 'D:\\BO3\\usermaps\\zm_mine\\scripts\\zm\\zm_mine.gsc' } as never)
+  expect(await about('script error', 'zm_mine')).toEqual(told('script error'))
+  w.close()
+})
+
+test('a build refused as one runs already leaves that one to the session that started it', async ($, on) => {
+  const w = watchingSession(on)
+  w.tool.answer = { result: { content: 'a build of zm_mine runs already' }, isError: true }
+  await $.session.start({ cwd: 'D:\\BO3', surface: 'terminal', isInteractive: true })
+  w.setWatchers(['session-b build:zm_mine', 'session-b zm_mine', 'session-b'])
+  await $.tool.call({ tool: 'mcp__t7kb__build', name: 'zm_mine' } as never)
+  expect(w.watchers()).toEqual(['session-b build:zm_mine', 'session-b zm_mine', 'session-b', 'session-a zm_mine', 'session-a'])
+  await $.tool.call({ tool: 'Bash', command: 't7kb build --wait zm_mine' } as never)
+  expect(w.watchers()).toEqual(['session-b build:zm_mine', 'session-b zm_mine', 'session-b', 'session-a zm_mine', 'session-a'])
+  w.close()
+})
+
+for (const again of [
+  { tool: 'mcp__t7kb__build', name: 'zm_mine' },
+  { tool: 'PowerShell', command: 't7kb build zm_mine' },
+]) {
+  test(`a session's own build, refused a second time through ${again.tool}, is still its own`, async ($, on) => {
+    const w = watchingSession(on)
+    const ended = JSON.stringify({ about: ['build:zm_mine', 'zm_mine'], line: 'build of zm_mine finished ok in 9s: link' })
+    await $.session.start({ cwd: 'D:\\BO3', surface: 'terminal', isInteractive: true })
+    await $.tool.call({ tool: 'mcp__t7kb__build', name: 'zm_mine' } as never)
+    w.tool.answer = { result: { content: 'a build of zm_mine runs already' }, isError: true }
+    await $.tool.call(again as never)
+    // another session works on the map before the build ends
+    w.setWatchers([...(w.watchers() as string[]), 'session-b zm_mine', 'session-b'])
+    expect(await w.say(ended)).toHaveLength(1)
+
+    // that session builds it next: a call refused as that build runs takes nothing from it
+    w.setWatchers([...(w.watchers() as string[]), 'session-b build:zm_mine', 'session-b'])
+    await $.tool.call(again as never)
+    expect(await w.say(ended)).toEqual([])
+    w.close()
+  })
+}
+
+test('the map a Radiant tool answers for is claimed, though the call names none', async ($, on) => {
+  const w = watchingSession(on)
+  w.tool.answer = { result: { content: [{ type: 'text', text: '{"map":"zm_Open.map","found":[]}' }] } }
+  await $.session.start({ cwd: 'D:\\BO3', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: 'mcp__t7kb__map_edit', ops: [] } as never)
+  expect(w.watchers()).toEqual(['session-a zm_open', 'session-a'])
+  w.close()
+})
+
+test('a script edited before the session works on the game claims nothing', async ($, on) => {
+  const w = watchingSession(on)
+  w.setWatchers(['session-b'])
+  await $.session.start({ cwd: 'D:\\BO3', surface: 'terminal', isInteractive: true })
+  await w.settle()
+  await $.tool.call({ tool: 'Write', file_path: 'D:/BO3/mods/my_mod/scripts/a.gsc' } as never)
+  expect(w.watchers()).toEqual(['session-b'])
+  w.close()
+})
+
+test('what a call, a command, a file or an answer is about', () => {
+  expect(toolClaims('mcp__t7kb__build', { name: 'ZM_A' })).toEqual(['build:zm_a', 'zm_a'])
+  expect(toolClaims('mcp__t7kb__build', { name: 'zm_a', status: true })).toEqual(['zm_a'])
+  expect(toolClaims('mcp__t7kb__build', { name: 'zm_a', cancel: true })).toEqual(['zm_a'])
+  expect(toolClaims('mcp__t7kb__radiant_open', { map: 'D:\\BO3\\map_source\\zm\\zm_a.map' })).toEqual(['zm_a'])
+  expect(toolClaims('mcp__t7kb__game_log', {})).toEqual([])
+  expect(toolClaims('mcp__t7kb__map_check', { map: 'map_source/zm/' })).toEqual([])
+
+  expect(commandClaims('t7kb build zm_a --stages link')).toEqual(['build:zm_a', 'zm_a'])
+  expect(commandClaims('t7kb build zm_a --status; t7kb game log my_mod')).toEqual(['zm_a', 'my_mod'])
+  expect(commandClaims('& $t radiant open "map_source/zm/zm_b.map"')).toEqual(['zm_b'])
+  expect(commandClaims('t7kb map check zm_c && t7kb map find --map=zm_d')).toEqual(['zm_c'])
+  // its options first, a value of theirs told from the target where one is certain
+  expect(commandClaims('t7kb build --wait zm_a 2>&1 | tail -5')).toEqual(['build:zm_a', 'zm_a'])
+  expect(commandClaims('t7kb build --tools-path "D:/Black Ops 3/x" \'zm_a\' --stages link *> out.txt')).toEqual(['build:zm_a', 'zm_a'])
+  expect(commandClaims('t7kb build --status zm_a')).toEqual(['zm_a'])
+  expect(commandClaims('t7kb game log --grep "error|zm_b; x" zm_a')).toEqual(['zm_a'])
+  expect(commandClaims('t7kb map find --map zm_a --class light')).toEqual(['zm_a', 'light'])
+  expect(commandClaims('t7kb game log 2>&1 | grep zm_b')).toEqual([])
+  expect(commandClaims('t7kb game log\nt7kb build zm_a')).toEqual(['build:zm_a', 'zm_a'])
+
+  expect(ownerOfFile('D:\\BO3\\usermaps\\ZM_A\\scripts\\zm\\a.gsc')).toBe('zm_a')
+  expect(ownerOfFile('/d/BO3/mods/my_mod/zone_source/core_mod.zone')).toBe('my_mod')
+  expect(ownerOfFile('D:/BO3/share/raw/scripts/zm/a.gsc')).toBeNull()
+
+  expect(answeredMap('{\n  "map": "zm_a.map",\n  "found": []}')).toBe('zm_a')
+  expect(answeredMap('{"map":""}')).toBeNull()
+  expect(answeredMap(null)).toBeNull()
+})
+
+test("a line of the watch is read with what it's about, or as plain text", () => {
+  expect(parseSaid('{"about":["build:zm_a","zm_a"],"line":"zm_a: link started"}')).toEqual({
+    about: ['build:zm_a', 'zm_a'],
+    line: 'zm_a: link started',
+  })
+  for (const text of ['zm_a loaded', '{"line":1,"about":[]}', '{"line":"x"}', 'null', '[1]']) {
+    expect(parseSaid(text)).toEqual({ about: [], line: text })
+  }
+})
+
+test('the list keeps the last to work on each thing last, and a session that ends gives it back', () => {
+  const list = withClaims(withClaims(['old'], 'a', ['build:zm_x', 'zm_x']), 'b', ['zm_x'])
+  expect(list).toEqual(['old', 'a build:zm_x', 'a zm_x', 'a', 'b zm_x', 'b'])
+  expect(hearerOf(list, ['build:zm_x', 'zm_x'])).toBe('a')
+  expect(hearerOf(list, ['zm_x'])).toBe('b')
+  expect(hearerOf(list, ['zm_y', 'zm_x'])).toBe('b')
+  expect(hearerOf(list, ['zm'])).toBe('b')
+  expect(hearerOf(withClaims(list, 'a', []), [])).toBe('a')
+  expect(hearerOf([], ['zm_x'])).toBeUndefined()
+  expect(withClaims(list, 'a', ['zm_x'])).toEqual(['old', 'a build:zm_x', 'b zm_x', 'b', 'a zm_x', 'a'])
+  expect(withoutStart(list, 'a', ['build:zm_x', 'zm_x'])).toEqual(['old', 'a zm_x', 'a', 'b zm_x', 'b'])
 })
 
 test('a /clear keeps the session told under its new id, and leaves its place in the list', async ($, on) => {
@@ -588,18 +736,18 @@ test('a /clear keeps the session told under its new id, and leaves its place in 
   w.setWatchers(['session-z'])
   await $.session.start({ cwd: 'D:\\BO3', surface: 'terminal', isInteractive: true })
   await $.tool.call({ tool: 'mcp__t7kb__build', name: 'zm_mymap', status: true } as never)
-  expect(w.watchers()).toEqual(['session-z', 'session-a'])
+  expect(w.watchers()).toEqual(['session-z', 'session-a zm_mymap', 'session-a'])
 
   // the clear ends the conversation, and the process goes on under a new id
   await $.session.end({ reason: 'clear', sessionId: 'session-a' } as never)
   w.session.id = 'session-a2'
-  expect(w.watchers()).toEqual(['session-z', 'session-a'])
+  expect(w.watchers()).toEqual(['session-z', 'session-a zm_mymap', 'session-a'])
   expect(await w.say('the game crashed')).toEqual(['t7kb watch:\nthe game crashed'])
 
   // its next claim lists it under its new id, in its place
-  w.setWatchers(['session-a', 'session-z'])
+  w.setWatchers(['session-a zm_mymap', 'session-a', 'session-z'])
   await $.skill.prompt({ skill: 't7kb:mapping', text: 'how to map' } as never)
-  expect(w.watchers()).toEqual(['session-z', 'session-a2'])
+  expect(w.watchers()).toEqual(['session-a2 zm_mymap', 'session-z', 'session-a2'])
 
   // and its end takes it out, a /clear after its last claim included
   await $.session.end({ reason: 'clear', sessionId: 'session-a2' } as never)

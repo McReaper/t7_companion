@@ -24,7 +24,32 @@ import { cards, parseHits, textOf } from './cards'
 import { panel, tipsFor } from './panel'
 import { doneLine, runningLine, SPIN, T7KB_TOOL } from './activity'
 import { LOOK, ORANGE, PLAIN_LOOK, SCENE, SCENE_NAME, TERMINAL_ORANGE, UNPAINTED } from './look'
-import { GAME_TOOL, SHELL_TOOL, TEXT_EDIT_TOOL, WAKE, endedBuild, gdtEditAdvice, isGameCommand, isGameSkill, isStageStart, mapEditAdvice, splitLines, watchMessage } from './watch'
+import {
+  GAME_TOOL,
+  SHELL_TOOL,
+  TEXT_EDIT_TOOL,
+  WAKE,
+  WATCH_ENV,
+  answeredMap,
+  claimantOf,
+  commandClaims,
+  endedBuild,
+  gdtEditAdvice,
+  hearerOf,
+  isGameCommand,
+  isGameSkill,
+  isStageStart,
+  mapEditAdvice,
+  ownerOfFile,
+  parseSaid,
+  sessionOf,
+  splitLines,
+  toolClaims,
+  watchMessage,
+  withClaims,
+  withoutStart,
+} from './watch'
+import type { Said } from './watch'
 
 const POLL_MS = 3000
 // The comet sweeps the running stage, and its time counts on, at each tick.
@@ -88,7 +113,7 @@ const live: {
   /** `t7kb watch` runs, the module's child: it ends with the module. */
   isWatching: boolean
   /** The lines heard, gathered for one message. */
-  heard: string[]
+  heard: Said[]
   isGathering: boolean
   /** The main loop's running turn; undefined while the session is idle. */
   turn: string | undefined
@@ -203,29 +228,34 @@ function follow($: EngineInterface): void {
 }
 
 // Every session's watch hears the whole machine: its builds, its Radiants, its
-// game. The sessions that watch are listed in the plugin's store, which every
-// session shares, the last to work on the game last: it alone is told, and the
-// others keep the lines for the panel. A session that ends leaves the list, so
-// the one before it is told again.
+// game. What each session works on is listed in the plugin's store, which every
+// session shares: a line goes to the one it concerns alone (hearerOf), and the
+// others keep it for the panel. A session that ends leaves the list, so the one
+// before it is told again.
 const WATCHERS = 'watchers'
 
-function idsOf(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []
+function entriesOf(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []
 }
 
 // Edits the list where it stands, again if another session wrote it meanwhile;
 // `id` is this session's, already in place of the one it was listed under.
-async function editWatchers($: EngineInterface, edit: (ids: string[], id: string) => string[]): Promise<void> {
+async function editWatchers($: EngineInterface, edit: (entries: string[], id: string) => string[]): Promise<void> {
   try {
     const id = await $.session.id()
     const was = await read($, watchId)
     for (let tries = 0; tries < 3; tries++) {
       const held = await $.store.get(WATCHERS, { isVersioned: true })
-      const ids = idsOf(held.value)
-      const isRenamed = was !== null && was !== id && ids.includes(was)
-      const edited = edit(isRenamed ? ids.filter(one => one !== id).map(one => (one === was ? id : one)) : ids, id)
+      const entries = entriesOf(held.value)
+      const isRenamed = was !== null && was !== id && entries.some(entry => sessionOf(entry) === was)
+      const renamed = isRenamed
+        ? entries
+            .filter(entry => sessionOf(entry) !== id)
+            .map(entry => (sessionOf(entry) === was ? id + entry.slice(was.length) : entry))
+        : entries
+      const edited = edit(renamed, id)
       const isSaved =
-        edited.join('\n') === ids.join('\n') ||
+        edited.join('\n') === entries.join('\n') ||
         (await $.store.set(WATCHERS, edited, { ifVersion: held.version })).isSet
       if (isSaved) {
         const listed = edited.includes(id) ? id : null
@@ -238,26 +268,38 @@ async function editWatchers($: EngineInterface, edit: (ids: string[], id: string
   }
 }
 
-/** This session works on the game: it is told from now on. */
-function claimWatch($: EngineInterface): Promise<void> {
-  return editWatchers($, (ids, id) => [...ids.filter(one => one !== id), id])
+/**
+ * This session works on `keys`, and on the game: it is told of them from now
+ * on. Resolves to those another session, or none, was told of until then.
+ */
+async function claimWatch($: EngineInterface, keys: readonly string[]): Promise<string[]> {
+  let won: string[] = []
+  await editWatchers($, (entries, id) => {
+    won = keys.filter(key => claimantOf(entries, key) !== id)
+    return withClaims(entries, id, keys)
+  })
+  return won
 }
 
-// An empty list, or the store unread: every session that watches is told.
-async function isTold($: EngineInterface): Promise<boolean> {
+// The lines that are this session's to hear. An empty list, or the store
+// unread: every session that watches is told.
+async function toldHere($: EngineInterface, heard: readonly Said[]): Promise<string[]> {
+  let isMine = (_: Said) => true
   try {
-    const top = idsOf(await $.store.get(WATCHERS)).at(-1)
-    return top === undefined || top === (await $.session.id()) || top === (await read($, watchId))
+    const entries = entriesOf(await $.store.get(WATCHERS))
+    const ids = [undefined, await $.session.id(), await read($, watchId)]
+    isMine = said => ids.includes(hearerOf(entries, said.about))
   } catch {
-    return true
+    // told
   }
+  return heard.filter(isMine).map(said => said.line)
 }
 
 // Idle, a prompt, which starts a turn. Mid-turn, a row the agent reads with
 // its next request, which a prompt would only reach after the turn.
 async function tell($: EngineInterface): Promise<void> {
-  const lines = live.heard.splice(0)
-  if (lines.length === 0 || !(await isTold($))) return
+  const lines = await toldHere($, live.heard.splice(0))
+  if (lines.length === 0) return
   const text = watchMessage(lines)
   try {
     if (live.turn !== undefined) {
@@ -273,12 +315,14 @@ async function tell($: EngineInterface): Promise<void> {
   }
 }
 
-function hear($: EngineInterface, line: string): void {
+function hear($: EngineInterface, text: string): void {
+  const said = parseSaid(text)
+  const line = said.line
   const ended = endedBuild(line)
   if (ended !== null && live.reported.delete(ended.toLowerCase())) return
   void update($, heardLog, log => [...log, line].slice(-20))
   if (isStageStart(line)) return
-  live.heard.push(line)
+  live.heard.push(said)
   if (live.isGathering) return
   live.isGathering = true
   $.clock.after(GATHER_MS, () => {
@@ -297,7 +341,7 @@ async function watch($: EngineInterface): Promise<void> {
   const argv = [(await binary($)).replaceAll('\\', '/'), 'watch']
   let rest = ''
   try {
-    for await (const { text } of $.process.spawn({ argv })) {
+    for await (const { text } of $.process.spawn({ argv, env: WATCH_ENV })) {
       const split = splitLines(rest, text)
       rest = split.rest
       for (const line of split.lines) hear($, line)
@@ -310,10 +354,28 @@ async function watch($: EngineInterface): Promise<void> {
   }
 }
 
-async function wantWatch($: EngineInterface): Promise<void> {
-  await claimWatch($)
+async function wantWatch($: EngineInterface, keys: readonly string[] = []): Promise<string[]> {
+  const won = await claimWatch($, keys)
   await update($, watching, () => true)
   void watch($)
+  return won
+}
+
+// A call that works on `keys`: claimed before it runs, as the watch may speak of
+// them meanwhile. Refused, it started no build: the one that runs stays its
+// starter's, this session's own too. A command line may fail after it started
+// one: its end goes by its map then, which this session has just worked on.
+async function working<Done extends { deny?: string; isError?: boolean }>(
+  $: EngineInterface,
+  keys: readonly string[],
+  call: () => Promise<Done>,
+): Promise<Done> {
+  const won = await wantWatch($, keys)
+  const done = await call()
+  if (done.deny !== undefined || done.isError === true) {
+    await editWatchers($, (entries, id) => withoutStart(entries, id, won))
+  }
+  return done
 }
 
 // The session's tools, its MCP servers' once connected, which a turn's start
@@ -437,7 +499,7 @@ async function start($: EngineInterface): Promise<void> {
   if (await read($, watching)) {
     // a reload keeps the session's place in the list; missing from it, the
     // session goes first, told once every session after it has ended
-    await editWatchers($, (ids, id) => (ids.includes(id) ? ids : [id, ...ids]))
+    await editWatchers($, (entries, id) => (entries.includes(id) ? entries : [id, ...entries]))
     void watch($)
   }
   await checkTwice($)
@@ -507,7 +569,7 @@ export const register: Register = (on, options) => {
   // A /clear or a /resume goes on in this process: it keeps its place.
   on('session.end', async ($, e, next) => {
     if (e.reason !== 'clear' && e.reason !== 'resume') {
-      await editWatchers($, (ids, id) => ids.filter(one => one !== id && one !== e.sessionId))
+      await editWatchers($, (entries, id) => entries.filter(entry => ![id, e.sessionId].includes(sessionOf(entry))))
     }
     return next(e)
   })
@@ -570,21 +632,29 @@ export const register: Register = (on, options) => {
 
   // The session hears `t7kb watch` once it works on the game, a build or
   // Radiant: through a tool, t7kb's command, or a skill read before asking the
-  // person to.
+  // person to. The map Radiant has open is claimed once the tool says it.
   on('tool.call', { tool: GAME_TOOL }, async ($, e, next) => {
-    await wantWatch($)
-    return next(e)
+    const keys = toolClaims(e.tool, e as unknown as Record<string, unknown>)
+    const done = await working($, keys, () => next(e))
+    if (done.deny !== undefined || done.isError === true) return done
+    const map = answeredMap(textOf(done.result))
+    if (map !== null && !keys.includes(map)) await claimWatch($, [map])
+    return done
   }).catch(($, e, next) => next(e))
   on('tool.call', { tool: SHELL_TOOL }, async ($, e, next) => {
     const command = (e as unknown as { command?: unknown }).command
-    if (typeof command === 'string' && isGameCommand(command)) await wantWatch($)
-    return next(e)
+    if (typeof command !== 'string' || !isGameCommand(command)) return next(e)
+    return working($, commandClaims(command), () => next(e))
   }).catch(($, e, next) => next(e))
   // A map edited as text: not refused, the way through Radiant recommended,
   // once per map and session
   on('tool.call', { tool: TEXT_EDIT_TOOL }, async ($, e, next) => {
     const done = await next(e)
     const path = (e as unknown as { file_path?: unknown }).file_path
+    // a script edited is work on its map, which the person may then build and
+    // run with no call to tell
+    const owner = typeof path === 'string' ? ownerOfFile(path) : null
+    if (owner !== null && (await read($, watching))) await claimWatch($, [owner])
     const advice = typeof path === 'string' ? (mapEditAdvice(path) ?? gdtEditAdvice(path)) : null
     if (advice === null || done.deny !== undefined || done.isError === true) return done
     const key = samePathKey(path as string)

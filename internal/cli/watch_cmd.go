@@ -2,10 +2,12 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"os/signal"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -53,6 +55,34 @@ func newWatchCmd() *cobra.Command {
 	return c
 }
 
+// aboutVar, set to 1, has the watch write each line as JSON, with what it is
+// about. The plugin sets it, to tell the agent each line concerns: a variable
+// and not an option, which an older t7kb would refuse where it ignores this.
+const aboutVar = "T7KB_WATCH_ABOUT"
+
+// said is a line of the watch and what it is about, the closest first: a map
+// or a mod by name, or "build:<target>" for a build t7kb ran, in lower case.
+type said struct {
+	About []string `json:"about"`
+	Line  string   `json:"line"`
+}
+
+// sayTo writes each line to out, as text or, for aboutVar, as JSON.
+func sayTo(out io.Writer) func([]string, string) {
+	if os.Getenv(aboutVar) != "1" {
+		return func(_ []string, line string) { fmt.Fprintln(out, line) }
+	}
+	enc := json.NewEncoder(out)
+	enc.SetEscapeHTML(false)
+	return func(about []string, line string) {
+		s := said{About: []string{}, Line: line}
+		for _, a := range about {
+			s.About = append(s.About, strings.ToLower(a))
+		}
+		_ = enc.Encode(s)
+	}
+}
+
 // watch says to out, as they happen, the game's problems, the verdict of each
 // build the mod tools run and what each Radiant whose bridge runs reports,
 // until ctx ends.
@@ -61,7 +91,7 @@ func watch(ctx context.Context, toolsPath string, out io.Writer, g gamelog.Game,
 	if err != nil {
 		return err
 	}
-	say := func(s string) { fmt.Fprintln(out, s) }
+	say := sayTo(out)
 	sources := []source{&gamelog.Watcher{Root: root, Game: g, Out: say}, &level.Watcher{Machine: radiantMachine, Out: say, Quiet: watchQuiet}}
 	if tools, err := install.Tools(toolsPath); err == nil {
 		sources = append(sources, &build.RecordWatcher{Root: tools, Runs: runs, Out: say, Settle: watchSettle,

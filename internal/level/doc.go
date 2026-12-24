@@ -122,5 +122,6 @@
 // the console has been quiet for Quiet, each error once. The bridge's events
 // are read as they come, as its client drops what arrives on a full channel.
 // The map tools' own work comes through too: a map radiant_open opened, the
-// errors of an edit naming an asset no GDT defines.
+// errors of an edit naming an asset no GDT defines. A line is about the map the
+// Radiant has open, for the plugin to hand it to the session that works on it.
 package level

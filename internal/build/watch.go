@@ -24,11 +24,11 @@ const maxSaid = 3
 // RecordWatcher says each build the mod tools ran, whoever ran it, from the
 // records their tools wrote: see the package doc.
 type RecordWatcher struct {
-	Root     string                // the mod-tools root
-	Runs     func(exe string) bool // whether a process of that executable runs
-	Out      func(string)          // gets each line
-	Settle   time.Duration         // how long a build's records stay as they are before they are read: a mod links its zones one linker after the other
-	Builds   func() []State        // the states of the builds t7kb ran on the install (States); nil for none
+	Root     string                            // the mod-tools root
+	Runs     func(exe string) bool             // whether a process of that executable runs
+	Out      func(about []string, line string) // gets each line, and what it is about: "build:<target>" for a build t7kb ran, then the target
+	Settle   time.Duration                     // how long a build's records stay as they are before they are read: a mod links its zones one linker after the other
+	Builds   func() []State                    // the states of the builds t7kb ran on the install (States); nil for none
 	start    time.Time
 	seen     map[string]time.Time // each record's mtime, as last seen
 	links    map[string]*records  // by target folder, a link not said yet
@@ -98,6 +98,19 @@ func (w *RecordWatcher) ranByT7kb(target string, since time.Time) bool {
 	return false
 }
 
+// about is what a line on a target's records since then is about: the build
+// t7kb ran when it wrote them, and the target.
+func (w *RecordWatcher) about(target string, since time.Time) []string {
+	if w.ranByT7kb(target, since) {
+		return buildAbout(filepath.Base(target))
+	}
+	return []string{filepath.Base(target)}
+}
+
+// buildAbout is what a line on a build t7kb ran is about: whoever started it
+// waits for it, though another works on the same target since.
+func buildAbout(target string) []string { return []string{"build:" + target, target} }
+
 // sayBuild says each stage a build t7kb runs starts, with its settings, then
 // the build once it has ended since the watch began, or once its process has
 // ended before it did, if the watch saw it running.
@@ -108,15 +121,15 @@ func (w *RecordWatcher) sayBuild(s State) {
 	case said:
 	case s.Done && s.Ended.After(w.start):
 		w.builds[key] = true
-		w.Out(buildLine(s))
+		w.Out(buildAbout(s.Target), buildLine(s))
 	case s.Lost && seen:
 		w.builds[key] = true
-		w.Out(fmt.Sprintf("build of %s stopped at %s: its process ended before the build did; build's status has what it did", s.Target, lostAt(s)))
+		w.Out(buildAbout(s.Target), fmt.Sprintf("build of %s stopped at %s: its process ended before the build did; build's status has what it did", s.Target, lostAt(s)))
 	case !s.Done && !s.Lost:
 		w.builds[key] = false
 		if sp := s.stage(); sp != nil && sp.Started.After(w.start) && w.stages[key] != sp.Name {
 			w.stages[key] = sp.Name
-			w.Out(sp.startedLine(s.Target))
+			w.Out(buildAbout(s.Target), sp.startedLine(s.Target))
 		}
 	}
 }
@@ -230,10 +243,10 @@ func (w *RecordWatcher) sayLink(target string, since time.Time) {
 		line = brokeLine(name, cut, log, where)
 	}
 	if !w.ranByT7kb(target, since) {
-		w.Out(line)
+		w.Out(w.about(target, since), line)
 	}
 	if built {
-		w.staleLight(target)
+		w.staleLight(target, since)
 	}
 }
 
@@ -244,7 +257,7 @@ const ledStamp = "Jan 2 15:04"
 // older than its last compile: the game lights a map from the .led only the
 // light stage writes, so what a compile since brought in (a light, an
 // emissive model, a probe) shows as that bake left it until the next one.
-func (w *RecordWatcher) staleLight(target string) {
+func (w *RecordWatcher) staleLight(target string, since time.Time) {
 	t := install.At(target)
 	if t.Mod {
 		return
@@ -254,7 +267,7 @@ func (w *RecordWatcher) staleLight(target string) {
 		return
 	}
 	w.lit[target] = led
-	w.Out(fmt.Sprintf("link of %s used lighting baked %s, before the map's compile of %s: lights, emissives and probes changed since show in game only once the map is lit again (Light in the Launcher, or build's light stage)",
+	w.Out(w.about(target, since), fmt.Sprintf("link of %s used lighting baked %s, before the map's compile of %s: lights, emissives and probes changed since show in game only once the map is lit again (Light in the Launcher, or build's light stage)",
 		w.rel(target), led.Format(ledStamp), bsp.Format(ledStamp)))
 }
 
@@ -462,17 +475,18 @@ func (w *RecordWatcher) sayCompile(base string, since time.Time) {
 		parts = append(parts, fmt.Sprintf("%s.errlog places %d problem(s): %s", w.rel(base), n, named(placed, n)))
 	}
 	head := "compile of " + w.rel(base) + ".map"
-	if bsp := w.bspOf(base); fileMTime(bsp).Before(since) && !w.ranByT7kb(install.Map(w.Root, filepath.Base(base)).Dir(), since) {
+	target := install.Map(w.Root, filepath.Base(base)).Dir()
+	if bsp := w.bspOf(base); fileMTime(bsp).Before(since) && !w.ranByT7kb(target, since) {
 		head += fmt.Sprintf(" stopped before it finished (a fatal error, a crash or a stop): it didn't write %s, and its error went only to "+
 			"the Launcher's console: ask for it, or compile again with build, which reports it", w.rel(bsp))
 		if len(parts) > 0 {
 			head += "; " + strings.Join(parts, "; ")
 		}
-		w.Out(head)
+		w.Out(w.about(target, since), head)
 		return
 	}
 	if len(parts) > 0 {
-		w.Out(head + ": " + strings.Join(parts, "; "))
+		w.Out(w.about(target, since), head+": "+strings.Join(parts, "; "))
 	}
 }
 

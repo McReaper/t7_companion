@@ -24,7 +24,7 @@ func newRadiantWatch(t *testing.T, quiet time.Duration) *radiantWatch {
 	t.Helper()
 	f := radianttest.New(7, `C:\bo3\map_source\zm\zm_a.map`)
 	rw := &radiantWatch{f: f, m: radianttest.NewMachine(f)}
-	rw.w = &Watcher{Machine: rw.m, Quiet: quiet, Out: func(s string) {
+	rw.w = &Watcher{Machine: rw.m, Quiet: quiet, Out: func(_ []string, s string) {
 		rw.mu.Lock()
 		rw.lines = append(rw.lines, s)
 		rw.mu.Unlock()
@@ -124,7 +124,7 @@ func TestWatcherSaysARadiantThatClosedAfterItsLastErrors(t *testing.T) {
 func TestWatcherLeavesABridgeThatRefusedItAlone(t *testing.T) {
 	f := radianttest.New(8, `C:\bo3\map_source\zm\zm_a.map`)
 	f.Plugin = "1.0.0" // older than the client's minimum: hello fails
-	w := &Watcher{Machine: radianttest.NewMachine(f), Out: func(s string) { t.Errorf("said %q", s) }}
+	w := &Watcher{Machine: radianttest.NewMachine(f), Out: func(_ []string, s string) { t.Errorf("said %q", s) }}
 	w.Tick()
 	w.Tick()
 	hellos := 0
@@ -138,7 +138,7 @@ func TestWatcherLeavesABridgeThatRefusedItAlone(t *testing.T) {
 	}
 	g := radianttest.New(9, `C:\bo3\map_source\zm\zm_a.map`)
 	g.Handle("subscribe", func(*radianttest.Fake, string, []byte) radianttest.Reply { return radianttest.Err("refused", "no") })
-	w = &Watcher{Machine: radianttest.NewMachine(g), Out: func(s string) { t.Errorf("said %q", s) }}
+	w = &Watcher{Machine: radianttest.NewMachine(g), Out: func(_ []string, s string) { t.Errorf("said %q", s) }}
 	w.Tick()
 	if w.follows[9] != nil || w.failed[9].IsZero() {
 		t.Error("a bridge that refuses the events is left alone too")
