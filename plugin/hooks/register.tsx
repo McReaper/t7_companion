@@ -24,7 +24,7 @@ import { cards, parseHits, textOf } from './cards'
 import { panel, tipsFor } from './panel'
 import { doneLine, runningLine, SPIN, T7KB_TOOL } from './activity'
 import { LOOK, ORANGE, PLAIN_LOOK, SCENE, SCENE_NAME, TERMINAL_ORANGE, UNPAINTED } from './look'
-import { GAME_TOOL, SHELL_TOOL, TEXT_EDIT_TOOL, WAKE, endedBuild, gdtEditAdvice, isGameCommand, isGameSkill, mapEditAdvice, splitLines, watchMessage } from './watch'
+import { GAME_TOOL, SHELL_TOOL, TEXT_EDIT_TOOL, WAKE, endedBuild, gdtEditAdvice, isGameCommand, isGameSkill, isStageStart, mapEditAdvice, splitLines, watchMessage } from './watch'
 
 const POLL_MS = 3000
 // The comet sweeps the running stage, and its time counts on, at each tick.
@@ -276,8 +276,9 @@ async function tell($: EngineInterface): Promise<void> {
 function hear($: EngineInterface, line: string): void {
   const ended = endedBuild(line)
   if (ended !== null && live.reported.delete(ended.toLowerCase())) return
-  live.heard.push(line)
   void update($, heardLog, log => [...log, line].slice(-20))
+  if (isStageStart(line)) return
+  live.heard.push(line)
   if (live.isGathering) return
   live.isGathering = true
   $.clock.after(GATHER_MS, () => {

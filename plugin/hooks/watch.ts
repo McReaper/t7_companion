@@ -49,6 +49,15 @@ export function endedBuild(line: string): string | null {
 }
 
 /**
+ * Whether `line` says a stage of a build starts, as internal/build's watch
+ * words it ("zm_mymap: light started (medium; 74 s last time)"): the bar and
+ * the panel show the person the stage, and the agent has nothing to do then.
+ */
+export function isStageStart(line: string): boolean {
+  return /^\S+: (?:gdt|compile|light|link|run) started(?: \(.*\))?$/.test(line)
+}
+
+/**
  * The prompt that starts a turn for lines the last one got after its last
  * request: Claude Code puts them, held, beside it.
  */
