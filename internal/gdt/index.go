@@ -38,6 +38,9 @@ type Workspace struct {
 
 	gdtTypesOnce sync.Once
 	gdtTypes     map[string]bool // linker types a GDT type packs as (IsGDTType)
+
+	zonedOnce sync.Once
+	zoned     map[string]bool // linker types the install's zone lists name (zonedTypes)
 }
 
 // lockFile serialises writes to one GDT within this process.
