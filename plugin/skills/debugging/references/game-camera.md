@@ -111,13 +111,13 @@ The game must run windowed or borderless: `FullScreenMode` 0 or 2 in `players/co
 
 ## Typing in the game's console without its focus
 
-`SendMessageTimeout` to the window of class `CoDBlackOps`:
+`SendMessageTimeout` to the window of class `CoDBlackOps` (from PowerShell, `FindWindow( 'CoDBlackOps', [NullString]::Value )`: with `$null` it finds nothing), once `T7KBVIEW ready` is in the log: typed into while it loaded the map, the game crashed once.
 
 1. `WM_KEYDOWN` and `WM_KEYUP` with the scan code `0x29` in `lParam`, the key above Tab (`VK_OEM_7` on a French keyboard, `VK_OEM_3` on a US one).
 2. `WM_CHAR` for each character. **The line starts with `/`**, or nothing runs.
 3. `WM_KEYDOWN` and `WM_KEYUP` of Enter.
 
-**The key toggles the console, and a reload closes it**, so ask for its state: send `/modvar t7kb_ping <number>`, which the script prints. If the number isn't in `console_mp.log` after 1.5 s, press the key and ask again.
+**The key toggles the console, and a reload closes it**, so ask for its state: send `/modvar t7kb_ping <number>`, which the script prints. If the number isn't in `console_mp.log` after 1.5 s, press the key and ask again. Only the running map answers: after a game over, back in the menu, no ping comes back.
 
 ## Giving the focus back after a launch
 
