@@ -28,7 +28,7 @@ t7kb map bounds _prefabs/zm/zm_castle/tunnel.map --from 0,0,8
 
 It walks a player's body from the map's spawns, everywhere they get to walking, then jumping (50 up, 220 far), the doors and debris they buy taken as open, and takes some ten seconds. Each opening comes with where the player's feet are as they leave, about how wide it is, whether they get there walking or only jumping, and the two nearest brushes. It exits 1 when it finds one. Past a `trigger_hurt` whose `dmg` is 20 or more, a `kill_brush` or a `trigger_out_of_bounds`, there is none: the map takes care of the player there.
 
-Only clip and solid brushes and patches stop the player: a door that is only a model, with no clip behind it, is an opening. It doesn't follow teleporters, lifts or mantles; `zones_not_reached` names the zones it never got to, which `--from` a point in them checks.
+Only clip and solid brushes and patches stop the player: the sky doesn't, and a door that is only a model, with no clip behind it, is an opening. It doesn't follow teleporters, lifts or mantles; `zones_not_reached` names the zones it never got to, which `--from` a point in them checks.
 
 | Option | What it does |
 | --- | --- |

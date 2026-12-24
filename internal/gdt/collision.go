@@ -1,16 +1,17 @@
 package gdt
 
 // StopsPlayers tells whether a player bumps into a material, a clip for them or
-// a solid surface, and whether it is a sky. Water and a clip for missiles say
-// nowhere that they aren't solid, and are not: in zm_giant.d3dbsp their brushes
-// have neither the solid nor the player bit. A material no GDT defines is taken
+// a solid surface. Water, a clip for missiles and the sky say nowhere that they
+// aren't solid, and are not: in zm_giant.d3dbsp the brushes of the first two
+// have neither the solid nor the player bit, and in game a player walks and
+// falls through the sky. A material no GDT defines is taken
 // for a wall, as the tools' own default is.
-func (w *Workspace) StopsPlayers(material string) (stops, sky bool) {
+func (w *Workspace) StopsPlayers(material string) bool {
 	fields, err := w.resolvedTyped(material, "material")
 	if err != nil {
-		return true, false
+		return true
 	}
 	on := func(key string) bool { return field(fields, key) == "1" }
-	soft := on("nonSolid") || on("nonColliding") || on("missileClip") || field(fields, "surfaceType") == "water"
-	return on("playerClip") || !soft, on("sky")
+	soft := on("nonSolid") || on("nonColliding") || on("missileClip") || on("sky") || field(fields, "surfaceType") == "water"
+	return on("playerClip") || !soft
 }

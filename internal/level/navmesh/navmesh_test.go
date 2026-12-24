@@ -76,7 +76,7 @@ func riser(at, way string) string {
 	return "classname=script_struct,script_noteworthy=riser_location,script_string=" + way + ",origin=" + at
 }
 
-func solid(string) bounds.Material { return bounds.Material{Stops: true} }
+func solid(string) bool { return true }
 
 func check(t *testing.T, m *hkt.Mesh, entities ...string) *Report {
 	t.Helper()

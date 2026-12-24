@@ -20,7 +20,6 @@ const (
 type span struct {
 	lo, hi float64
 	steep  bool // nobody stands on its top
-	sky    bool
 }
 
 // column is a column's place in the grid.
@@ -150,7 +149,7 @@ func (s *solid) in(c column) (span, bool) {
 	if s.planes == nil {
 		return s.triangleIn(x, y)
 	}
-	out := span{lo: s.box.Min[2], hi: math.Inf(1), sky: s.sky}
+	out := span{lo: s.box.Min[2], hi: math.Inf(1)}
 	for _, p := range s.planes {
 		// how far under the plane the column's nearest corner is
 		d := p.D - p.N[0]*x - p.N[1]*y - cell/2*(math.Abs(p.N[0])+math.Abs(p.N[1]))
@@ -179,7 +178,7 @@ func (s *solid) triangleIn(x, y float64) (span, bool) {
 	if len(poly) == 0 {
 		return span{}, false
 	}
-	out := span{lo: math.Inf(1), hi: math.Inf(-1), sky: s.sky}
+	out := span{lo: math.Inf(1), hi: math.Inf(-1)}
 	for _, v := range poly {
 		out.lo, out.hi = min(out.lo, v[2]), max(out.hi, v[2])
 	}

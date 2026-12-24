@@ -1,6 +1,7 @@
 package bounds
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -10,19 +11,12 @@ import (
 	"github.com/McReaper/t7_companion/internal/level/mapsrc"
 )
 
-// Material is what a material does to a player.
-type Material struct {
-	Stops bool // it stops them: a clip for players, or a solid surface
-	Sky   bool // it is the sky: whoever stands on it is out of the map
-}
-
 // solid is something a player bumps into: a convex brush, or a triangle of a
 // patch.
 type solid struct {
 	planes []geom.Plane // nil for a triangle
 	tri    [3]mapfile.Vec3
 	box    geom.Box
-	sky    bool
 	from   mapsrc.Placed
 }
 
@@ -43,7 +37,7 @@ type scene struct {
 }
 
 // readScene reads the .map at path and its prefabs.
-func readScene(mapSource, path string, materials func(string) Material) (*scene, []mapsrc.Missing, error) {
+func readScene(mapSource, path string, stops func(string) bool) (*scene, []mapsrc.Missing, error) {
 	s := &scene{}
 	doors := map[string]bool{} // what a buy opens, by targetname
 	movers := map[string][]solid{}
@@ -57,9 +51,9 @@ func readScene(mapSource, path string, materials func(string) Material) (*scene,
 		use, _ := p.Key("script_noteworthy")
 		switch {
 		case class == "worldspawn" || strings.HasPrefix(class, "func_"):
-			s.solids = append(s.solids, solidsOf(p, materials)...)
+			s.solids = append(s.solids, solidsOf(p, stops)...)
 		case class == "script_brushmodel":
-			movers[name] = append(movers[name], solidsOf(p, materials)...)
+			movers[name] = append(movers[name], solidsOf(p, stops)...)
 		case use == "player_volume" || use == "life_brush":
 			for _, b := range solidsOf(p, everything) {
 				s.zones = append(s.zones, &zone{solid: b, name: name})
@@ -76,7 +70,7 @@ func readScene(mapSource, path string, materials func(string) Material) (*scene,
 	return s, missing, err
 }
 
-func everything(string) Material { return Material{Stops: true} }
+func everything(string) bool { return true }
 
 // deadly tells whether a trigger_hurt kills whoever runs into it. It takes its
 // dmg each server frame, 20 a second, and a player has 100: under 20, they have
@@ -107,25 +101,20 @@ func (s *scene) entity(p mapsrc.Placed, doors map[string]bool) {
 
 // solidsOf is what a brush or patch opposes to a player, nothing when they go
 // through it.
-func solidsOf(p mapsrc.Placed, materials func(string) Material) []solid {
+func solidsOf(p mapsrc.Placed, stops func(string) bool) []solid {
 	contents := p.Brush.Contents()
 	if strings.Contains(contents, "nonColliding") || strings.Contains(strings.ToLower(contents), "weaponclip") {
 		return nil
 	}
 	if p.Brush.Kind() != mapfile.KindFaces {
-		return patchSolids(p, materials)
+		return patchSolids(p, stops)
 	}
 	faces, err := p.Brush.Faces()
 	if err != nil {
 		return nil
 	}
 	s := solid{from: p}
-	stops := false
-	for _, f := range faces {
-		m := materials(f.Material)
-		stops, s.sky = stops || m.Stops, s.sky || m.Sky
-	}
-	if !stops {
+	if !slices.ContainsFunc(faces, func(f mapfile.Face) bool { return stops(f.Material) }) {
 		return nil
 	}
 	s.planes, _ = p.Planes()
@@ -138,13 +127,9 @@ func solidsOf(p mapsrc.Placed, materials func(string) Material) []solid {
 	return []solid{s}
 }
 
-func patchSolids(p mapsrc.Placed, materials func(string) Material) []solid {
+func patchSolids(p mapsrc.Placed, stops func(string) bool) []solid {
 	patch, err := p.Brush.Patch()
-	if err != nil {
-		return nil
-	}
-	m := materials(patch.Material)
-	if !m.Stops {
+	if err != nil || !stops(patch.Material) {
 		return nil
 	}
 	rows, _ := p.Rows()
@@ -156,7 +141,7 @@ func patchSolids(p mapsrc.Placed, materials func(string) Material) []solid {
 		for j := 1; j < len(rows[i]); j++ {
 			a, b, c, d := rows[i-1][j-1], rows[i-1][j], rows[i][j-1], rows[i][j]
 			for _, t := range [][3]mapfile.Vec3{{a, b, c}, {b, d, c}} {
-				s := solid{tri: t, sky: m.Sky, from: p}
+				s := solid{tri: t, from: p}
 				for _, v := range t {
 					s.box.Add(v)
 				}

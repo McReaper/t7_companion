@@ -81,8 +81,8 @@ func room() []string {
 
 func with(brushes ...string) string { return world(append(room(), brushes...)...) + spawn }
 
-func materials(name string) Material {
-	return Material{Stops: !slices.Contains([]string{"clip_ai", "water"}, name), Sky: name == "sky"}
+func materials(name string) bool {
+	return !slices.Contains([]string{"clip_ai", "sky", "water"}, name)
 }
 
 func check(t *testing.T, body string, from ...vec) *Report {
@@ -152,6 +152,7 @@ func TestAnOpeningIsWhereAPlayerLeavesTheMap(t *testing.T) {
 		"a gap as wide as a body":  {with(box("JAMB", "clip", vec{128, -32, 0}, vec{144, 2, 128})), "walking falls at [159 17 0], 42 wide"},
 		"a gap narrower":           {with(box("JAMB", "clip", vec{128, -32, 0}, vec{144, 4, 128})), ""},
 
+		"closed by the sky":       {with(hole("DOOR", "sky", "")), out},
 		"onto the sky":            {with() + world(box("SKY", "sky", vec{-600, -600, -300}, vec{600, 600, -280})), out},
 		"onto a lower floor":      {with(box("LOW", "caulk", vec{144, -64, -100}, vec{400, 64, -84}), box("LOWWALLS", "clip", vec{400, -80, -100}, vec{410, 80, 100}), box("LOWW", "clip", vec{134, -80, -100}, vec{144, 80, -16}), box("LOWN", "clip", vec{144, 64, -100}, vec{400, 80, 100}), box("LOWS", "clip", vec{144, -80, -100}, vec{400, -64, 100})), ""},
 		"into a trigger_hurt":     {with() + entity("classname=trigger_hurt\ndmg=1000", box("HURT", "trigger", vec{-600, -600, -300}, vec{600, 600, -200})), ""},
@@ -429,14 +430,14 @@ func TestStockMapsAreClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	known := map[string]Material{}
-	read := func(name string) Material {
-		m, ok := known[name]
+	known := map[string]bool{}
+	read := func(name string) bool {
+		stops, ok := known[name]
 		if !ok {
-			m.Stops, m.Sky = w.StopsPlayers(name)
-			known[name] = m
+			stops = w.StopsPlayers(name)
+			known[name] = stops
 		}
-		return m
+		return stops
 	}
 	for _, rel := range []string{"zm/zm_giant.map", "mp/mp_sector.map"} {
 		r, err := Check(filepath.Join(root, "map_source"), filepath.Join(root, "map_source", filepath.FromSlash(rel)), nil, read)

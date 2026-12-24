@@ -35,7 +35,7 @@ func mapCheckTool() server.ServerTool {
 
 func mapBoundsTool() server.ServerTool {
 	return server.ServerTool{Tool: mcp.NewTool("map_bounds",
-		mcp.WithDescription("Find where a player can leave the map: a gap in the clip over a fall for ever or onto the sky, or, in a zombies "+
+		mcp.WithDescription("Find where a player can leave the map: a gap in the clip over a fall for ever, a wall of sky, or, in a zombies "+
 			"map with zones, a floor no player_volume or life_brush holds, where the script kills them within seconds. Neither is a BSP leak, "+
 			"so no compile says it. Walks a player's body from the map's spawns through the .map file as last saved and the prefabs it "+
 			"places, no Radiant needed, some ten seconds: up steps of 18, then again jumping 50 up and 220 far; under 32 prone; through the doors and "+
