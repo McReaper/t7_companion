@@ -24,7 +24,7 @@ import { cards, parseHits, textOf } from './cards'
 import { panel, tipsFor } from './panel'
 import { doneLine, runningLine, SPIN, T7KB_TOOL } from './activity'
 import { LOOK, ORANGE, PLAIN_LOOK, SCENE, SCENE_NAME, TERMINAL_ORANGE, UNPAINTED } from './look'
-import { GAME_TOOL, TEXT_EDIT_TOOL, WAKE, endedBuild, gdtEditAdvice, isGameSkill, mapEditAdvice, splitLines, watchMessage } from './watch'
+import { GAME_TOOL, SHELL_TOOL, TEXT_EDIT_TOOL, WAKE, endedBuild, gdtEditAdvice, isGameCommand, isGameSkill, mapEditAdvice, splitLines, watchMessage } from './watch'
 
 const POLL_MS = 3000
 // The comet sweeps the running stage, and its time counts on, at each tick.
@@ -568,9 +568,15 @@ export const register: Register = (on, options) => {
   }).catch(($, e, next) => next(e))
 
   // The session hears `t7kb watch` once it works on the game, a build or
-  // Radiant: through a tool, or a skill read before asking the person to.
+  // Radiant: through a tool, t7kb's command, or a skill read before asking the
+  // person to.
   on('tool.call', { tool: GAME_TOOL }, async ($, e, next) => {
     await wantWatch($)
+    return next(e)
+  }).catch(($, e, next) => next(e))
+  on('tool.call', { tool: SHELL_TOOL }, async ($, e, next) => {
+    const command = (e as unknown as { command?: unknown }).command
+    if (typeof command === 'string' && isGameCommand(command)) await wantWatch($)
     return next(e)
   }).catch(($, e, next) => next(e))
   // A map edited as text: not refused, the way through Radiant recommended,
