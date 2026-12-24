@@ -20,11 +20,14 @@ from pathlib import Path
 
 # Hard limits from the Agent Skills spec / Anthropic's authoring guidance.
 NAME_MAX = 64
-DESC_MAX = 1024          # characters, not bytes: descriptions are full of em-dashes
+# House limits (the spec allows 1024 each). Every plugin's skills share one budget in
+# Claude Code's listing: past it, the skills never used are cut to their first words,
+# and one cut before its symptoms no longer triggers on them.
+DESC_MAX = 700           # characters, not bytes: descriptions are full of em-dashes
+DESC_TOTAL_MAX = 15000   # all of them together
 BODY_MAX_LINES = 500
 # House aims (contribute/SKILL.md): past these the skill wants a references/ split.
 BODY_AIM_WORDS = 2800   # a warning before .github/scripts/check_markdown.py's hard 3,000-word limit
-DESC_SMELL = 1005        # optimised to the ceiling rather than to the reader
 REF_TOC_LINES = 100      # reference files longer than this need a table of contents
 
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -95,9 +98,7 @@ def check_skill(skill_md: Path, known: set[str]) -> None:
     else:
         n = len(desc.strip())
         if n > DESC_MAX:
-            report(skill_md, dline, "ERROR", f"description is {n} characters (limit {DESC_MAX})")
-        elif n > DESC_SMELL:
-            report(skill_md, dline, "WARN", f"description is {n} characters -- right at the ceiling; trim connectives, keep triggers")
+            report(skill_md, dline, "ERROR", f"description is {n} characters (limit {DESC_MAX}) -- cut the sub-topics the body covers, keep the symptoms and error strings")
         tags = XML_TAG_RE.findall(desc)
         if tags:
             report(skill_md, dline, "ERROR", f"description contains XML-like tags {tags[:4]} -- use {{name}} or ... for placeholders")
@@ -174,16 +175,14 @@ def check_common(path: Path, text: str, known: set[str]) -> None:
         prev_prose = is_prose
 
 
-def check_router(skills_dir: Path, names: set[str]) -> None:
-    """knowledge-base must name every other domain skill (the mandatory follow-up)."""
-    router = skills_dir / "knowledge-base" / "SKILL.md"
-    if not router.is_file():
-        return
-    fields, _, _ = parse_frontmatter(router.read_text(encoding="utf-8"))
-    desc = (fields or {}).get("description", ("", 1))[0]
-    for n in sorted(names - {"knowledge-base", "setup-or-update", "contribute"}):
-        if f"t7kb:{n}" not in desc:
-            report(router, 3, "ERROR", f"knowledge-base's description doesn't route to t7kb:{n}")
+def check_listing(skill_files: list[Path]) -> None:
+    """The descriptions together must fit the place Claude Code's listing leaves them."""
+    total = 0
+    for p in skill_files:
+        fields, _, _ = parse_frontmatter(p.read_text(encoding="utf-8"))
+        total += len((fields or {}).get("description", ("", 1))[0].strip())
+    if total > DESC_TOTAL_MAX:
+        report(skill_files[0].parent.parent, 1, "ERROR", f"the {len(skill_files)} descriptions are {total} characters together (limit {DESC_TOTAL_MAX}) -- shorten the longest")
 
 
 def check_marketplace(skills_dir: Path) -> None:
@@ -209,7 +208,7 @@ def main() -> int:
     names = {p.parent.name for p in skill_files}
     for p in skill_files:
         check_skill(p, names)
-    check_router(skills_dir, names)
+    check_listing(skill_files)
     check_marketplace(skills_dir)
     for path, line, level, msg in findings:
         print(f"{path}:{line}: {level}: {msg}")

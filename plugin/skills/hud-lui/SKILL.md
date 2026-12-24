@@ -1,6 +1,6 @@
 ---
 name: hud-lui
-description: How to work with LUI (Black Ops 3's HUD/menu system) and its embedded Lua — the L3akMod prerequisite, the Engine/element/stock-widget API surface, layout via anchors and margins, events and function overrides, zoning Lua files, overriding vs hooking, and common UI-error causes. Use for HUD elements, custom menus/widgets, perk icons, loading/preview screens, hintstring color codes, and any Lua-in-BO3 task. The text inside a string is t7kb:localization's (`.str` files, reference naming, per-language linking) — this skill owns the widget drawing it. Owns only the Lua half of the GSC/CSC <-> Lua clientfield bridge — subscribing to a model and reading its value in a widget; registering the clientfield and calling `set` on it is GSC/CSC and belongs to t7kb:scripting, which also owns GSC/CSC generally.
+description: How to work with LUI, Black Ops 3's HUD and menu system, and its Lua. Use for HUD elements, custom menus and widgets, perk icons that don't show, loading and preview screens, hintstring color codes, and any Lua in BO3, reading a clientfield in a widget included. Covers L3akMod, the Engine and element API, stock widgets, layout by anchors, events, overriding or hooking a widget, zoning Lua files, UI errors. Distinct from t7kb:localization (the words of a string, `.str` files) and t7kb:scripting (GSC/CSC, registering and setting the clientfield).
 ---
 
 # Working with LUI/HUD and Lua in Black Ops 3
