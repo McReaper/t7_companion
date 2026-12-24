@@ -1,6 +1,6 @@
 ---
 name: fx-editing
-description: How to build, edit, and play Black Ops 3 particle FX (.efx, iwfx format) in Radiant's FX Editor — model vs sprite elements and their rotation (angleVelRoll vs the sprite rotGraph "Rotation" curve, inert unless it ramps 0→1), the Effect-category material FX needs (effect_lit_emissive_blend, effectMap not diffuseMap), a cloned stock material's junk (desaturationAmount, colorObjMin/Max, textureAtlasColumnCount), the two-sprites-flipped-180° both-sides trick, wagon-wheel aliasing at 60fps, playing FX via PlayFXOnTag, zoning it, and porting FX from an older CoD (Kobra not Greyhound, for BO1 .efx). Use when a model won't spin or spins jerky, an FX texture renders stretched/cut/discolored, a material throws "type mismatch"/"Can't find material"/"Unknown editor elem" at link, need a rotor/prop spinning with no script, or wiring an .efx onto a vehicle/tag. Distinct from t7kb:atmosphere (wiring/playing an existing effect for mood) — this is the .efx build/edit craft (elements, rotation, materials).
+description: How to build, edit, and play Black Ops 3 particle FX (.efx, iwfx format) in Radiant's FX Editor — model vs sprite elements and their rotation (angleVelRoll vs rotGraph, in degrees per second), particle clouds and what each field does, the Effect-category material FX needs (effect_lit_emissive_blend, effectMap not diffuseMap), a cloned stock material's junk (desaturationAmount, colorObjMin/Max, textureAtlasColumnCount), playing FX via PlayFXOnTag, zoning it, and porting FX from an older CoD (Kobra not Greyhound, for BO1 .efx). Use when a model or sprite won't spin or spins jerky, particles flicker or vanish when there are many, an FX texture renders stretched/cut/discolored, a material throws "type mismatch"/"Can't find material"/"Unknown editor elem" at link, need a rotor/prop spinning with no script, or wiring an .efx onto a vehicle/tag. Distinct from t7kb:atmosphere (wiring/playing an existing effect for mood) — this is the .efx build/edit craft (elements, rotation, materials).
 ---
 
 # Editing and playing BO3 FX (.efx)
@@ -18,11 +18,26 @@ BO1 `.efx` are `iwfx 2` — **identical field schema to stock BO3 `iwfx 2`** (BO
 An `.efx` is a list of elements (`name "wraith_looping_defN"`). Two visual types matter here:
 
 - **Model element** — `model { "xmodel_name" }`. Rotates via the **geometry angular velocity** `angleVelPitch/Yaw/Roll` (deg/sec). Set `angleVelRoll -8380` and the FX engine spins the model, **continuously, no script**. This is the clean way to spin a rotor/prop.
-- **(Oriented/camera) sprite** — a billboard. **`angleVelRoll` does NOTHING on a sprite.** A sprite's spin is the **"Rotation" field in the FX Editor = the `rotGraph`** in the file. The trap:
+- **(Oriented/camera) sprite** — a billboard. **`angleVelRoll` does NOTHING on a sprite.** A sprite's spin is the **"Rotation" field in the FX Editor = the `rotGraph`** in the file, and that field is a **speed in degrees per second**, not an angle:
 
-> **A sprite `rotGraph` with a FLAT curve does not rotate — no matter how big the scalar.** `rotGraph 0.14 { {0 0.5}{1 0.5} … }` holds a fixed angle for the whole particle life. To actually spin, the **curve must ramp** (`{0 0.0}{1 1.0}`) so rotation progresses over the lifetime, and the **scalar is radians** — use an exact multiple of `2π` (`12.566371` = 4π = 2 revs per life) so the looping respawn is **seamless** (ends where it started). A non-multiple, or a short `Life`/`Looping` cycle on a *visibly asymmetric* sprite, reads as stutter.
+> angle = ½ × scalar × the curve's integral over the life (degrees, seconds). **A flat curve turns at a constant speed.** It looks still when the scalar is a few units: at 12.57 (4π, a value meant as radians), a particle that lives 100 ms turns by half a degree (measured in Radiant).
 
-So on a compound rotor FX you'll see BOTH: a spinning **model** disc (angleVelRoll) plus **sprite** overlays whose spin lives in the ramped rotGraph.
+So, for a sprite that turns by a whole number of turns over a life of `L` seconds, which makes its looping respawn **seamless**: a flat curve at 1 and a scalar of `720 × turns / L`. Any other amount, on a *visibly asymmetric* sprite, reads as stutter.
+
+So on a compound rotor FX you'll see BOTH: a spinning **model** disc (angleVelRoll) plus **sprite** overlays whose spin lives in the rotGraph. What the other fields do (velocity, size, colour, gravity), and the units they take: `references/efx-fields.md`.
+
+## Clouds: thousands of grains, under ceilings nobody documents
+
+A `cloud` element with an `effect_cloud_*` material fills a room with dust or sparks for the price of one particle. Its limits don't show in the editor (all measured in game):
+
+- **The field flickers, a different part missing each frame** = too many grains in the scene. About 6,000 (12 clouds of 512) held, 21,000 (41 clouds) flickered; the ceiling is somewhere between.
+- **Raising `cloudDensity` changes nothing past about 512 grains**, though 2048 is allowed. For a denser field, use more clouds.
+- **Two clouds at nearly the same place double every grain**: all clouds share one layout.
+- **A big cloud around the player never shows**: a cloud is drawn only while its centre is on screen. Spawn it in front of the view.
+- **A lasting field that relays its clouds blinks**, even with a fade. Give it one birth, `spawnOneShot` with a very long `lifeSpanMsec`, and play it again when `IsFxPlaying` turns false.
+- **Played on the player's own `tag_origin`, it doesn't show for that player.** Carry it on a client `script_model` moved to `GetEye()` each frame, as `mp/killstreaks/_helicopter.csc` moves its marker.
+
+A lit, glowing cloud exists, `effect_cloud_lit_emissive_blend` (`gfx_dust_mote_1_pcloud_em`), though the material docs say it doesn't. A cloud with your own shader: **t7kb:shaders**.
 
 ## Spawn/Life and the respawn-reset stutter
 
@@ -75,4 +90,4 @@ The FX Editor **loads its own copy and re-saves the whole `.efx`** (often upgrad
 
 ## Don't invent
 
-iwfx field names, APE material `materialType`/`semantic` values, and the FX-play API are shipped tokens — confirm against the raw install and a working stock `.efx`/material before asserting them. The rotGraph-ramp requirement, the 2π-multiple seamless loop and the artifact→setting links are empirical, from one port: reproduce the check before relying on a number.
+iwfx field names, APE material `materialType`/`semantic` values, and the FX-play API are shipped tokens — confirm against the raw install and a working stock `.efx`/material before asserting them. The artifact→setting links are empirical, from one port, and the clouds' ceilings from one map: reproduce the check before relying on a number.

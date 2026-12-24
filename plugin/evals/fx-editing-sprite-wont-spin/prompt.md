@@ -1,5 +1,5 @@
 ---
-description: near-miss vs atmosphere — rotGraph must ramp
+description: near-miss vs atmosphere — rotGraph is a speed in degrees per second
 tags: [trigger]
 max_turns: 4
 allowed_tools: [Skill, Read, Glob, Grep]
