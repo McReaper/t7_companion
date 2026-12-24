@@ -19,6 +19,8 @@ type Game interface {
 	// Exit is the exit code of a process Running listed that has ended;
 	// ended is false while it runs.
 	Exit(pid int) (code uint32, ended bool)
+	// Started is when a process started; ok is false when it can't be read.
+	Started(pid int) (at time.Time, ok bool)
 }
 
 // maxEvents is how many events one launch of the game says at most: past it,

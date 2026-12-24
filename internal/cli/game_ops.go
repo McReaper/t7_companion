@@ -40,7 +40,8 @@ type gameFileOut struct {
 type gameLogOut struct {
 	gameFileOut
 	Opened       string          `json:"opened,omitempty"`
-	Lines        string          `json:"lines"`
+	Stale        string          `json:"stale,omitempty"`
+	Lines        string          `json:"lines,omitempty"`
 	MapLoads     []int           `json:"map_loads,omitempty"`
 	Loaded       int             `json:"loaded,omitempty"`
 	ScriptErrors []gamelog.Line  `json:"script_errors,omitempty"`
@@ -84,17 +85,17 @@ func gameLog(a gameLogArgs) (*gameLogOut, error) {
 	if err != nil {
 		return nil, err
 	}
-	l.Lines = slices.DeleteFunc(l.Lines, func(ln gamelog.Line) bool { return ln.N <= a.After })
-	out := &gameLogOut{gameFileOut: fileOut(cur), Opened: l.Opened, Lines: launchLines(l)}
-	if a.Path == "" {
-		g := gameProcs()
-		for _, pid := range g.Running() {
-			out.Dialogs = append(out.Dialogs, g.Dialogs(pid)...)
-		}
-	}
+	out := &gameLogOut{gameFileOut: fileOut(cur), Opened: l.Opened}
 	for _, o := range others {
 		out.Others = append(out.Others, fileOut(o))
 	}
+	if a.Path == "" {
+		if gameNow(out, cur); out.Stale != "" {
+			return out, nil
+		}
+	}
+	l.Lines = slices.DeleteFunc(l.Lines, func(ln gamelog.Line) bool { return ln.N <= a.After })
+	out.Lines = launchLines(l)
 	isMod := a.Name != "" && dirExists(filepath.Join(game, "mods", a.Name)) && !dirExists(filepath.Join(game, "usermaps", a.Name))
 	sortName := a.Name
 	if isMod {
@@ -107,6 +108,26 @@ func gameLog(a gameLogArgs) (*gameLogOut, error) {
 		out.Unlisted = fmt.Sprintf("%d more script errors and problems past the cap: grep for them", n)
 	}
 	return out, gameLogRaw(out, l, a)
+}
+
+// gameNow adds what the running game says of itself: its dialogs, and that the
+// log is an earlier launch's when every process started after its last write.
+func gameNow(out *gameLogOut, cur gamelog.File) {
+	g := gameProcs()
+	stale, written := "", false
+	for _, pid := range g.Running() {
+		out.Dialogs = append(out.Dialogs, g.Dialogs(pid)...)
+		at, ok := g.Started(pid)
+		written = written || ok && !cur.Modified.Before(at)
+		if ok {
+			stale = fmt.Sprintf("BlackOps3.exe (pid %d) started at %s, after this log's last write: it hasn't written its own yet, "+
+				"or runs without logfile. The plugin's watch says when the map has loaded; pass path to read this log all the same",
+				pid, at.Local().Format(time.DateTime))
+		}
+	}
+	if !written {
+		out.Stale = stale
+	}
 }
 
 // gameLogFile is the log to read: the one at a.Path, else the current one.

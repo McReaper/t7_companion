@@ -4,6 +4,7 @@ import (
 	"os/exec"
 	"strings"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -88,6 +89,15 @@ func (g *Games) Exit(pid int) (uint32, bool) {
 	}
 	delete(g.procs, pid)
 	return code, true
+}
+
+// Started is when a process Running listed started.
+func (g *Games) Started(pid int) (time.Time, bool) {
+	var created, exited, kernel, user windows.Filetime
+	if h := g.procs[pid]; h == 0 || windows.GetProcessTimes(h, &created, &exited, &kernel, &user) != nil {
+		return time.Time{}, false
+	}
+	return time.Unix(0, created.Nanoseconds()), true
 }
 
 // alive reports whether the process pid still runs.

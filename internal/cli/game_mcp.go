@@ -19,7 +19,8 @@ func gameLogTool() server.ServerTool {
 			"and each mod's; t7kb:build's run makes the game write one), sorts its last launch into script errors (message "+
 			"and call stack), the map's own problems (assets its zone lists that the game didn't find, Error lines of other "+
 			"kinds) and a count of the stock lookups every load fails, each with its line number; and gives the raw lines "+
-			"asked for (grep, tail), and the dialogs the running game shows. The answer names the file and the other logs "+
+			"asked for (grep, tail), and the dialogs the running game shows. `stale` instead of all that: the game running "+
+			"started after the log's last write, so it is an earlier launch's. The answer names the file and the other logs "+
 			"beside it (crashes.log, older ones): read around a line yourself when the sorting misses something. In Claude "+
 			"Code the t7kb plugin's watch (t7kb watch) tells you each problem as it happens; elsewhere, after reads "+
 			"only what is new."),
