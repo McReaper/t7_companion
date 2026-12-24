@@ -4,9 +4,10 @@
 # failing input fails the run; Go keeps it under the package's
 # testdata/fuzz/<target>/ — fold it into the target's seed list, with the bug it
 # guards, as FuzzParse's "{}" is.
-set -u
+set -uo pipefail
 fuzztime="${FUZZTIME:-30s}"
 status=0
+out=$(mktemp)
 changed=""
 if [ -n "${BASE:-}" ]; then
 	changed=$(git diff --name-only "$BASE...HEAD" -- '*.go' | xargs -r -n1 dirname | sort -u)
@@ -18,9 +19,16 @@ while IFS= read -r file; do
 	fi
 	for target in $(grep -oE '^func Fuzz[A-Za-z0-9_]+' "$file" | cut -d' ' -f2); do
 		echo "::group::$target in $dir, $fuzztime"
-		if ! go test "./$dir" -run '^$' -fuzz "^$target\$" -fuzztime "$fuzztime"; then
+		if go test "./$dir" -run '^$' -fuzz "^$target\$" -fuzztime "$fuzztime" 2>&1 | tee "$out"; then
+			:
+		elif [ -n "$(git ls-files -o "$dir/testdata/fuzz/$target")" ]; then
 			status=1
 			echo "::error file=$file::$target found a failing input (kept under $dir/testdata/fuzz/$target/)"
+		elif grep -qx ' *context deadline exceeded' "$out"; then
+			echo "no failing input: Go 1.25 sometimes takes the end of the time for a failure (golang/go#75804)"
+		else
+			status=1
+			echo "::error file=$file::$target didn't run"
 		fi
 		echo "::endgroup::"
 	done
