@@ -1,6 +1,6 @@
 ---
 name: atmosphere
-description: How to make a Black Ops 3 map sound and feel right — sound aliases and snd_convert, ambient rooms and reverb (`ambient_package` triggers, the `.szc` MapFile), visionsets for runtime color grading, the four fog sections (world/lit/sun/atmospheric) and their two placeable volumes, weather (rain/snow/lightning), and exploders. Use when an alias plays silently or not at all, the link log says `wav is not 48k sample rate` / `wav is not 16 bit sample depth` / `'FileSpec' cannot contain a space` / `no files for filespec`, ambient-room reverb never switches between spaces or `ambientgeometry.json` is empty, fog looks wrong or ignores an edit, a visionset asserts or won't apply, rain/snow leaks indoors or doesn't play, or the sound banks (`.sabs`/`.sabl`) weigh too much. Distinct from t7kb:fx-editing (building the `.efx` particle effect itself) and t7kb:lighting (sun, SSI, exposure, lights, reflection probes) — this is wiring and playing existing sound, fog and effects for mood.
+description: How to make a Black Ops 3 map sound and feel right — sound aliases and snd_convert, ambient rooms and reverb, footsteps, visionsets, the four fog sections and their volumes, weather, and exploders. Use when an alias plays silently or not at all, a placed sound can't be heard up close, changing the footstep sounds, the link log says `wav is not 48k sample rate` / `wav is not 16 bit sample depth` / `'FileSpec' cannot contain a space` / `no files for filespec`, ambient-room reverb never switches between spaces or `ambientgeometry.json` is empty, fog looks wrong or ignores an edit, a visionset asserts or won't apply, rain/snow leaks indoors or doesn't play, or the sound banks (`.sabs`/`.sabl`) weigh too much. Distinct from t7kb:fx-editing (building the `.efx` particle effect itself) and t7kb:lighting (sun, SSI, exposure, lights, reflection probes) — this is wiring and playing existing sound, fog and effects for mood.
 ---
 
 # Atmosphere: sound, fog & FX in Black Ops 3
@@ -16,10 +16,34 @@ A **sound alias** is a named row in a CSV under `share/raw/sound/aliases/` — s
 - **Aliases are rebuilt at the *link* step** — no separate sound build; a script-only relink picks up CSV edits.
 - **On PC the banks are FLAC at a fixed ratio, so `Compression` changes nothing.** An empty column resolves to 100; a lower value re-converts the sound (it becomes `…SN0.pc.snd`) but `.sabs`/`.sabl` keep their size to the byte — the column is for consoles (verified on a real build, as Treyarch's sound docs say). The WAV is what weighs, 40–60 % of it reaching the bank: a WAV referenced under two file names is stored twice (the banks don't dedupe), and a stereo file costs about twice its mono version (verified on a real build). Point duplicate aliases at one file; make a stereo 3D sound mono only after listening to it.
 - **`Storage` matters for timing.** A `streamed` one-shot can silently fail to fire at a precise instant (the first frame of a scripted sequence) because the stream isn't ready; make must-play one-shots `loaded`, keep long loops/ambience `streamed`.
+- **`DistMin` is the radius of full volume, not a dead zone.** An emitter inaudible at one metre, under a 2D ambience that covers everything, usually has a `DistMin` of a few units, copied from another engine: the sound fades from the first inch, and the `default` curve takes 23 dB off before 86% of `DistMaxDry` (`globals/curve.csv`). Start at about 30% of `DistMaxDry` (measured by recording the game).
+- **`VolMin` and `VolMax` are dB SPL** (default 92), before the attenuation of the alias's group for the mode (`globals/volume_group.csv`), and `snd_convert` cuts their decimals without a word: 82.6 becomes 82.
+- **To know whether an alias plays, time it**: `SoundExists( alias )`, server only, says no more than that the alias is there. The time is the file's length when it played; a missing alias ends at once or never, so add a timeout (verified in game).
+
+  ```gsc
+  t = GetTime();
+  entity PlaySoundWithNotify( "my_alias", "snd_done" );
+  entity waittill( "snd_done" );
+  IPrintLnBold( "my_alias " + ( GetTime() - t ) + " ms" );
+  ```
+- **A `script_struct` with `script_label` `looper` or `random` plays its `script_sound` by itself**, inside a `misc_prefab` too: the client starts them (`audio_shared.csc`), the map's script needs nothing. A 2D alias on a `looper` is heard everywhere.
 - **Silent footsteps on one floor are the floor's fault, not an alias's**: its clip has no surface (**t7kb:mapping**).
 - **`user_aliases.csv` is overwritten on mod-tools updates** — make your own CSV (same header) as its own `.szc` source.
 - **Variants go through sound contexts**, not naming: `ringoff_plr` (indoor/outdoor/underwater) and `water` select the variant, with the context value set by the ambient room the listener is in (community, Ardivee's wiki 0.70).
 - Thousands of aliases and ~1,150 ZM / ~470 MP FX already ship (corpus lists) — `t7kb:search` before authoring a new one. Localized voice lines go under `soundloc_assets/` (**t7kb:localization**).
+
+## Footsteps: redefine their aliases in the map's own bank, every layer included
+
+Changing the players' footsteps on one map takes no script and no stock file. The chain, each step naming the next in its asset:
+
+1. `playerbodytype`: `characterFootsteps` for the player's own (and `…Quiet`), `characterFootstepsNPC` for the others (and `…Quiet`, `…Loud`).
+2. `footsteptable`: one per case.
+3. `surfacesounddef`: one per gait (walk, run, sprint, crouch, prone, ladder).
+4. The alias, one per surface: `fly_step_<gait>_<plr|npc>_<surface>`, `…_default` on a floor without one. Jumps and landings go through `footsteps_shared.csc` instead: `fly_step_run_…` and `fly_land_…`.
+
+Define those alias names again in the map's own CSV, an `ALIAS` source of its `.szc`: the game takes the map's bank over the stock one (verified in game). Leave the `Secondary` column out: a stock step is a stack, the boot chaining the weight, the cloth and the gear through it, so a row that keeps it still plays Treyarch's boot on top. The stock rows, with their volumes and groups, aren't in the mod tools: they come from a HydraX export of a zone.
+
+An AI's footsteps go through its animations' notetracks instead (**t7kb:zombies-ai**).
 
 ## Ambient rooms: `ambient_package` triggers, baked by snd_convert — not `ambient_room`
 
@@ -27,7 +51,7 @@ Per-space ambience and reverb is **baked**: snd_convert reads the `.map` named i
 
 1. **The triggers are `trigger_multiple` with `targetname` `ambient_package`**, plus `script_ambientroom` `<room>` (a row in your `AMBIENT` CSV source), `script_ambientpriority` for overlaps, and `CLIENTSIDE_TRIGGER` checked. That is what Treyarch's own `zm_giant_audio.map` prefab uses (29 of them) and what snd_convert's parser looks for (the string `ambient_room` is absent from it).
 2. **`"MapFile"` in the `.szc` must name the map** (relative to `map_source`, backslashes doubled: `"zm\\<map>.map"`). The stock usermap templates ship it **empty**, so nothing is baked and only the `DefaultRoom` ever plays.
-3. **Triggers inside a `misc_prefab` are invisible to it** — the parser doesn't follow prefabs (Treyarch's `zm_giant.map` itself holds zero ambient triggers; they live in the audio prefab). Put the triggers in the map `MapFile` names.
+3. **Triggers inside a `misc_prefab` are invisible to it** — the parser doesn't follow prefabs (Treyarch's `zm_giant.map` itself holds zero ambient triggers; they live in the audio prefab). Put the triggers in the map `MapFile` names, or point `MapFile` at the prefab that holds them (its bake lists them, verified at link; the switch in game isn't confirmed).
 4. **Verify the bake**: `ambientgeometry.json` must have a non-empty `"Triggers"` array. snd_convert is reported flaky (it may need several links); ` invalid hull on trigger ` is its brush error.
 
 `targetname ambient_room` + `CLIENTSIDE_TRIGGER` is a **different, community** mechanism: it only works with Ardivee's `_ambient_room.csc` (which finds the triggers client-side and calls `forceambientroom`), plus that script's zone lines. Pick one system; mixing the two recipes leaves rooms never switching. (Verified in the install: `snd_convert.exe` strings, the zm_giant prefab, the stock `.szc` templates.)
