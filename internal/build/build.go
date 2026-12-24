@@ -294,7 +294,11 @@ func runStage(ctx context.Context, label, dir, exe string, timeout time.Duration
 		c.Stderr = &buf
 	}
 
-	err := c.Run()
+	err := c.Start()
+	if err == nil {
+		runsIn(ctx, c.Process.Pid)
+		err = c.Wait()
+	}
 	sr := StageResult{Name: label, Seconds: round1(time.Since(start).Seconds()), output: buf.String()}
 	switch {
 	case ctx.Err() == context.DeadlineExceeded:

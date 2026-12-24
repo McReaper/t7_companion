@@ -22,7 +22,7 @@ func stateFixture(t *testing.T, running map[int]bool) (root string, f *fakePipel
 	prevDir, prevAlive := stateDir, processAlive
 	t.Cleanup(func() { stateDir, processAlive = prevDir, prevAlive })
 	stateDir = func() (string, error) { return dir, nil }
-	processAlive = func(pid int) bool { return running[pid] || pid == os.Getpid() }
+	processAlive = func(pid int, _ time.Time) bool { return running[pid] || pid == os.Getpid() }
 	root = fakeTools(t)
 	f = &fakePipeline{root: root}
 	f.install(t)
@@ -154,9 +154,12 @@ func TestStatusErrors(t *testing.T) {
 		t.Errorf("no build yet: %v", err)
 	}
 	path, _ := statePath(root, false, "zm_bad")
-	writeFile(t, path, "{not json")
-	if _, err := Status(&Options{ToolsPath: root}, "zm_bad"); err == nil {
-		t.Error("a state that isn't JSON")
+	writeFile(t, path, strings.Repeat("\x00", 64)) // what a power cut can leave
+	if _, err := Status(&Options{ToolsPath: root}, "zm_bad"); err == nil || !strings.Contains(err.Error(), "no build of zm_bad") {
+		t.Errorf("a state that can't be read: %v", err)
+	}
+	if _, err := RunTracked(&Options{ToolsPath: root, Stages: "link", SkipGDT: true, Light: "medium"}, "zm_bad", io.Discard); err != nil {
+		t.Errorf("a state that can't be read holds its target for no build: %v", err)
 	}
 	stateDir = func() (string, error) { return "", os.ErrNotExist }
 	if _, err := Status(&Options{ToolsPath: root}, "zm_test"); err == nil {
@@ -234,7 +237,7 @@ func TestAliveTellsARunningProcessFromAnEndedOne(t *testing.T) {
 	if err := c.Run(); err != nil {
 		t.Fatal(err)
 	}
-	if !alive(os.Getpid()) || alive(0) || alive(c.Process.Pid) {
+	if now := time.Now(); !alive(os.Getpid(), now) || alive(0, now) || alive(c.Process.Pid, now) {
 		t.Errorf("this process runs, pid 0 is none, an ended one runs no more")
 	}
 }

@@ -49,6 +49,7 @@ func (t *tracker) cancellable() (ctx context.Context, stop func()) {
 	if t == nil {
 		return ctx, cancel
 	}
+	ctx = context.WithValue(ctx, pidKey{}, t.runsIn)
 	ended := make(chan struct{})
 	go func() {
 		tick := time.NewTicker(cancelPoll)

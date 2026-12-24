@@ -311,6 +311,31 @@ func TestRecordWatcherSaysEachBuildT7kbRanOnceItEnds(t *testing.T) {
 	}
 }
 
+func TestRecordWatcherSaysEachStageAsItStarts(t *testing.T) {
+	w, said := recordWatch(t, nil)
+	light := StagePlan{Name: "light", Args: map[string]string{"quality": "medium"}, LastSeconds: 74.2, Started: w.start.Add(-time.Minute)}
+	link := StagePlan{Name: "link", Args: map[string]string{"language": "english"}}
+	s := State{Target: "zm_x", Kind: "usermap", PID: 7, Started: w.start.Add(-time.Hour), Running: "light", Plan: []StagePlan{light, link}}
+	w.Builds = func() []State { return []State{s} }
+	w.Tick()
+	if len(*said) != 0 {
+		t.Errorf("a stage that started before the watch is no news: %q", *said)
+	}
+	s.Running, s.Plan[1].Started = "link", w.start.Add(time.Second)
+	w.Tick()
+	w.Tick()
+	s.Running = "" // between two stages
+	w.Tick()
+	if want := []string{"zm_x: link started (english)"}; !reflect.DeepEqual(*said, want) {
+		t.Errorf("once, as it starts:\n got %q\nwant %q", *said, want)
+	}
+	s.Started, s.Running, s.Plan[0].Started = w.start.Add(time.Minute), "light", w.start.Add(time.Minute) // the next build
+	w.Tick()
+	if want := "zm_x: light started (medium; 74 s last time)"; len(*said) != 2 || (*said)[1] != want {
+		t.Errorf("the next build's stages:\n got %q\nwant %q last", *said, want)
+	}
+}
+
 func TestRecordWatcherLeavesALinkT7kbRanToItsBuildsLine(t *testing.T) {
 	w, said := recordWatch(t, nil)
 	build := State{Target: "zm_x", Kind: "usermap", PID: 7, Started: w.start}

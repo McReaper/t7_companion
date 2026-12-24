@@ -3,7 +3,7 @@ import type { On } from 'claude-code'
 
 import type { ActivityLine } from './activity'
 import { SPIN } from './activity'
-import { buildText, clock, finishedText, liveSeconds } from './build'
+import { buildText, finishedText, stageTimeText } from './build'
 import { TERMINAL_ORANGE } from './look'
 
 // The T7 Companion panel beside the conversation: this turn's t7kb calls and
@@ -193,8 +193,8 @@ export function panel(on: On, isLookOn: boolean): void {
             ) : (
               b.stages.map(s =>
                 row(
-                  <Text dimColor={s.state === 'planned'}>{`${STAGE_MARK[s.state]} ${s.name}`}</Text>,
-                  `${s.state === 'planned' ? '' : clock(liveSeconds(s, b, now))}${s.errors > 0 ? `  ${s.errors} errors` : ''}`,
+                  <Text dimColor={s.state === 'planned'}>{`${STAGE_MARK[s.state]} ${s.name}${s.settings ? `  ${s.settings}` : ''}`}</Text>,
+                  stageTimeText(s, b, now),
                   2,
                 ),
               )

@@ -275,7 +275,7 @@ func TestRunGame(t *testing.T) {
 			t.Errorf("%+v", sr)
 		}
 		for range 100 {
-			if !alive(pid) {
+			if !alive(pid, time.Now()) {
 				return
 			}
 			time.Sleep(20 * time.Millisecond)

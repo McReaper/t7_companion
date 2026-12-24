@@ -33,6 +33,7 @@ type RecordWatcher struct {
 	links    map[string]*records  // by target folder, a link not said yet
 	compiles map[string]*records  // by map path without its extension, a compile not said yet
 	builds   map[string]bool      // t7kb's builds, by target and start: true once said, false while seen running
+	stages   map[string]string    // the stage last said started, by build as in builds
 	states   []State              // t7kb's builds, as Builds last said
 	last     map[string]*lastLink // by target folder, what its last link left
 	lit      map[string]time.Time // by map target, the .led a link was last said to light it with stale
@@ -59,6 +60,7 @@ func (w *RecordWatcher) Tick() {
 	now := time.Now()
 	if w.seen == nil {
 		w.start, w.seen, w.links, w.compiles, w.builds, w.lit = now, map[string]time.Time{}, map[string]*records{}, map[string]*records{}, map[string]bool{}, map[string]time.Time{}
+		w.stages = map[string]string{}
 		w.last = w.lastOnDisk()
 	}
 	for _, kind := range []string{"usermaps", "mods"} {
@@ -98,8 +100,9 @@ func (w *RecordWatcher) ranByT7kb(target string, since time.Time) bool {
 	return false
 }
 
-// sayBuild says a build t7kb ran once it has ended since the watch began, or
-// once its process has ended before it did, if the watch saw it running.
+// sayBuild says each stage a build t7kb runs starts, with its settings, then
+// the build once it has ended since the watch began, or once its process has
+// ended before it did, if the watch saw it running.
 func (w *RecordWatcher) sayBuild(s State) {
 	key := s.Kind + "/" + s.Target + "@" + s.Started.String()
 	said, seen := w.builds[key]
@@ -113,6 +116,10 @@ func (w *RecordWatcher) sayBuild(s State) {
 		w.Out(fmt.Sprintf("build of %s stopped at %s: its process ended before the build did; build's status has what it did", s.Target, lostAt(s)))
 	case !s.Done && !s.Lost:
 		w.builds[key] = false
+		if sp := s.stage(); sp != nil && sp.Started.After(w.start) && w.stages[key] != sp.Name {
+			w.stages[key] = sp.Name
+			w.Out(sp.startedLine(s.Target))
+		}
 	}
 }
 

@@ -8,6 +8,14 @@ export type T7kbStage = {
   warnings: number
   /** Link: assets looked up, found in no GDT, linked without. */
   missing: number
+  /** What it runs with, in words: "medium", "fresh_xpak, english"; "" for nothing asked. */
+  settings: string
+  /** What it took the last time it ended well with these settings; null when unknown. */
+  lastSeconds: number | null
+  /** When it started; null while planned, or from a t7kb that doesn't say. */
+  startedMs: number | null
+  /** Running, but its process has ended: the stage is about to fail. */
+  isGone: boolean
 }
 
 /** The build the agent started last, as `t7kb build <name> --status` reads it. */

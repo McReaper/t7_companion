@@ -17,11 +17,31 @@ type StageResult = {
   missing?: string[] | null
 }
 
+/** A stage's settings and times, as internal/build's StagePlan writes them. */
+export type StagePlan = {
+  name: string
+  args?: Record<string, string> | null
+  last_seconds?: number
+  started?: string
+  pid?: number
+  alive?: boolean
+}
+
+/** A stage's settings in words: a switch by its name, any other by its value. */
+function settingsText(args: Record<string, string> | null | undefined): string {
+  return Object.keys(args ?? {})
+    .sort()
+    .map(k => (args?.[k] === 'true' ? k : args?.[k]))
+    .join(', ')
+}
+
 /** A build's state, as `t7kb build <name> --status` prints it (internal/build's State). */
 export type BuildState = {
   target: string
   started: string
   planned?: string[] | null
+  /** Each planned stage's settings and times; missing from an older t7kb's. */
+  plan?: StagePlan[] | null
   running?: string
   done: boolean
   lost?: boolean
@@ -53,9 +73,17 @@ export function toBuild(s: BuildState, nowMs: number, base: T7kbBuild): T7kbBuil
   const startedMs = parseTime(s.started) ?? nowMs
   const stages = names.map((name): T7kbStage => {
     const r = ended.find(one => one.name === name)
+    const plan = s.plan?.find(one => one.name === name)
+    const known = {
+      name,
+      settings: settingsText(plan?.args),
+      lastSeconds: plan?.last_seconds ?? null,
+      startedMs: parseTime(plan?.started),
+      isGone: false,
+    }
     if (r) {
       return {
-        name,
+        ...known,
         state: r.ok ? 'done' : 'failed',
         seconds: r.seconds,
         errors: count(r.errors),
@@ -64,10 +92,12 @@ export function toBuild(s: BuildState, nowMs: number, base: T7kbBuild): T7kbBuil
       }
     }
     const isRunning = !s.done && s.running === name
+    const sinceMs = known.startedMs ?? startedMs + endedSeconds * 1000
     return {
-      name,
+      ...known,
+      isGone: isRunning && plan?.pid !== undefined && plan.alive !== true,
       state: isRunning ? 'running' : 'planned',
-      seconds: isRunning ? Math.max(0, (nowMs - startedMs) / 1000 - endedSeconds) : null,
+      seconds: isRunning ? Math.max(0, (nowMs - sinceMs) / 1000) : null,
       errors: 0,
       warnings: 0,
       missing: 0,
@@ -137,12 +167,30 @@ export function finishedText(b: T7kbBuild): string {
   return `${head} ${MARK.done} in ${duration(b.totalSeconds)}${notes ? `, ${notes}` : ''}`
 }
 
-/** "t7kb build zm_mymap: light 2:10": the followed build, running or ended. */
+/** "light medium 1:12 / ~1:14": the running stage, its settings, its time and the last one's. */
+export function runningText(s: T7kbStage, b: T7kbBuild, nowMs: number): string {
+  const last = s.lastSeconds ? ` / ~${clock(s.lastSeconds)}` : ''
+  return `${s.name}${s.settings ? ` ${s.settings}` : ''} ${clock(liveSeconds(s, b, nowMs))}${last}`
+}
+
+/** A stage's time in the panel: "1:12 / ~1:14 · since 20:43" while it runs, "~1:14" before. */
+export function stageTimeText(s: T7kbStage, b: T7kbBuild, nowMs: number): string {
+  const last = s.lastSeconds ? `~${clock(s.lastSeconds)}` : ''
+  if (s.state === 'planned') return last
+  const time = clock(liveSeconds(s, b, nowMs))
+  if (s.state !== 'running') return s.errors > 0 ? `${time}  ${s.errors} errors` : time
+  const at = s.startedMs ? new Date(s.startedMs) : null
+  const two = (n: number) => String(n).padStart(2, '0')
+  const since = at === null ? '' : ` · since ${two(at.getHours())}:${two(at.getMinutes())}`
+  return `${time}${last && ` / ${last}`}${since}${s.isGone ? ' · its process has ended' : ''}`
+}
+
+/** "t7kb build zm_mymap: light medium 2:10": the followed build, running or ended. */
 export function buildText(b: T7kbBuild, nowMs: number): string {
   if (b.isDone || b.isLost) return finishedText(b)
   const running = b.stages.find(s => s.state === 'running')
   if (!running) return `t7kb build ${b.target}: starting`
-  return `t7kb build ${b.target}: ${running.name} ${clock(liveSeconds(running, b, nowMs))}`
+  return `t7kb build ${b.target}: ${runningText(running, b, nowMs)}`
 }
 
 /** What the warning above the prompt starts with, after its mark. */

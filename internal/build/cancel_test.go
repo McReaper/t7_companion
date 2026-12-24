@@ -81,7 +81,7 @@ func TestCancelOfABuildThatDoesNotAnswer(t *testing.T) {
 	}
 
 	// Its process ends, and the next build isn't the one cancelled.
-	processAlive = func(pid int) bool { return pid == os.Getpid() }
+	processAlive = func(pid int, _ time.Time) bool { return pid == os.Getpid() }
 	if rep, err := RunTracked(o, "zm_test", io.Discard); err != nil || !rep.OK || rep.Cancelled {
 		t.Errorf("the next build runs: %+v %v", rep, err)
 	}
