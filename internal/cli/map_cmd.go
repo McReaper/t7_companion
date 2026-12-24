@@ -97,7 +97,8 @@ func newMapCmd() *cobra.Command {
 	fl.StringVar(&a.ToolsPath, "tools-path", "", "with --map: BO3 mod-tools root (default: $TA_TOOLS_PATH)")
 	root.AddCommand(withToolHelp(find, "map_find"), withToolHelp(newMapViewCmd(), "map_view"),
 		withToolHelp(newMapEditCmd(), "map_edit"), withToolHelp(newMapCommandCmd(), "map_command"),
-		withToolHelp(newMapCheckCmd(), "map_check"), withToolHelp(newMapBoundsCmd(), "map_bounds"))
+		withToolHelp(newMapCheckCmd(), "map_check"), withToolHelp(newMapBoundsCmd(), "map_bounds"),
+		withToolHelp(newMapNavmeshCmd(), "map_navmesh"))
 	return root
 }
 
@@ -136,6 +137,18 @@ func newMapBoundsCmd() *cobra.Command {
 			return nil
 		}}
 	cmd.Flags().StringVar(&from, "from", "", "a point x,y,z on a floor to start from (default: the map's spawns)")
+	cmd.Flags().StringVar(&toolsPath, "tools-path", "", "BO3 mod-tools root (default: $TA_TOOLS_PATH)")
+	return cmd
+}
+
+func newMapNavmeshCmd() *cobra.Command {
+	var toolsPath string
+	cmd := &cobra.Command{Use: "navmesh <map name | .map path>",
+		Short: "Find the floor, rooms and spawn points the compiled navmesh leaves out",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(c *cobra.Command, a []string) error {
+			return printIndented(c.OutOrStdout())(mapNavmesh(toolsPath, a[0]))
+		}}
 	cmd.Flags().StringVar(&toolsPath, "tools-path", "", "BO3 mod-tools root (default: $TA_TOOLS_PATH)")
 	return cmd
 }

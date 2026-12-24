@@ -449,3 +449,34 @@ func TestStockMapsAreClosed(t *testing.T) {
 		}
 	}
 }
+
+// Floor is what players walk to, on whole multiples of the distance asked: not
+// what they jump on.
+func TestFloor(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "zm_a.map")
+	write := func(body string) {
+		if err := os.WriteFile(path, []byte("iwmap 4\n"+body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(with(box("GATE", "clip", vec{128, -32, 0}, vec{144, 32, 256}), box("STEP", "caulk", vec{64, -32, 0}, vec{128, 32, 16}), box("CRATE", "caulk", vec{-128, -32, 0}, vec{-64, 32, 40})))
+	floor, err := Floor(root, path, 16, materials)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[vec]bool{}
+	for _, p := range floor {
+		seen[p] = true
+		if math.Mod(p[0], 16) != 0 || math.Mod(p[1], 16) != 0 {
+			t.Fatalf("%v is off the grid", p)
+		}
+	}
+	if !seen[vec{96, 0, 16}] || !seen[vec{0, 0, 0}] || !seen[vec{-96, 96, 0}] || seen[vec{-96, 0, 40}] || len(seen) != len(floor) || len(floor) > 15*15 {
+		t.Errorf("%d points: %v", len(floor), floor)
+	}
+	write(world(room()...))
+	if _, err := Floor(root, path, 16, materials); !errors.Is(err, ErrNoStart) {
+		t.Errorf("a map with no spawn: %v", err)
+	}
+}

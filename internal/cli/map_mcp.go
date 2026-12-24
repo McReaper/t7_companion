@@ -14,7 +14,7 @@ import (
 // mapToolset edits the map open in the user's Radiant, through the
 // T7RadiantBridge plugin: internal/radiant has the connection's rules.
 func mapToolset() toolset {
-	return toolset{name: "map", tools: []server.ServerTool{radiantOpenTool(), mapFindTool(), mapViewTool(), mapEditTool(), mapCommandTool(), mapCheckTool(), mapBoundsTool()}}
+	return toolset{name: "map", tools: []server.ServerTool{radiantOpenTool(), mapFindTool(), mapViewTool(), mapEditTool(), mapCommandTool(), mapCheckTool(), mapBoundsTool(), mapNavmeshTool()}}
 }
 
 func mapCheckTool() server.ServerTool {
@@ -49,6 +49,24 @@ func mapBoundsTool() server.ServerTool {
 		mcp.WithString("tools_path", mcp.Description("BO3 mod-tools root (default $TA_TOOLS_PATH)."))),
 		Handler: jsonHandler(func(_ context.Context, r mcp.CallToolRequest) (any, error) {
 			return mapBounds(r.GetString("tools_path", ""), r.GetString("map", ""), r.GetString("from", ""))
+		})}
+}
+
+func mapNavmeshTool() server.ServerTool {
+	return server.ServerTool{Tool: mcp.NewTool("map_navmesh",
+		mcp.WithDescription("Find what a map's compiled navmesh leaves out, which no compile, link or log says: zombies there stand still or never "+
+			"come. Reads the mesh the last compile wrote (share/raw/maps/<mode>/<map>_navmesh.hkt) and compares it with the .map file and its "+
+			"prefabs: no Radiant or game needed, ten to forty seconds. no_mesh: floor players walk to with no mesh, 64 wide or more, at its "+
+			"middle: most often a room cut off from the others with no seed of its own (one node_pathnode at that point, then compile again); with "+
+			"seeded, a seed is there and the room is too low, or cut by a clip. cut_off: a room on the mesh that no way joins to the one the "+
+			"players walk most; gap is the narrowest, often a closed door or a clip there: look at what stands at gap_at. A window's boards, a "+
+			"teleporter or a script may join it in game. lost_spawns: zombie spawn points off the mesh, or on a piece no player walks. Each is a "+
+			"place to look at, not an error: a floor may be left out on purpose. Says nothing of how many zombies fit abreast. For zombies that "+
+			"stand still, PATHFIND_FAILURE lines in the log, or after compiling a map with new rooms."),
+		mcp.WithString("map", mcp.Required(), mcp.Description("A map's name (zm_castle) or a .map path, relative to map_source/ unless absolute.")),
+		mcp.WithString("tools_path", mcp.Description("BO3 mod-tools root (default $TA_TOOLS_PATH)."))),
+		Handler: jsonHandler(func(_ context.Context, r mcp.CallToolRequest) (any, error) {
+			return mapNavmesh(r.GetString("tools_path", ""), r.GetString("map", ""))
 		})}
 }
 
