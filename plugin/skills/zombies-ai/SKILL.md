@@ -1,6 +1,6 @@
 ---
 name: zombies-ai
-description: How to fix and build zombies/character AI in Black Ops 3 — when zombies spawn but stand still replaying an idle "dance" and never attack, a dog round never ends because nothing spawns, `assert fail` on a riser's `script_string`, zombies are blind to a player in plain sight, a scripted zombie blocks the player like invisible geometry, or one parks at melee range and neither swings nor closes, or zombies won't path past a perk machine. Covers behavior trees and anim tables (`.ai_bt`/`.ai_asm`/`.ai_am`/`.ai_ast`), spawners, risers and dog rounds, custom traversals, navmesh, custom zombie variants and AAT immunity, and the engine flags a scripted zombie must manage (`maxsightdistsqrd`, `SetPlayerCollision`, `ForceTeleport`, `PathMode`). In-game AI (zombie behavior, pathing, spawning), not LLM/agent AI. Distinct from t7kb:moving-platforms (AI riding or boarding a mover) and t7kb:mapping (brushwork, zones) — this is AI on static ground, navmesh included.
+description: How to fix and build zombies/character AI in Black Ops 3 — when zombies spawn but stand still replaying an idle "dance" and never attack, a dog round never ends because nothing spawns, `assert fail` on a riser's `script_string`, zombies are blind to a player in plain sight, a scripted zombie blocks the player like invisible geometry, one parks at melee range and neither swings nor closes, or zombies get stuck on each other in a doorway or won't path past a perk machine. Covers behavior trees and anim tables (`.ai_bt`/`.ai_asm`/`.ai_am`/`.ai_ast`), spawners, risers and dog rounds, custom traversals, navmesh, custom zombie variants and AAT immunity, and the engine flags a scripted zombie must manage (`maxsightdistsqrd`, `SetPlayerCollision`, `ForceTeleport`, `PathMode`). In-game AI (zombie behavior, pathing, spawning), not LLM/agent AI. Distinct from t7kb:moving-platforms (AI riding or boarding a mover) and t7kb:mapping (brushwork, zones) — this is AI on static ground, navmesh included.
 ---
 
 # Zombie / character AI in Black Ops 3
@@ -95,6 +95,36 @@ The ground navmesh comes from the full compile's `-navmesh` pass: there is nothi
 - **You asked the wrong call.** Whether a zombie can reach a place is `FindPath` on a live zombie allowed to move; `PathDistance` answers wrong both ways, and `IsPointOnNavMesh`'s radius doesn't measure width.
 
 The same file has how to read the compiled mesh, place a test zombie without its rise, and survey a whole map in game.
+
+## Zombies that touch lock each other: set `cant_move_cb`, as Treyarch's maps do
+
+Zombies stop in a knot, in a doorway or on open floor, and stay there once the way is clear. Each has a path and stands on the navmesh, at speed 0. Every second, `zombieMoveActionUpdate` (`shared/ai/zombie.gsc`) sets a zombie that moved less than 12 units to `SetAvoidanceMask( "avoid all" )`: in a knot, each one then waits for the others. A wider door makes it rarer, no more.
+
+Treyarch's `zm_moon_zombie.gsc`, `zm_sumpf_zombie.gsc` and `zm_remaster_zombie.gsc` hook that moment so the zombie stops pushing for a second and slides out; `zombieFindFlesh` turns the pushing back on. A usermap has no such hook. Give it one:
+
+```gsc
+#using scripts\shared\spawner_shared;
+#insert scripts\shared\shared.gsh;
+#namespace zm_mymap_unjam;
+
+function autoexec init()
+{
+	spawner::add_archetype_spawn_function( "zombie", &on_zombie_spawned );
+}
+
+function private on_zombie_spawned()
+{
+	self.cant_move_cb = &cant_move;
+}
+
+function private cant_move()
+{
+	self PushActors( false );
+	self.enablePushTime = GetTime() + 1000;
+}
+```
+
+It needs its `scriptparsetree,` line in the zone and a `#using` from the map's script. Twelve zombies sent through each other in a 72-unit door: none crossed without it, 11 with it (verified in game). It doesn't free a zombie standing where no path starts, on a crate or in a pocket of the mesh.
 
 ## Custom zombie variants: mostly APE, not scripting
 
