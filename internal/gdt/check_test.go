@@ -75,6 +75,7 @@ func TestCheckFindsBrokenReferences(t *testing.T) {
 	put(t, w, "source_data/check.gdt", []byte("{\r\n"+
 		"\t\"good_model\" ( \"xmodel.gdf\" )\r\n\t{\r\n\t\t\"filename\" \"mine\\\\ok.xmodel_bin\"\r\n\t}\r\n"+
 		"\t\"bad_model\" ( \"xmodel.gdf\" )\r\n\t{\r\n\t\t\"filename\" \"mine\\\\missing.xmodel_bin\"\r\n\t}\r\n"+
+		"\t\"bad_anim\" ( \"xanim.gdf\" )\r\n\t{\r\n\t\t\"model\" \"c_zom_body\"\r\n\t}\r\n"+
 		"\t\"wrong_kind\" ( \"material.gdf\" )\r\n\t{\r\n\t\t\"materialType\" \"lit\"\r\n\t\t\"colorMap\" \"good_model\"\r\n\t}\r\n"+
 		"\t\"ghost_ref\" ( \"material.gdf\" )\r\n\t{\r\n\t\t\"materialType\" \"lit\"\r\n\t\t\"colorMap\" \"not_anywhere\"\r\n\t}\r\n"+
 		"\t\"builtin\" ( \"material.gdf\" )\r\n\t{\r\n\t\t\"materialType\" \"lit\"\r\n\t\t\"colorMap\" \"$white_diffuse\"\r\n\t}\r\n"+
@@ -85,14 +86,15 @@ func TestCheckFindsBrokenReferences(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Checked != 7 {
-		t.Fatalf("checked %d assets, want 7", r.Checked)
+	if r.Checked != 8 {
+		t.Fatalf("checked %d assets, want 8", r.Checked)
 	}
 	if reportFor(r, "good_model") != nil || reportFor(r, "builtin") != nil {
 		t.Fatalf("clean assets reported: %+v", r.Assets)
 	}
 	for _, c := range []struct{ asset, field, level, text string }{
 		{"bad_model", "filename", "error", "model_export/mine/missing.xmodel_bin"},
+		{"bad_anim", "model", "error", "model_export/c_zom_body"},
 		{"wrong_kind", "colorMap", "error", "expects a image"},
 		{"ghost_ref", "colorMap", "warning", "in no GDT"},
 		{"orphan", "", "error", "parent"},
