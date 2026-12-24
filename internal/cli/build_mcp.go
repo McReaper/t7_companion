@@ -26,7 +26,7 @@ func buildToolDef() mcp.Tool {
 			"mod-tools pipeline (gdtdb, cod2map64, radiant light, linker). The build runs on its own, minutes "+
 			"(link) up to 20-30 min (full compile+light), and this answers at once with its stages: in Claude Code "+
 			"the t7kb plugin's watch tells you each link and compile verdict and when the build ends; status "+
-			"reads how far it got, and its report once done. One build of a target runs at a time. The report "+
+			"reads how far it got, and its report once done. One build of a target runs at a time, and one that compiles or bakes is refused while Radiant holds unsaved changes to the map. The report "+
 			"is per stage: a failing stage's errors and, for the link, every error and warning the "+
 			"linker logged (it exits non-zero on warnings too) and `missing`: what it looked up and found in "+
 			"no GDT (it links on without it). Look each message up with search. Requires a "+
