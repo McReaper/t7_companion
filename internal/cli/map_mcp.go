@@ -14,7 +14,7 @@ import (
 // mapToolset edits the map open in the user's Radiant, through the
 // T7RadiantBridge plugin: internal/radiant has the connection's rules.
 func mapToolset() toolset {
-	return toolset{name: "map", tools: []server.ServerTool{radiantOpenTool(), mapFindTool(), mapViewTool(), mapEditTool(), mapCommandTool(), mapCheckTool()}}
+	return toolset{name: "map", tools: []server.ServerTool{radiantOpenTool(), mapFindTool(), mapViewTool(), mapEditTool(), mapCommandTool(), mapCheckTool(), mapBoundsTool()}}
 }
 
 func mapCheckTool() server.ServerTool {
@@ -30,6 +30,25 @@ func mapCheckTool() server.ServerTool {
 		mcp.WithString("tools_path", mcp.Description("BO3 mod-tools root (default $TA_TOOLS_PATH)."))),
 		Handler: jsonHandler(func(_ context.Context, r mcp.CallToolRequest) (any, error) {
 			return mapCheck(r.GetString("tools_path", ""), r.GetString("map", ""))
+		})}
+}
+
+func mapBoundsTool() server.ServerTool {
+	return server.ServerTool{Tool: mcp.NewTool("map_bounds",
+		mcp.WithDescription("Find where a player can leave the map: a gap in the clip over a fall for ever or onto the sky, or, in a zombies "+
+			"map with zones, a floor no player_volume or life_brush holds, where the script kills them within seconds. Neither is a BSP leak, "+
+			"so no compile says it. Walks a player's body from the map's spawns through the .map file as last saved and the prefabs it "+
+			"places, no Radiant needed, some ten seconds: up steps of 18, then again jumping 50 up and 220 far; under 32 prone; through the doors and "+
+			"debris players buy; stopped by solid and playerClip brushes and patches, and by brush models. A trigger_hurt (dmg 20 or more), kill_brush or "+
+			"trigger_out_of_bounds past the edge is no opening. Each opening: at (the player's feet), about how wide, by walking or jumping, "+
+			"what happens then, the two nearest brushes and the prefab that holds each (map_find reads it: map, ids). zones_not_reached are "+
+			"zones no player gets to, unchecked. A model doesn't stop players: a door that is only a model is an opening. Teleporters, movers "+
+			"and mantles aren't followed: give a point there (from). For before handing a map over, or a player who dies for no reason."),
+		mcp.WithString("map", mcp.Required(), mcp.Description("A map's name (zm_castle) or a .map path, relative to map_source/ unless absolute.")),
+		mcp.WithString("from", mcp.Description("A point on a floor, x y z, to start from instead of the map's spawns: a map or prefab with none, a place players are teleported to.")),
+		mcp.WithString("tools_path", mcp.Description("BO3 mod-tools root (default $TA_TOOLS_PATH)."))),
+		Handler: jsonHandler(func(_ context.Context, r mcp.CallToolRequest) (any, error) {
+			return mapBounds(r.GetString("tools_path", ""), r.GetString("map", ""), r.GetString("from", ""))
 		})}
 }
 

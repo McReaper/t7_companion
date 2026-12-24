@@ -97,7 +97,7 @@ func newMapCmd() *cobra.Command {
 	fl.StringVar(&a.ToolsPath, "tools-path", "", "with --map: BO3 mod-tools root (default: $TA_TOOLS_PATH)")
 	root.AddCommand(withToolHelp(find, "map_find"), withToolHelp(newMapViewCmd(), "map_view"),
 		withToolHelp(newMapEditCmd(), "map_edit"), withToolHelp(newMapCommandCmd(), "map_command"),
-		withToolHelp(newMapCheckCmd(), "map_check"))
+		withToolHelp(newMapCheckCmd(), "map_check"), withToolHelp(newMapBoundsCmd(), "map_bounds"))
 	return root
 }
 
@@ -118,6 +118,26 @@ func newMapCheckCmd() *cobra.Command {
 		}}
 	check.Flags().StringVar(&toolsPath, "tools-path", "", "BO3 mod-tools root (default: $TA_TOOLS_PATH)")
 	return check
+}
+
+func newMapBoundsCmd() *cobra.Command {
+	var toolsPath, from string
+	cmd := &cobra.Command{Use: "bounds <map name | .map path>",
+		Short: "Find where a player can walk or jump out of the map",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(c *cobra.Command, a []string) error {
+			out, err := mapBounds(toolsPath, a[0], from)
+			if err := printIndented(c.OutOrStdout())(out, err); err != nil {
+				return err
+			}
+			if len(out.Openings) > 0 {
+				return fmt.Errorf("a player can leave the map (see \"openings\")")
+			}
+			return nil
+		}}
+	cmd.Flags().StringVar(&from, "from", "", "a point x,y,z on a floor to start from (default: the map's spawns)")
+	cmd.Flags().StringVar(&toolsPath, "tools-path", "", "BO3 mod-tools root (default: $TA_TOOLS_PATH)")
+	return cmd
 }
 
 func newMapCommandCmd() *cobra.Command {

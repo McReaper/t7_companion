@@ -10,6 +10,7 @@ Every tool your agent calls is also a terminal command that does the same thing:
 | [What a build packs](cli/zone.md) | `zone explain`, `contents`, `check` | why an asset is in your map, what each zone line weighs, what won't ship |
 | [Shaders](cli/shader.md) | `shader decompile` | a stock shader's HLSL, to start a custom one from |
 | [Radiant](cli/radiant.md) | `radiant open`, `map find`, `view`, `edit`, `command` | the map open in your Radiant: finding, seeing and editing what's in it |
+| [A map's file](cli/map.md) | `map check`, `bounds` | the brush a compile stops on, and where a player can leave the map |
 
 ## Options every command shares
 
