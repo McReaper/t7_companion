@@ -21,7 +21,7 @@ func aiCheckTool() server.ServerTool {
 			"isn't there, a state, selector or alias the next file doesn't have, an alias twice or with no anim, an anim whose type or looping "+
 			"the substate can't use. Warnings, what fails without a word in game: a row whose value never matches, xanims nothing defines, and, "+
 			"with map, the functions of the tree that no script the map loads registers, the usual cause of zombies that stand and dance, with "+
-			"the script to be #using. Run it after writing or editing one of these files, before linking."),
+			"the script to be #using. Run it after writing or editing one of these files, before linking. "+aiCheckLimits),
 		mcp.WithString("ai", mcp.Required(), mcp.Description("An aitype's name (archetype_zm_zombie), or the name the files share (zm_zombie; "+
 			"with an extension, never an aitype).")),
 		mcp.WithString("map", mcp.Description("The map or mod it is for: its own copies of the files come before share/raw's, and its scripts are followed.")),
@@ -35,7 +35,8 @@ func newAICmd() *cobra.Command {
 	root := &cobra.Command{Use: "ai", Short: "Check a zombie's behavior tree and anim tables"}
 	var toolsPath, mapName string
 	check := &cobra.Command{Use: "check <aitype | file name>",
-		Short: "Find where an AI's four files don't fit together",
+		Short: "Find where an AI's four files don't fit together (experimental)",
+		Long:  "Find where an AI's four files don't fit together.\n\n" + aiCheckLimits,
 		Args:  cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, a []string) error {
 			out, err := aiCheck(toolsPath, a[0], mapName)

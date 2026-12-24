@@ -18,7 +18,7 @@ Custom AI behavior is driven by four file types working together, not one — lo
 
 There is no `animstates/` folder — `.ai_ast` sits beside the `.ai_am` in `animtables/` (with `ast_definitions.json`), and it is a **selector table**, not "an anim state". ASM vs AST is the distinction that trips people: the state machine names the state, the selector table picks the animation for it. Adding a zombie variant or a custom traversal usually touches more than one of these — editing the behavior tree but not the matching table (or vice versa) is the classic half-fix — and a usermap override copy of any of them needs its own zone line of the type above (**t7kb:compiling** for the assetlist override).
 
-**Run `t7kb:ai_check` on the aitype after touching any of them**, before linking: it names each state, selector, alias or anim one file asks of the next and doesn't find.
+**Run `t7kb:ai_check` on the aitype after touching any of them**, before linking: it names each state, selector, alias or anim one file asks of the next and doesn't find. It is experimental: the link decides.
 
 **Save every `.ai_*` file with CRLF line endings.** All the stock ones are CRLF, and a copy saved with LF makes the linker assert at `q_string.cpp:455`. Editors and an agent's file tools often write LF: convert each `.ai_*` file you wrote or edited before linking (`unix2dos`, or the editor's line-ending setting). (Stock CRLF: verified in the install; the assert: one modder's report, and the corpus.)
 
@@ -88,7 +88,7 @@ Zombie health is **script-set, not a dvar**: `zombie_utility::set_zombie_var(zva
 
 ## Navmesh: compiled from the floors, grown from seeds, sized for one AI
 
-The ground navmesh comes from the full compile's `-navmesh` pass: there is nothing to paint by hand. Every way it fails is silent: run `t7kb:map_navmesh` after a compile, and when zombies stand, avoid a place or crowd at a door, check these, in `references/navmesh.md`:
+The ground navmesh comes from the full compile's `-navmesh` pass: there is nothing to paint by hand. Every way it fails is silent: run `t7kb:map_navmesh` (experimental: see the place in game before changing the map for it) after a compile, and when zombies stand, avoid a place or crowd at a door, check these, in `references/navmesh.md`:
 
 - **The region holds no seed.** A room no player start, spawn or actor stands in, cut off from the others, gets no mesh, whatever its size: one `node_pathnode` on its floor fixes it.
 - **A clip shuts the way.** The mesh ignores clips by **name** (`radiant/configs/navmesh.json`): `clip_player` lets it through, `concrete_clip_player` and its kind don't until you add them there.

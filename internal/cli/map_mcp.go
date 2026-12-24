@@ -25,7 +25,7 @@ func mapCheckTool() server.ServerTool {
 			"nothing, a sliver, a brush of more than 32 faces, a map near the plane limit, with the files that bring the most. Each comes with "+
 			"the brush's id, the prefab that holds it (map_find reads it: map, ids), where it stands in the map, and how many times when its "+
 			"prefab is placed several. For after a compile that fails so, or after a script wrote brushes: a clean answer says nothing of "+
-			"leaks or scripts."),
+			"leaks or scripts. "+mapCheckLimits),
 		mcp.WithString("map", mcp.Required(), mcp.Description("A map's name (zm_castle) or a .map path, relative to map_source/ unless absolute.")),
 		mcp.WithString("tools_path", mcp.Description("BO3 mod-tools root (default $TA_TOOLS_PATH)."))),
 		Handler: jsonHandler(func(_ context.Context, r mcp.CallToolRequest) (any, error) {
@@ -43,7 +43,7 @@ func mapBoundsTool() server.ServerTool {
 			"trigger_out_of_bounds past the edge is no opening. Each opening: at (the player's feet), about how wide, by walking or jumping, "+
 			"what happens then, the two nearest brushes and the prefab that holds each (map_find reads it: map, ids). zones_not_reached are "+
 			"zones no player gets to, unchecked. A model doesn't stop players: a door that is only a model is an opening. Teleporters, movers "+
-			"and mantles aren't followed: give a point there (from). For before handing a map over, or a player who dies for no reason."),
+			"and mantles aren't followed: give a point there (from). For before handing a map over, or a player who dies for no reason. "+mapBoundsLimits),
 		mcp.WithString("map", mcp.Required(), mcp.Description("A map's name (zm_castle) or a .map path, relative to map_source/ unless absolute.")),
 		mcp.WithString("from", mcp.Description("A point on a floor, x y z, to start from instead of the map's spawns: a map or prefab with none, a place players are teleported to.")),
 		mcp.WithString("tools_path", mcp.Description("BO3 mod-tools root (default $TA_TOOLS_PATH)."))),
@@ -62,7 +62,7 @@ func mapNavmeshTool() server.ServerTool {
 			"players walk most; gap is the narrowest, often a closed door or a clip there: look at what stands at gap_at. A window's boards, a "+
 			"teleporter or a script may join it in game. lost_spawns: zombie spawn points off the mesh, or on a piece no player walks. Each is a "+
 			"place to look at, not an error: a floor may be left out on purpose. Says nothing of how many zombies fit abreast. For zombies that "+
-			"stand still, PATHFIND_FAILURE lines in the log, or after compiling a map with new rooms."),
+			"stand still, PATHFIND_FAILURE lines in the log, or after compiling a map with new rooms. "+mapNavmeshLimits),
 		mcp.WithString("map", mcp.Required(), mcp.Description("A map's name (zm_castle) or a .map path, relative to map_source/ unless absolute.")),
 		mcp.WithString("tools_path", mcp.Description("BO3 mod-tools root (default $TA_TOOLS_PATH)."))),
 		Handler: jsonHandler(func(_ context.Context, r mcp.CallToolRequest) (any, error) {
