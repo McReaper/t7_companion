@@ -5,6 +5,7 @@ Contents:
 - [Read the plan before placing anything](#read-the-plan-before-placing-anything)
 - [Place each wall where the plan draws it, nothing overlapping](#place-each-wall-where-the-plan-draws-it-nothing-overlapping)
 - [A door is an opening with a lintel, wide enough for the zombies](#a-door-is-an-opening-with-a-lintel-wide-enough-for-the-zombies)
+- [Widen an existing door for zombies without changing its look](#widen-an-existing-door-for-zombies-without-changing-its-look)
 - [Cut doors by building around the hole, not with CSG Subtract](#cut-doors-by-building-around-the-hole-not-with-csg-subtract)
 
 ## Read the plan before placing anything
@@ -17,7 +18,18 @@ Each wall goes on the plan's line, its corners on the 8-unit grid; a slanted wal
 
 ## A door is an opening with a lintel, wide enough for the zombies
 
-Treyarch's doorways are an opening with a lintel and a trim (zm_giant's: the wall's two sides, the wall continuing above as a lintel, a 2-unit `weaponClip detail` trim round the opening; verified in the install). How wide is the plan's or the mapper's; what decides it is the AI: a zombie is 30 wide (`physRadius` 15) and zombies push each other, so a door one player wide jams a group, and two side by side is what keeps them flowing. When the door should look narrower to players than the AI's way through, narrow it with `nonColliding` jambs, each doubled by a brush with `clip_player` on **every** face: anything that narrows a door stops players only, never the AI. One caulk face makes such a clip solid to the AI, and the navmesh, which `radiant/configs/navmesh.json` builds through `clip_player`, stops there (verified on a real build, the navmesh read back).
+Treyarch's doorways are an opening with a lintel and a trim (zm_giant's: the wall's two sides, the wall continuing above as a lintel, a 2-unit `weaponClip detail` trim round the opening; verified in the install). How wide is the plan's or the mapper's; what decides it is the AI: a zombie is 30 wide (`physRadius` 15) and zombies push each other, so a door one player wide jams a group, and two side by side is what keeps them flowing (the widths measured in game, and the knots a wide door doesn't cure: **t7kb:zombies-ai**). When the door should look narrower to players than the AI's way through, narrow it with `nonColliding` jambs, each doubled by a brush with `clip_player` on **every** face: anything that narrows a door stops players only, never the AI. One caulk face makes such a clip solid to the AI, and the navmesh, which `radiant/configs/navmesh.json` builds through `clip_player`, stops there (verified on a real build, the navmesh read back).
+
+## Widen an existing door for zombies without changing its look
+
+A ported door 36 to 44 units wide jams a group, and its walls are models nobody wants to move. Only the AI's collision has to widen:
+
+1. Cut the clip brushes along a box 72 wide and 96 high through the passage, and give the pieces inside `clip_player` on every face (or a player clip with a surface, once `radiant/configs/navmesh.json` excludes it: **t7kb:zombies-ai**). Players still stop on the jambs; zombies walk through their edge.
+2. Where the box runs under a wall that has no floor, add a slab of floor.
+3. Where a side of the box opens on no floor, close it with a thin `clip_ai`, or zombies leave the map there.
+4. Full compile and link. No light bake: clips draw nothing.
+
+(Verified on a real build: 58 passages widened, none jammed after, with **t7kb:zombies-ai**'s `cant_move_cb` hook and a script that moved the zombies standing where no path starts.)
 
 ## Cut doors by building around the hole, not with CSG Subtract
 
