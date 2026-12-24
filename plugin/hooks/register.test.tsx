@@ -10,7 +10,7 @@ import { doneLine, runningLine, summaryOf } from './activity'
 import { buildText, finishedText, stageTimeText, toBuild } from './build'
 import { gdtEditCard, gdtFindCard, gdtGetCard, gdtRefsCard, gdtSchemaCard } from './gdt-cards'
 import { tipsFor } from './panel'
-import { isGameCommand } from './watch'
+import { isGameCommand, isStageStart } from './watch'
 import { APP_QUESTION, LOOK_CHOICES, LOOK_NOTE, TERMINAL_QUESTION } from './register'
 
 const MOD = 't7kb'
@@ -442,9 +442,15 @@ test('the watch starts with the first build, and its lines reach the agent idle 
     't7kb watch:\nbuild of zm_mymap failed at link after 3s: 2 errors\nthe map links with lighting baked before its last compile',
   ])
 
-  // mid-turn: a row the turn's next request carries, not a prompt
+  // a stage starting is for the person, whom the bar tells: no turn for it
+  child.write('zm_mymap: compile started\n')
+  await clock.advance(500)
+  expect(prompts).toHaveLength(1)
+
+  // mid-turn: a row the turn's next request carries, not a prompt, and a stage
+  // starting is left out of it
   await $.turn.start({ text: 'fix it', turnId: 'turn-1' })
-  child.write('the game crashed\n')
+  child.write('zm_mymap: light started (medium; 74 s last time)\nthe game crashed\n')
   await clock.advance(500)
   expect(rows).toEqual(['t7kb watch:\nthe game crashed'])
   expect(prompts).toHaveLength(1)
@@ -468,6 +474,27 @@ test('the watch starts with the first build, and its lines reach the agent idle 
   await clock.advance(500)
   expect(prompts.at(-1)).toBe('t7kb watch:\nbuild of zm_waited finished ok in 9s: link')
   child.close()
+})
+
+test("a stage's start is told apart from every other line of the watch", () => {
+  for (const line of [
+    'zm_mymap: gdt started',
+    'zm_mymap: compile started (onlyents; 12 s last time)',
+    'zm_mymap: light started (medium)',
+    'mymod: link started (fresh_xpak, english; 5 s last time)',
+    'zm_mymap: run started',
+  ]) {
+    expect(isStageStart(line)).toBe(true)
+  }
+  for (const line of [
+    'build of zm_mymap finished ok in 9s: gdt, link',
+    'zm_mymap loaded (console_mp.log line 912): no script error, no missing asset so far',
+    'script error: zm_mymap: link started, console_mp.log line 12',
+    'zm_mymap: link started again by hand',
+    'zm_mymap: bake started',
+  ]) {
+    expect(isStageStart(line)).toBe(false)
+  }
 })
 
 // A session that watches, with the plugin's store, which every session shares:
