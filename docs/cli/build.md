@@ -59,7 +59,7 @@ After a script-only change, `--stages link` is enough. A full compile and light 
 
 ## `t7kb game log [map-or-mod]`
 
-What the game printed while it ran, from its `console_mp.log`: for when something goes wrong in game. It finds the current log (the newest of the game root's and each mod's), and sorts its last launch into script errors with their call stacks, the map's own problems (assets its zone lists that the game didn't find, other Error lines) and a count of the stock lookups every load fails, each with its line number in the file. It also names the other logs beside it, `crashes.log` among them.
+What the game printed while it ran, from its `console_mp.log`: for when something goes wrong in game. It finds the current log (the newest of the game root's and each mod's), and sorts its last launch into script errors with their call stacks, the map's own problems (assets its zone lists that the game didn't find, other Error lines) and a count of the stock lookups every load fails, each with its line number in the file. It also names the other logs beside it, `crashes.log` among them. When the running game started after the log's last write, it says so instead: that log is an earlier launch's.
 
 ```
 t7kb game log zm_leviathan

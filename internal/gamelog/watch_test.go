@@ -16,8 +16,9 @@ type fakeGame struct {
 	exits   map[int]uint32
 }
 
-func (g *fakeGame) Running() []int           { return g.running }
-func (g *fakeGame) Dialogs(pid int) []string { return g.dialogs[pid] }
+func (g *fakeGame) Running() []int                { return g.running }
+func (g *fakeGame) Dialogs(pid int) []string      { return g.dialogs[pid] }
+func (g *fakeGame) Started(int) (time.Time, bool) { return time.Time{}, false }
 func (g *fakeGame) Exit(pid int) (uint32, bool) {
 	code, ok := g.exits[pid]
 	return code, ok

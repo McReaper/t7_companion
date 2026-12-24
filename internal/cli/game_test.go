@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -19,6 +21,7 @@ import (
 func gameFixture(t *testing.T) string {
 	t.Helper()
 	game := t.TempDir()
+	onProcs(t, fakeProcs{}) // not this machine's game
 	t.Setenv("TA_GAME_PATH", game)
 	t.Setenv("TA_TOOLS_PATH", "")
 	write := func(rel, body string, ago time.Duration) {
@@ -175,13 +178,20 @@ func TestGameLogToolAndCommand(t *testing.T) {
 }
 
 // fakeProcs are the game's processes for game_log and the watcher.
-type fakeProcs struct{ dialogs []string }
+type fakeProcs struct {
+	dialogs []string
+	started map[int]time.Time // by pid, zero when it can't be read
+}
 
 func (f fakeProcs) Running() []int {
-	if f.dialogs == nil {
-		return nil
+	if f.dialogs != nil {
+		return []int{7}
 	}
-	return []int{7}
+	return slices.Sorted(maps.Keys(f.started))
+}
+func (f fakeProcs) Started(pid int) (time.Time, bool) {
+	at := f.started[pid]
+	return at, !at.IsZero()
 }
 func (f fakeProcs) Dialogs(int) []string    { return f.dialogs }
 func (f fakeProcs) Exit(int) (uint32, bool) { return 0, true }
@@ -208,6 +218,49 @@ func TestGameLogReadsOnlyWhatIsNewAndTheDialogsOpen(t *testing.T) {
 	}
 	if out, _ := gameLog(gameLogArgs{Path: filepath.Join(os.Getenv("TA_GAME_PATH"), "crashes.log")}); out.Dialogs != nil {
 		t.Errorf("a log read by path is no running game's: %q", out.Dialogs)
+	}
+}
+
+// Until the game writes its log, the newest one is an earlier launch's.
+func TestGameLogSaysALogOlderThanTheRunningGame(t *testing.T) {
+	root := gameFixture(t)
+	wrote := time.Now().Add(-time.Hour).Truncate(time.Second)
+	if err := os.Chtimes(filepath.Join(root, gamelog.LogName), wrote, wrote); err != nil {
+		t.Fatal(err)
+	}
+	before, after := wrote.Add(-time.Minute), wrote.Add(time.Minute)
+	for _, c := range []struct {
+		name    string
+		started map[int]time.Time
+		stale   bool
+	}{
+		{"started after its last write", map[int]time.Time{7: after}, true},
+		{"started before it", map[int]time.Time{7: before}, false},
+		{"started as it was written", map[int]time.Time{7: wrote}, false},
+		{"one of two wrote it", map[int]time.Time{7: before, 8: after}, false},
+		{"both started after", map[int]time.Time{7: after, 8: after}, true},
+		{"its start can't be read", map[int]time.Time{7: {}}, false},
+		{"no game runs", nil, false},
+	} {
+		onProcs(t, fakeProcs{started: c.started})
+		out, err := gameLog(gameLogArgs{Name: "zm_test", Tail: 3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (out.Stale != "") != c.stale || (out.Loaded == 0) != c.stale || (out.Tail == nil) != c.stale || (out.Lines == "") != c.stale {
+			t.Errorf("%s: %+v", c.name, out)
+		}
+		if out.Path == "" || out.Opened == "" || len(out.Others) == 0 {
+			t.Errorf("%s: it still names the log and the others: %+v", c.name, out)
+		}
+	}
+	onProcs(t, fakeProcs{started: map[int]time.Time{7: after}})
+	out, _ := gameLog(gameLogArgs{Name: "zm_test"})
+	if want := "BlackOps3.exe (pid 7) started at " + after.Format(time.DateTime) + ", after this log's last write"; !strings.HasPrefix(out.Stale, want) {
+		t.Errorf("stale %q, want it to start with %q", out.Stale, want)
+	}
+	if out, err := gameLog(gameLogArgs{Path: filepath.Join(root, gamelog.LogName)}); err != nil || out.Stale != "" || out.Lines == "" {
+		t.Errorf("the log asked for by path is read: %+v %v", out, err)
 	}
 }
 
