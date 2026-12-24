@@ -48,6 +48,17 @@ Run through `t7kb:map_command` on a placed brush or patch (verified in a test Ra
 
 `Selection/CSG/CSG Hollow` turns a box into six walls inside the box's bounds, as thick as the grid: 8 at grid 8, 16 at grid 16 (verified in a test Radiant). Set the grid (`Grid/Grid Sizes/Grid 16`) before and put it back after — it is the mapper's grid too. Hollow acts on the selection only, so it is safe beside volumes; its walls share one material, the box's.
 
+## A prefab rewritten on disk shows after a reload
+
+Radiant keeps a prefab as it read it: a `.map` prefab that a script rewrites still shows its old content, and placing the `misc_prefab` again doesn't help. `t7kb:radiant_open` with `reload` loads the open map again, once its changes are saved (seen on real sessions).
+
+| Changed on disk | Radiant shows it |
+| --- | --- |
+| an image, a material's values, a `fog` asset | by itself, a few seconds after `gdtdb /update` |
+| an `.xmodel_bin` | by itself; a script that writes it tries again when Radiant holds the file |
+| a material's **type** | after a reload |
+| a prefab's `.map` | after a reload |
+
 ## A dialog in Radiant stops the tools
 
 A modal dialog open in Radiant blocks every edit until it closes: ask the mapper to close it. A menu entry that opens a dialog (most of those ending in `...`) waits on the mapper, so use the ones that act at once. A minimised Radiant draws nothing, so views need its window restored.

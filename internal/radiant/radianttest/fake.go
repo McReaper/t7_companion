@@ -251,7 +251,8 @@ func state(f *Fake, _ string, _ []byte) Reply {
 }
 
 // reload opens the map without a prompt, as the plugin does: the path must
-// exist, and the new map shows after LoadAfter.
+// exist, and the new map shows after LoadAfter, a dialog saying it loads
+// until then.
 func reload(f *Fake, args string, _ []byte) Reply {
 	path := strings.TrimSpace(args)
 	switch {
@@ -263,10 +264,11 @@ func reload(f *Fake, args string, _ []byte) Reply {
 	if _, err := os.Stat(path); err != nil {
 		return Err("not-found", path)
 	}
-	open := func() { f.Map, f.Modified, f.Selection = path, false, nil }
+	open := func() { f.Map, f.Modified, f.Selection, f.Dialog = path, false, nil, "" }
 	if f.LoadAfter == 0 {
 		open()
 	} else {
+		f.Dialog = "a map is loading"
 		time.AfterFunc(f.LoadAfter, func() { f.Update(func(*Fake) { open() }) })
 	}
 	return OK("", nil)

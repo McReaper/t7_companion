@@ -32,7 +32,7 @@ type radiantOpenOut struct {
 }
 
 // radiantOpen makes a Radiant show the map (internal/radiant has the rules).
-func radiantOpen(ctx context.Context, toolsPath, mapArg string, pid int, discard bool) (*radiantOpenOut, error) {
+func radiantOpen(ctx context.Context, toolsPath, mapArg string, pid int, reload, discard bool) (*radiantOpenOut, error) {
 	root := toolsRoot(toolsPath)
 	if root == "" {
 		return nil, fmt.Errorf("no mod-tools path: pass tools_path / --tools-path or set TA_TOOLS_PATH")
@@ -43,7 +43,7 @@ func radiantOpen(ctx context.Context, toolsPath, mapArg string, pid int, discard
 	}
 	ctx, cancel := context.WithTimeout(ctx, openTimeout)
 	defer cancel()
-	o, err := radiant.Open(ctx, radiantMachine, radiant.OpenOptions{Root: root, Map: mapPath, PID: pid, Discard: discard, Bridge: bridgeDir(),
+	o, err := radiant.Open(ctx, radiantMachine, radiant.OpenOptions{Root: root, Map: mapPath, PID: pid, Reload: reload, Discard: discard, Bridge: bridgeDir(),
 		Busy: func() error { return baking(root) }})
 	if err != nil {
 		return nil, err

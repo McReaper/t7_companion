@@ -85,6 +85,11 @@ func TestMapCommandListsAMenu(t *testing.T) {
 	if err != nil || out.Menu != "Selection/CSG" || !slices.Equal(out.Entries, []string{"CSG Hollow", "CSG Merge (disabled)", "More >"}) || out.Command != "" {
 		t.Errorf("menu = %+v, %v", out, err)
 	}
+	recent := "File/Recent Files"
+	f.Menus[recent] = "1 d:/bo3/map_source/zm/zm_a.map\t1\t0\n"
+	if out, err := mapCommand(context.Background(), "", nil, &recent, 0); err != nil || !slices.Equal(out.Entries, []string{"1 d:/bo3/map_source/zm/zm_a.map (can't be run: a / in its label)"}) {
+		t.Errorf("a label with a slash = %+v, %v", out, err)
+	}
 	if out, err := mapCommand(context.Background(), "", nil, &bar, 0); err != nil || !slices.Equal(out.Entries, []string{"File >", "Selection >"}) {
 		t.Errorf("the menu bar = %+v, %v", out, err)
 	}

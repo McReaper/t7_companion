@@ -110,6 +110,37 @@ func TestOpenReloadsTheOnlyRadiant(t *testing.T) {
 	}
 }
 
+// Radiant keeps a prefab as it read it: only a load of the map shows what a
+// script wrote since.
+func TestOpenReloadsTheMapAlreadyOpenWhenAsked(t *testing.T) {
+	root, a, b := install(t)
+	other, has := radianttest.New(11, b), radianttest.New(12, a)
+	has.LoadAfter, has.Modified = 20*time.Millisecond, true
+	m := radianttest.NewMachine(other, has)
+	if _, err := open(t, m, radiant.OpenOptions{Root: root, Map: a, Reload: true}); err == nil || !strings.Contains(err.Error(), "unsaved changes") {
+		t.Errorf("over unsaved changes: err = %v", err)
+	}
+	busy := func() error { return errors.New("a light bake runs") }
+	if _, err := open(t, m, radiant.OpenOptions{Root: root, Map: a, Reload: true, Discard: true, Busy: busy}); err == nil || err.Error() != "a light bake runs" {
+		t.Errorf("while a bake runs: err = %v", err)
+	}
+	if r := reloads(has); len(r) != 0 {
+		t.Fatalf("refused, yet reloaded: %q", r)
+	}
+	got, err := open(t, m, radiant.OpenOptions{Root: root, Map: a, Reload: true, Discard: true})
+	if err != nil || got != (radiant.Opened{PID: 12, Map: a, How: radiant.Reloaded, Plugin: "1.2.0"}) {
+		t.Errorf("open = %+v, %v", got, err)
+	}
+	has.Update(func(f *radianttest.Fake) {
+		if f.Modified || f.Dialog != "" {
+			t.Errorf("answered before the load ended: %q, modified %v", f.Dialog, f.Modified)
+		}
+	})
+	if r := append(reloads(other), reloads(has)...); !slices.Equal(r, []string{"reload " + a}) {
+		t.Errorf("reloads = %q, want the one of the Radiant that has it", r)
+	}
+}
+
 // While a bake runs, no Radiant is started, and no map loaded in one that
 // runs, with the bridge or without; one that has the map open is only named.
 func TestOpenWaitsForABake(t *testing.T) {
