@@ -45,7 +45,7 @@ cod2map reads them on the map's worldspawn, and no Radiant definition lists them
 
 Treyarch sets the first two, 48 and 7, on mp_combine and mp_sector. The compile's log confirms those two (`UMBRA smallest_occluder=… small_hole=…`), not the third.
 
-**`umbraBackfaceLimit` is the limit a room that goes grey from one spot has passed.** On a map made of ported models, `"umbraBackfaceLimit" "100"` may cure every such spot at once, where the search below finds them model by model: Unity's setting of the same purpose, *Backface Threshold*, removes nothing at 100. Nobody has tried it in a BO3 game yet, so offer it to the mapper as a test, one full compile and a link, and look at the spot again. It does nothing for a shell whose door is taken for a wall.
+**`umbraBackfaceLimit` is the limit a room that goes grey from one spot has passed.** `"umbraBackfaceLimit" "100"` cures every such spot at once, where the search below finds them model by model: inside a shell of outward-facing patches, three walls gone at 50 are back at 100, seen from the same place (verified in game; what it costs a large map in frame rate isn't measured, so compare there). `t7kb:map_edit` doesn't touch the worldspawn: the mapper adds the key in Radiant, then a full compile and a link. It does nothing for a shell whose door is taken for a wall.
 
 ## Find the model at fault
 
