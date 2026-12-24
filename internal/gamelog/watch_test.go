@@ -1,6 +1,7 @@
 package gamelog
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -61,16 +62,20 @@ func (wt *watching) write(rel, body string) {
 	setTime(wt.t, p, time.Now().Add(time.Second))
 }
 
+// appendTo adds to a log, its time after the watch began too: a file's time can
+// be a few milliseconds behind the clock.
 func (wt *watching) appendTo(rel, body string) {
 	wt.t.Helper()
-	f, err := os.OpenFile(filepath.Join(wt.root, rel), os.O_APPEND|os.O_WRONLY, 0o644)
+	p := filepath.Join(wt.root, rel)
+	f, err := os.OpenFile(p, os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		wt.t.Fatal(err)
 	}
-	defer f.Close()
-	if _, err := f.WriteString(body); err != nil {
+	_, err = f.WriteString(body)
+	if err := errors.Join(err, f.Close()); err != nil {
 		wt.t.Fatal(err)
 	}
+	setTime(wt.t, p, time.Now().Add(time.Second))
 }
 
 const sre = "******* script error *******\nError: cannot cast undefined to bool\n******* Call stack *******\n" +
@@ -101,24 +106,92 @@ func TestWatchSaysWhatALogGainsFromThenOn(t *testing.T) {
 	}
 }
 
+// begin is how the log says a map's load begins, over the name of the map; rule
+// is the line that ends it (as real logs have them, with and without the
+// `ModLoad done: <map>` some launches add after it).
+const (
+	begin = "Loading fastfile 'zm_test'\n------- Game Initialization -------\ngamename: Call of Duty\n"
+	rule  = "-----------------------------------\n"
+)
+
 func TestWatchSaysTheMapsOwnProblemsOnceItLoaded(t *testing.T) {
 	wt := watch(t)
 	wt.tick()
-	wt.write(LogName, "logfile opened on Tue Oct 20 01:52:15 2026\n------- Game Initialization -------\n"+
-		"Error: Could not find xmodel \"P7_My_Crate\".\nError: Could not find fx \"fx/stock\".\nModLoad done: zm_test\n")
-	want := "zm_test loaded (console_mp.log line 5), but the game didn't find 1 asset(s) its zone lists: P7_My_Crate; game_log zm_test has the lines"
-	if said := wt.tick(); len(said) != 1 || said[0] != want {
-		t.Errorf("load:\n%q\nwant %q", said, want)
+	line := 1
+	wt.write(LogName, "logfile opened on Tue Oct 20 01:52:15 2026\n")
+	for _, c := range []struct{ name, log, want string }{
+		{"a zoned asset missing", begin + "Error: Could not find xmodel \"P7_My_Crate\".\nError: Could not find fx \"fx/stock\".\n" + rule + "ModLoad done: zm_test\n",
+			"zm_test loaded (console_mp.log line 7), but the game didn't find 1 asset(s) its zone lists: P7_My_Crate; game_log zm_test has the lines"},
+		{"a /devmap reload, its own load", begin + "ERROR: the sun is missing\n" + rule,
+			"zm_test loaded (console_mp.log line 13) after 1 Error line(s) of no known kind; game_log zm_test has them"},
+		{"a clean load, stock noise and all", begin + "Error: Could not find fx \"fx/stock\".\n" + rule,
+			"zm_test loaded (console_mp.log line 18): no script error, no missing asset so far"},
+		{"a rule outside a load", rule, ""},
+		{"a script error, said as it comes, and counted", begin + sre + rule, "zm_test loaded (console_mp.log line 28) after 1 script error(s)"},
+		{"the same again, its block left open", begin + strings.TrimSuffix(sre, "Error: ************************************\n") + rule,
+			"zm_test loaded (console_mp.log line 36) after 1 script error(s)"},
+		{"the next load counts its own", begin + rule, "zm_test loaded (console_mp.log line 40): no script error, no missing asset so far"},
+	} {
+		wt.appendTo(LogName, c.log)
+		line += strings.Count(c.log, "\n")
+		said := strings.Join(wt.tick(), "\n")
+		if c.want == "" && said != "" || !strings.HasSuffix(said, c.want) || strings.Count(said, " loaded (") > 1 {
+			t.Errorf("%s, up to line %d:\n%q\nwant %q", c.name, line, said, c.want)
+		}
 	}
-	// the user reloads it with /devmap: the same launch, a new load
-	wt.appendTo(LogName, "------- Game Initialization -------\nERROR: the sun is missing\nModLoad done: zm_test\n")
-	want = "zm_test loaded (console_mp.log line 8) after 1 Error line(s) of no known kind; game_log zm_test has them"
+}
+
+// The client looks some assets up seconds after the load.
+func TestWatchSaysAZonedAssetMissingAfterTheLoad(t *testing.T) {
+	wt := watch(t)
+	wt.tick()
+	wt.write(LogName, "logfile opened on Tue Oct 20 01:52:15 2026\n"+begin+rule)
+	wt.tick()
+	wt.appendTo(LogName, "Error: Could not find fx \"fx/stock\".\nError: Could not find xmodel \"p7_my_crate\".\nError: Could not find xmodel \"p7_my_crate\".\n")
+	want := "zm_test: the game didn't find p7_my_crate, which its zone lists, console_mp.log line 7"
 	if said := wt.tick(); len(said) != 1 || said[0] != want {
-		t.Errorf("a /devmap reload, its own load:\n%q\nwant %q", said, want)
+		t.Errorf("%q, want once %q", said, want)
 	}
-	wt.appendTo(LogName, "------- Game Initialization -------\nModLoad done: zm_test\n")
-	if said := wt.tick(); said != nil {
-		t.Errorf("a clean load says nothing: %q", said)
+}
+
+func TestWatchSaysAModsLoadWithItsOwnZones(t *testing.T) {
+	wt := watch(t)
+	writeFile(t, filepath.Join(wt.root, "mods", "my_mod", "zone_source", "zm_mod.zone"), "xmodel,p7_modded\n")
+	wt.tick()
+	wt.write("mods/my_mod/console_mp.log", "logfile opened on Tue Oct 20 01:52:15 2026\n"+begin+"Error: Could not find xmodel \"p7_modded\".\n"+rule)
+	want := "zm_test loaded (mods/my_mod/console_mp.log line 6), but the game didn't find 1 asset(s) its zone lists: p7_modded; game_log my_mod has the lines"
+	if said := wt.tick(); len(said) != 1 || said[0] != want {
+		t.Errorf("%q\nwant %q", said, want)
+	}
+	wt.write(LogName, "logfile opened on Tue Oct 20 01:52:16 2026\n------- Game Initialization -------\nERROR: x\n"+rule)
+	want = "the map loaded (console_mp.log line 4) after 1 Error line(s) of no known kind; game_log has them"
+	if said := wt.tick(); len(said) != 1 || said[0] != want {
+		t.Errorf("a map no line names: %q\nwant %q", said, want)
+	}
+}
+
+func TestWatchLeavesTheMenuOutAndNamesTheMap(t *testing.T) {
+	wt := watch(t)
+	wt.tick()
+	init := "------- Game Initialization -------\n"
+	wt.write(LogName, "logfile opened on Tue Oct 20 01:52:15 2026\nLoading fastfile 'core_frontend'\n"+init+rule+
+		"Loading fastfile 'fr_zm_test'\nLoading fastfile 'zm_test'\nLoading fastfile 'zm_levelcommon'\nLoading fastfile 'zm_patch'\n"+init+rule)
+	want := "zm_test loaded (console_mp.log line 10): no script error, no missing asset so far"
+	if said := wt.tick(); len(said) != 1 || said[0] != want {
+		t.Errorf("the menu isn't said, the map is: %q\nwant %q", said, want)
+	}
+}
+
+func TestWatchDoesNotCountCleanLoadsTowardsItsCap(t *testing.T) {
+	wt := watch(t)
+	wt.tick()
+	wt.write(LogName, "logfile opened on Tue Oct 20 01:52:15 2026\n"+strings.Repeat(begin+rule, maxEvents+5))
+	if said := wt.tick(); len(said) != maxEvents+5 {
+		t.Errorf("%d loads said, want %d", len(said), maxEvents+5)
+	}
+	wt.appendTo(LogName, sre)
+	if said := wt.tick(); len(said) != 1 || !strings.HasPrefix(said[0], "script error: ") {
+		t.Errorf("the script error after them: %q", said)
 	}
 }
 
