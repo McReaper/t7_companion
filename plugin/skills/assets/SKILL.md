@@ -59,9 +59,7 @@ Scene/cinematic, vehicle, killstreak and collectible data lives in **script bund
 A GDT is plain text, so entries can be written directly (and versioned). **Copy an existing entry of the same asset type and substitute** — an xmodel entry carries ~70 fields and a `zbarrier` ~140, and hand-listing invites a missing-field failure. But a copied entry drags the donor's asset paths along, and the errors point at the *donor* (verified porting a BO2 vehicle):
 
 - **Backslashes in `filename` must be doubled.** `"filename" "folder\\model\\model_lod0.xmodel_bin"` — single backslashes are eaten as escape sequences and the linker reports the path with separators gone (`folderModelmodel_lod0...`).
-- **Scrub the donor's LOD fields.** `mediumLod` / `lowLod` / `lowestLod` still point at the *donor's* meshes, so your model links with another model's lower LODs. Symptom: `Part 'tag_animate' in lower lod '<donor>' doesn't have the same name as part 'tag_body' in higher lod '<yours>'`. Blank every LOD path you don't actually supply.
-- **`BulletCollisionLOD` must name a LOD you have.** Inherited `Low` on a LOD0-only model gives `Lod 'Low' does not exist in model '<name>', but it is set as the bullet collision`. Same for `ShadowLOD`.
-- **Animated props often fail the LOD bounds check.** `XModel '<name>' failed. Bounding box of all LODs 2.17 times base mesh` on ripped `*_anim_*` props — their exported bounds don't match what the linker expects. Substituting an already-ported equivalent unblocks the build while you sort the source model out.
+- **Scrub the donor's LOD fields**: the LOD files (`mediumLod`, `lowLod`…), which name the donor's meshes, the automatic LODs (`autogen*Lod*`), which can close an arch or a doorway in game while Radiant looks fine, and a `BulletCollisionLOD` or `ShadowLOD` that names a LOD your model doesn't have. The link errors each gives, and where a bullet collision mesh goes: **`references/lods-and-bullet-collision.md`**.
 
 ## `export2bin` resolves its argument against its own working directory
 
@@ -108,7 +106,7 @@ Evidence, the slot names around them (`cosinePowerMap`, `occMap`), and how to ch
 
 ## A failed link isn't always a failed link
 
-A `^3Found N bad bulletmeshes` warning makes the linker exit non-zero on a good build (**t7kb:compiling** owns the verdict). Asset-side: `zone_source/all/assetinfo/<map>_bulletreport.csv` names the offending models with their triangle counts and average face area (a ripped vehicle at 25k collision tris trips it) — worth a proper collmap, not a build blocker.
+A `^3Found N bad bulletmeshes` warning makes the linker exit non-zero on a good build (**t7kb:compiling** owns the verdict). Asset-side: `zone_source/all/assetinfo/<map>_bulletreport.csv` names the offending models with their triangle counts and average face area (a ripped vehicle at 25k collision tris trips it) — worth a simpler bullet mesh (`references/lods-and-bullet-collision.md`), not a build blocker.
 
 ## Common pitfalls
 

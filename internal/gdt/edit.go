@@ -362,6 +362,7 @@ func (w *Workspace) newAsset(f *File, req EditRequest) (a *Asset, out []Issue, n
 				}
 			}
 		}
+		out = append(out, autogenIssue(a, req)...)
 	case req.Parent != "":
 		// gdtdb only resolves a parent inside the same GDT
 		if f.Find(req.Parent) == nil {

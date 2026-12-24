@@ -1,4 +1,5 @@
-// Package xmodelbin reads the material names an xmodel's LOD file uses. The
+// Package xmodelbin reads the material names an xmodel's LOD file uses, and how
+// many triangles it has. The
 // linker takes a model's materials from that file, not from its GDT: APE copies
 // them into the xmodel's "materials" field, but that field is empty for most
 // models and can be stale, so the file is the only reliable source.
@@ -7,8 +8,9 @@
 //   - .xmodel_bin: LZ4-compressed (internal/format/lz4). Decompressed, it is a
 //     stream of tokens aligned to 4 bytes, each starting with a 16-bit id: NUMMATERIALS (0xA1B2, then the count) and, for
 //     each material, MATERIAL (0xA700, then its index and its NUL-terminated
-//     name, padded to 4 bytes).
-//   - .xmodel_export, the text form: MATERIAL <index> "<name>" … lines. Some
+//     name, padded to 4 bytes). NUMFACES is the word 0xBE92, then the count.
+//   - .xmodel_export, the text form: MATERIAL <index> "<name>" … lines, and
+//     NUMFACES <count>. Some
 //     tools write it LZ4-compressed under the .xmodel_bin name; both are handled.
 package xmodelbin
 
@@ -27,6 +29,8 @@ import (
 const (
 	tokNumMaterials = 0xA1B2
 	tokMaterial     = 0xA700
+	tokNumFaces     = 0xBE92
+	tokVert32       = 0xB097 // a vertex of a mesh of 65,536 or more, its index in the next word
 )
 
 // Materials returns the names of a model file's materials, in index order.
@@ -39,6 +43,31 @@ func Materials(b []byte) ([]string, error) {
 		return textMaterials(b)
 	}
 	return tokenMaterials(b)
+}
+
+// Faces returns how many triangles a model file has.
+func Faces(b []byte) (int, error) {
+	b, err := lz4.Unpack(b)
+	if err != nil {
+		return 0, fmt.Errorf("xmodel_bin: %w", err)
+	}
+	if isText(b) {
+		if m := facesLine.FindSubmatch(b); m != nil {
+			return strconv.Atoi(string(m[1]))
+		}
+		return 0, errors.New("xmodel_export: no NUMFACES")
+	}
+	// the word stands alone, where a float that ends in the same 16 bits
+	// doesn't, and isn't the index of a vertex
+	var before uint32
+	for i := 0; i+8 <= len(b); i += 4 {
+		w, prev := binary.LittleEndian.Uint32(b[i:]), before
+		before = w
+		if w == tokNumFaces && prev != tokVert32 {
+			return int(binary.LittleEndian.Uint32(b[i+4:])), nil
+		}
+	}
+	return 0, errors.New("xmodel_bin: no NUMFACES")
 }
 
 // tokenMaterials reads the binary token stream. The material section is at the
@@ -97,6 +126,8 @@ func cString(d []byte, i int) (string, int, bool) {
 	}
 	return string(s), (i + end + 1 + 3) &^ 3, true
 }
+
+var facesLine = regexp.MustCompile(`(?m)^\s*NUMFACES\s+(\d+)`)
 
 var materialLine = regexp.MustCompile(`^MATERIAL\s+(\d+)\s+"([^"]*)"`)
 
