@@ -64,8 +64,8 @@ func gdtEditTool(tp mcp.ToolOption) server.ServerTool {
 			"agreement, texture fields the techset doesn't read, image semantic mismatches, missing source files, a second asset of the same type and name. "+
 			"One asset via asset/type/parent/copy_from/image/set/unset, or several at once via assets (applied in order, so a "+
 			"later item can derive from or reference an earlier one; written all-or-nothing). image creates an image asset from "+
-			"a texture, with the semantic taken from the techset slot it fills and the other settings from a stock image of that "+
-			"semantic. DRY RUN BY DEFAULT — returns the changes and issues; pass write=true to save (atomic, with a .bak, other "+
+			"a texture, with the semantic taken from the techset slot it fills and the other settings from stock images of that "+
+			"semantic, except that a texture whose alpha varies keeps it. DRY RUN BY DEFAULT — returns the changes and issues; pass write=true to save (atomic, with a .bak, other "+
 			"assets left byte-identical; refused if the file changed on disk meanwhile). Only GDTs under gdtdb's directories. Refuses stock Treyarch GDTs: copy_from the stock asset into your own GDT instead — parent only works within one GDT."),
 		mcp.WithString("file", mcp.Required(), mcp.Description("GDT path relative to the root, e.g. \"source_data/my_map.gdt\" (created if missing).")),
 		mcp.WithString("asset", mcp.Description("Asset name (single-asset form).")),

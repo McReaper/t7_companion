@@ -134,11 +134,11 @@ func TestImageDonorIgnoresMinorityKeys(t *testing.T) {
 	}
 	b.WriteString("}\r\n")
 	put(t, w, "source_data/imgs.gdt", []byte(b.String()))
-	fields, n, err := w.imageDonor("normalMap")
-	if err != nil || n != 3 {
-		t.Fatalf("donor: %d %v", n, err)
+	d, err := w.imageDonor("normalMap")
+	if err != nil || d.n != 3 {
+		t.Fatalf("donor: %d %v", d.n, err)
 	}
-	for _, f := range fields {
+	for _, f := range d.fields {
 		if f.Key == "quirk" {
 			t.Fatal("a key on 1 of 3 images must not reach a new image")
 		}

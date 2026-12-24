@@ -338,7 +338,7 @@ func (w *Workspace) newAsset(f *File, req EditRequest) (a *Asset, out []Issue, n
 	a = &Asset{Name: req.Asset}
 	switch {
 	case req.Image != nil:
-		fields, issues, n, err := w.imageFields(req.Image)
+		fields, issues, n, err := w.imageFields(req.Image, req.Set["compressionMethod"])
 		if err != nil {
 			return nil, nil, "", err
 		}

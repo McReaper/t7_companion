@@ -9,8 +9,9 @@ require (
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
 	github.com/spf13/cobra v1.10.2
 	github.com/tiktoken-go/tokenizer v0.7.0
+	golang.org/x/image v0.36.0
 	golang.org/x/sys v0.44.0
-	golang.org/x/text v0.33.0
+	golang.org/x/text v0.34.0
 	modernc.org/sqlite v1.53.0
 )
 

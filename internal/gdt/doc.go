@@ -89,7 +89,8 @@
 // order in memory so later items see earlier ones, written once and only if no
 // item has an error), and can create an image from a texture: the semantic from
 // the techset slot it fills, every other field the most common value across
-// stock images of that semantic. After a write, gdtdb /update (the build's
+// stock images of that semantic, except that a texture whose alpha varies
+// (texture.go) never gets the compression that drops it. After a write, gdtdb /update (the build's
 // default) indexes the change; build's gdt_rebuild runs /rebuild for the "every
 // asset missing" recovery.
 //
