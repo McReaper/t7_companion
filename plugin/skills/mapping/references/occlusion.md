@@ -5,6 +5,7 @@ Contents:
 - [Umbra draws from a map of voxels, not from your walls](#umbra-draws-from-a-map-of-voxels-not-from-your-walls)
 - [The three ways a model fools it](#the-three-ways-a-model-fools-it)
 - [What must never be an occluder](#what-must-never-be-an-occluder)
+- [Umbra's limits are four keys of the worldspawn](#umbras-limits-are-four-keys-of-the-worldspawn)
 - [Find the model at fault](#find-the-model-at-fault)
 
 ## Umbra draws from a map of voxels, not from your walls
@@ -30,6 +31,21 @@ So one rule covers all three: **when a model becomes a target, so must whatever 
 - a room shell made of a single model.
 
 A room ported from another engine is often one closed mesh: make it a target when you place it.
+
+## Umbra's limits are four keys of the worldspawn
+
+cod2map reads them on the map's worldspawn, and no Radiant definition lists them: add them by hand (names, defaults and meanings read in `bin/cod2map64.exe`).
+
+| Key | Without it | What it does |
+| --- | --- | --- |
+| `umbraSmallestOccluder` | 72 | a surface smaller than this hides nothing |
+| `umbraSmallestHole` | 4 | a gap smaller than this counts as solid |
+| `umbraBackfaceLimit` | 50 | the percentage of backfaces past which a spot counts as inside something solid |
+| `umbraObjectGroupCost` | 0 | groups surfaces: faster in game, less hidden |
+
+Treyarch sets the first two, 48 and 7, on mp_combine and mp_sector. The compile's log confirms those two (`UMBRA smallest_occluder=… small_hole=…`), not the third.
+
+**`umbraBackfaceLimit` is the limit a room that goes grey from one spot has passed.** On a map made of ported models, `"umbraBackfaceLimit" "100"` may cure every such spot at once, where the search below finds them model by model: Unity's setting of the same purpose, *Backface Threshold*, removes nothing at 100. Nobody has tried it in a BO3 game yet, so offer it to the mapper as a test, one full compile and a link, and look at the spot again. It does nothing for a shell whose door is taken for a wall.
 
 ## Find the model at fault
 
