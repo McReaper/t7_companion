@@ -14,7 +14,7 @@ A custom shader isn't written from scratch: it is **a stock technique with one s
 So, in a copied technique:
 
 - **Keep a stock source's `defines` as they are.** The cache holds only the combinations of a stock source and its defines that Treyarch compiled. With any other, the linker compiles the source from `share/raw/shaders_stable`, where stock sources aren't shipped, and fails like **t7kb:assets**' `failed to open source file` (inferred from the cache, not link-tested).
-- **Your own source can replace any stage, the vertex shader included** (`vs_main`): the linker compiles it like your pixel shader (a hand-written vertex shader linked; not yet seen in game). Its outputs must match what the pixel shader reads, or the link fails with `Pixel shader input '…' doesn't have a corresponding vertex shader output`.
+- **Your own source can replace any stage, the vertex shader included** (`vs_main`): the linker compiles it like your pixel shader (seen in game). Its outputs must match what the pixel shader reads, or the link fails with `Pixel shader input '…' doesn't have a corresponding vertex shader output`.
 - **Every edit of your source adds a file to `v7`** (`my_shader.hlsl_ps_main_<new hash>`). They are harmless, but when you remove a custom shader, delete its `my_shader.hlsl_*` files there too.
 - **A shader-only edit needs a relink, not a compile**: `t7kb:build` with `stages="link"`.
 
@@ -64,6 +64,21 @@ APE and Radiant preview the material with the `#if TOOLSGFX` branch, which keeps
 - **Glitch, dissolve**: a hash of `floor(uv * cells)` against a threshold.
 
 On an additive material (`emissive_add`'s `"add + depth"` state), what you output is added to what's behind it: black is invisible, and brighter adds more light.
+
+## A particle cloud's shader is in `oit`
+
+A pixel shader replaced in the `lit` technique of an `effect_cloud_*` material changes nothing in game: clouds are drawn by the technique `oit` (all seen in game). Replace it there too, under the `#else` of `#if TOOLSGFX == "1"`, keeping the stock blocks it inherits from:
+
+```
+ps = PixelShader()  : "ps_lit_blend_oit" { source = "my_ps.hlsl" }
+vs = VertexShader() : "vs_lit_oit"       { source = "my_vs.hlsl" }
+```
+
+- **The pixel shader writes to `gOit_Pixels` and `gOit_Nodes`**, not to a render target: start from the stock one, decompiled.
+- **The vertex shader places the grains**, from `particleCloudVertexBuffer`: `TEXCOORD15 >> 12` is the cloud's number, `TEXCOORD15 & 4095` the grain's. Start from the stock program whose outputs include `COLOR2`. The light is computed after the position, so a moved grain is lit where it ends up.
+- **A glowing grain shines in the dark**, because its glow is `hdrScale × max( luminance( COLOR0 ), relHDRExposure.x )`. For dust seen only in the light, output the light alone, above a threshold.
+
+How a cloud behaves, and how many grains a scene takes: **t7kb:fx-editing**.
 
 ## Removing a custom shader cleanly
 
