@@ -154,6 +154,8 @@ type CheckResult struct {
 //   - a target-type mismatch is an error only for image/material/xmodel/xanim
 //   - a missing file is an error only for xmodel LODs, xanim exports and image
 //     textures (FX/surface-FX/collision paths ship compiled)
+//   - a bullet mesh in a LOD slot is a warning under a tenth of the faces of the LOD
+//     before it (a few stock xmodels go lower, and link)
 //   - a texture slot the techset doesn't read is skipped, unless it names an image
 //     of the GDT that nothing else in it uses (lostImages)
 func (w *Workspace) Check(file, asset string) (*CheckResult, error) {
@@ -209,6 +211,7 @@ func (w *Workspace) checkAsset(f *File, a *Asset, lost map[string]bool) AssetRep
 		rep.Issues = append(rep.Issues, w.refIssues(r)...)
 	}
 	rep.Issues = append(rep.Issues, w.fileIssues(typ, fields)...)
+	rep.Issues = append(rep.Issues, w.bulletLODIssues(typ, fields)...)
 	return rep
 }
 

@@ -107,3 +107,24 @@ func FuzzMaterials(f *testing.F) {
 		_, _ = Materials(b) // must not panic on any input
 	})
 }
+
+func TestFaces(t *testing.T) {
+	triangles := binary.LittleEndian.AppendUint32(word(0xBE92, 0), 70000)
+	for name, c := range map[string]struct {
+		file []byte
+		want int
+	}{
+		"binary":           {bin(stream(word(0xC355, 0), str("x"), word(0xBE92, 0x413B), word(9, 0), triangles, word(0x562F, 0))), 70000}, // a float with its low half first
+		"vertex 48786":     {bin(stream(word(0xC355, 0), str("x"), word(0xB097, 0), word(0xBE92, 0), word(0x9383, 1), triangles)), 70000},
+		"text":             {[]byte("// made by a test\nMODEL\nVERSION 7\n\nNUMFACES 12\nTRI 0 0 0 0\n"), 12},
+		"count at the end": {bin(stream(word(0xC355, 0), str("x"), triangles)), 70000},
+		"no count":         {bin(stream(word(0xC355, 0), str("x"))), 0},
+		"cut at the count": {bin(word(0xBE92, 0)), 0},
+		"text, no count":   {[]byte("MODEL\nVERSION 7\n"), 0},
+		"not a model":      {[]byte("*LZ4*\x05"), 0},
+	} {
+		if got, err := Faces(c.file); got != c.want || (err == nil) != (c.want > 0) {
+			t.Errorf("%s: %d faces, %v, want %d", name, got, err, c.want)
+		}
+	}
+}

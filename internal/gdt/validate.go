@@ -77,6 +77,7 @@ func (w *Workspace) validate(local *File, typ string, fields []Field, keys []str
 		out = append(out, w.validateMaterial(local, val, only)...)
 	case "xmodel":
 		out = append(out, validateLODs(val, only)...)
+		out = append(out, namedLODIssues(val, only)...)
 	}
 	return out
 }

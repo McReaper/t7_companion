@@ -59,7 +59,7 @@ t7kb gdt edit --file source_data/zm_leviathan.gdt --asset my_sign --set surfaceT
 
 ## `t7kb gdt check <file.gdt>`
 
-Checks a whole GDT the way the linker would, before you build: field values, techset rules, an image of the GDT that no material reads (a gloss map on a `lit`), that each referenced asset exists with the right type, source files on disk, missing parents, names defined twice. It lists only the assets that have a problem, and exits with 1 when one of them is an error.
+Checks a whole GDT the way the linker would, before you build: field values, techset rules, an image of the GDT that no material reads (a gloss map on a `lit`), that each referenced asset exists with the right type, source files on disk, a bullet mesh sitting in a LOD slot, missing parents, names defined twice. It lists only the assets that have a problem, and exits with 1 when one of them is an error.
 
 ```
 t7kb gdt check source_data/zm_leviathan.gdt
