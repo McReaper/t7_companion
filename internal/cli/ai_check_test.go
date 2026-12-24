@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/McReaper/t7_companion/internal/gdt"
 )
 
 // aiRoot is an install with an aitype whose files fit together, and the map
@@ -18,7 +20,7 @@ func aiRoot(t *testing.T) string {
 	t.Setenv("LOCALAPPDATA", t.TempDir()) // the index cache
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("TA_TOOLS_PATH", "")
-	t.Cleanup(releaseWorkspaces)
+	t.Cleanup(gdt.Release)
 	asset := func(name, typ, fields string) string {
 		return "\t\"" + name + "\" ( \"" + typ + ".gdf\" )\n\t{\n" + regexp.MustCompile(`(\S+)=(\S*) ?`).ReplaceAllString(fields, "\t\t\"$1\" \"$2\"\n") + "\t}\n"
 	}

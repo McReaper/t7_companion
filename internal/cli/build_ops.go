@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/McReaper/t7_companion/internal/build"
+	"github.com/McReaper/t7_companion/internal/process"
 	"github.com/McReaper/t7_companion/internal/radiant"
 )
 
@@ -96,7 +97,7 @@ func spawnBuild(state string) (int, error) {
 		return 0, err
 	}
 	c := exec.Command(exe, "build", "--resume", state)
-	build.Detach(c)
+	process.Detach(c)
 	if err := c.Start(); err != nil {
 		return 0, err
 	}

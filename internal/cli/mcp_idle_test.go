@@ -12,6 +12,7 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 
 	"github.com/McReaper/t7_companion/internal/embed"
+	"github.com/McReaper/t7_companion/internal/gdt"
 )
 
 // T7KB_RELEASE_AFTER sets how long the server waits idle: a Go duration, or
@@ -159,7 +160,7 @@ func TestReleaseLoadedDropsWhatCallsLoaded(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	t.Cleanup(releaseWorkspaces)
+	t.Cleanup(gdt.Release)
 
 	search()
 	w1, err := workspace(root)

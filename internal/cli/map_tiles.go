@@ -2,9 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"path/filepath"
-	"strings"
-	"sync"
 
 	"github.com/McReaper/t7_companion/internal/install"
 	"github.com/McReaper/t7_companion/internal/level"
@@ -19,11 +16,6 @@ const texelsPerUnit = 16
 // before the tile they have it at most is its default.
 const minTileFaces = 10
 
-var (
-	tileUseMu sync.Mutex
-	tileUse   = map[string]map[string]level.TileUse{} // lower-cased root -> material -> its use
-)
-
 // mapTiles sizes a material's tile for map_edit, in the install the map is
 // in: the tile the install's maps have it at most, else its GDT's tiling at
 // texelsPerUnit. Nil when the map is in no install.
@@ -37,7 +29,7 @@ func tilesIn(root string) level.Tiles {
 		return nil
 	}
 	return func(m string) (level.Tile, error) {
-		if u, ok := tileUses(root)[m]; ok && u.Faces >= minTileFaces {
+		if u, ok := level.TileUses(root)[m]; ok && u.Faces >= minTileFaces {
 			return level.Tile{W: u.W, H: u.H, From: fmt.Sprintf("the install's maps, on %d of its %d faces", u.N, u.Faces)}, nil
 		}
 		w, err := workspace(root)
@@ -51,17 +43,4 @@ func tilesIn(root string) level.Tiles {
 		return level.Tile{W: float64(t.W) / texelsPerUnit, H: float64(t.H) / texelsPerUnit,
 			From: fmt.Sprintf("its GDT's %d×%d texels at %d a unit", t.W, t.H, texelsPerUnit)}, nil
 	}
-}
-
-// tileUses is the install's maps' use of each material, read once per root.
-func tileUses(root string) map[string]level.TileUse {
-	key := strings.ToLower(filepath.Clean(root))
-	tileUseMu.Lock()
-	defer tileUseMu.Unlock()
-	if u, ok := tileUse[key]; ok {
-		return u
-	}
-	u := level.ScanTiles(root)
-	tileUse[key] = u
-	return u
 }

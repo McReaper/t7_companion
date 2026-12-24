@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/McReaper/t7_companion/internal/process"
 )
 
 // The stage runners start real processes. This test binary stands in for each
@@ -206,11 +208,11 @@ func TestRunStage(t *testing.T) {
 }
 
 func TestRunGame(t *testing.T) {
-	oldStartup, oldPoll, oldWindows := gameStartup, gamePoll, gameWindows
-	t.Cleanup(func() { gameStartup, gamePoll, gameWindows = oldStartup, oldPoll, oldWindows })
+	oldStartup, oldPoll, oldDialogs := gameStartup, gamePoll, gameDialogs
+	t.Cleanup(func() { gameStartup, gamePoll, gameDialogs = oldStartup, oldPoll, oldDialogs })
 	gameStartup, gamePoll = time.Second, 20*time.Millisecond
 	var asked []int
-	gameWindows = func(pid int) []window { asked = append(asked, pid); return nil }
+	gameDialogs = func(pid int) []string { asked = append(asked, pid); return nil }
 
 	game := t.TempDir()
 	fakeTool(t, game, "BlackOps3.exe")
@@ -240,18 +242,18 @@ func TestRunGame(t *testing.T) {
 	t.Run("a dialog fails the stage at once, and says what it says", func(t *testing.T) {
 		t.Setenv("T7KB_FAKE_TOOL", "stay")
 		polls := 0
-		gameWindows = func(int) []window {
+		want := []string{`the game opened a dialog, "Erreur fatale": ERROR: Could not find zone 'fr_zm_test' [OK]`}
+		gameDialogs = func(int) []string {
 			if polls++; polls < 3 {
-				return []window{{Class: "CoDBlackOps", Title: "Call of Duty"}}
+				return nil
 			}
-			return []window{{Class: dialogClass, Title: "Erreur fatale", Controls: []control{{"Button", "OK"}, {"Static", "ERROR: Could not find zone 'fr_zm_test'\n"}}}}
+			return want
 		}
 		sr := runGame(t.Context(), game, nil)
-		want := []string{`the game opened a dialog, "Erreur fatale": ERROR: Could not find zone 'fr_zm_test' [OK]`}
 		if sr.OK || sr.Name != "run" || !slices.Equal(sr.Errors, want) || polls != 3 || sr.Seconds > 0.5 {
 			t.Errorf("%+v after %d looks", sr, polls)
 		}
-		gameWindows = func(int) []window { return nil }
+		gameDialogs = func(int) []string { return nil }
 		time.Sleep(3 * time.Second) // the fake game exits, so its directory can be removed
 	})
 
@@ -269,13 +271,13 @@ func TestRunGame(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		pid := 0
 		gameStartup = 10 * time.Second // the cancel ends it, not this
-		gameWindows = func(p int) []window { pid = p; cancel(); return nil }
+		gameDialogs = func(p int) []string { pid = p; cancel(); return nil }
 		sr := runGame(ctx, game, nil)
 		if sr.OK || !slices.Equal(sr.Errors, []string{cancelled}) || sr.Seconds > 5 {
 			t.Errorf("%+v", sr)
 		}
 		for range 100 {
-			if !alive(pid, time.Now()) {
+			if !process.Alive(pid, time.Now()) {
 				return
 			}
 			time.Sleep(20 * time.Millisecond)

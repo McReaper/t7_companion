@@ -12,12 +12,14 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/McReaper/t7_companion/internal/process"
 )
 
 // procRadiants lists the stand-in Radiants on Linux, where the build itself
 // lists none.
-func procRadiants() []process {
-	var out []process
+func procRadiants() []process.Process {
+	var out []process.Process
 	exes, _ := filepath.Glob("/proc/[0-9]*/exe")
 	for _, l := range exes {
 		exe, err := os.Readlink(l) // fails on a process that has ended
@@ -28,7 +30,7 @@ func procRadiants() []process {
 		_, rest, _ := strings.Cut(string(stat), ") ")
 		pid, _ := strconv.Atoi(filepath.Base(filepath.Dir(l)))
 		parent, _ := strconv.Atoi(strings.Fields(rest + " 0 0")[1])
-		out = append(out, process{pid, parent})
+		out = append(out, process.Process{PID: pid, Parent: parent})
 	}
 	return out
 }
@@ -126,7 +128,7 @@ func TestRunLight(t *testing.T) {
 		}
 		time.Sleep(200 * time.Millisecond)
 		left := radiants()
-		if !slices.ContainsFunc(left, func(p process) bool { return p.PID == other }) {
+		if !slices.ContainsFunc(left, func(p process.Process) bool { return p.PID == other }) {
 			t.Error("it ended the mapper's Radiant")
 		}
 		for _, p := range left {

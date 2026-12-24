@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/McReaper/t7_companion/internal/install"
 )
@@ -35,12 +36,32 @@ type TileUse struct {
 	N, Faces int
 }
 
-// ScanTiles reads every face of the .map files under root's map_source and
+// The uses TileUses read, by root in lower case.
+var (
+	tileUseMu sync.Mutex
+	tileUse   = map[string]map[string]TileUse{}
+)
+
+// TileUses is the use the install's maps make of each material, read by the
+// first call for its root and kept: see scanTiles.
+func TileUses(root string) map[string]TileUse {
+	key := strings.ToLower(filepath.Clean(root))
+	tileUseMu.Lock()
+	defer tileUseMu.Unlock()
+	if u, ok := tileUse[key]; ok {
+		return u
+	}
+	u := scanTiles(root)
+	tileUse[key] = u
+	return u
+}
+
+// scanTiles reads every face of the .map files under root's map_source and
 // returns, for each material, the tile its faces have most (signs dropped: a
 // negative size mirrors the same tile). It reads face lines alone, not whole
 // maps, so the install's 1,562 maps take about a second.
 // A map or folder that can't be read is left out.
-func ScanTiles(root string) map[string]TileUse {
+func scanTiles(root string) map[string]TileUse {
 	counts := map[string]map[[2]float64]int{}
 	_ = filepath.WalkDir(install.MapSource(root), func(p string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() && strings.EqualFold(filepath.Ext(p), ".map") {

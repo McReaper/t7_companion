@@ -58,4 +58,12 @@
 // A load ends at the line of dashes that closes its `Game Initialization`: a
 // /devmap typed in the console prints no `ModLoad done`. The last `Loading
 // fastfile` names the map (verified on real logs).
+//
+// # The running game
+//
+// Processes are the game's, with the dialogs they show and how they end, for
+// the Watcher, game_log and the build's run stage. Until a dialog exists only
+// the windows' classes are read, so nothing is sent to the game while it loads,
+// and no dialog is ever answered. It is read with WM_GETTEXT
+// (window_windows.go), as GetWindowText reads no other process's controls.
 package gamelog

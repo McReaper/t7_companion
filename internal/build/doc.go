@@ -50,17 +50,13 @@
 // at once. Its dvars are Options.Dvars over, with LauncherDvars, the ones
 // saved in the Launcher's Dvars dialog (the Windows registry,
 // dvars_windows.go), then Options.Modvars, the ones the map's own script reads
-// (dvars.go says why they are apart). Meanwhile it watches the game (game.go): the game shows
-// its fatal errors, and asks its questions (safe mode after a crash), in a
-// message box, and waits on it, so a dialog of its process fails the stage
-// with what it says, and the last lines of the console the game opens beside a
-// fatal error. What the game does after its start, the load included, is the
-// game watcher's (internal/gamelog's Watcher, which Games feeds the game's
-// processes, dialogs and exit codes): a run ends long before. Until a dialog
-// exists only the windows' classes are read, so nothing is sent to the game
-// while it loads, and no dialog is ever answered. It is read with WM_GETTEXT
-// (window_windows.go), as GetWindowText reads no other process's controls. The
-// game keeps running whatever the stage says.
+// (dvars.go says why they are apart). Meanwhile it watches the game (game.go):
+// the game shows its fatal errors, and asks its questions (safe mode after a
+// crash), in a message box, and waits on it, so a dialog of its process fails
+// the stage with what it says, and the last lines of the console the game
+// opens beside a fatal error. internal/gamelog reads the dialogs, and its
+// Watcher has what the game does after its start, the load included: a run
+// ends long before. The game keeps running whatever the stage says.
 //
 // The game says the rest in console_mp.log, written only with the logfile
 // dvar, so the stage sets logfile 2 unless the run sets logfile itself and

@@ -14,6 +14,7 @@ import (
 	"github.com/McReaper/t7_companion/internal/gamelog"
 	"github.com/McReaper/t7_companion/internal/install"
 	"github.com/McReaper/t7_companion/internal/level"
+	"github.com/McReaper/t7_companion/internal/process"
 )
 
 // watchEvery is how often the watch looks at what it follows; a variable so
@@ -31,7 +32,7 @@ var (
 // toolRuns says whether a mod tool's process runs, and buildStates are the
 // builds t7kb ran on an install; variables so tests can stand in.
 var (
-	toolRuns    = build.Runs
+	toolRuns    = process.Runs
 	buildStates = build.States
 )
 
