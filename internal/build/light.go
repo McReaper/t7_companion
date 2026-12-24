@@ -44,6 +44,7 @@ func runLight(ctx context.Context, bin, mapSrc, led, quality string) StageResult
 	if err := b.cmd.Start(); err != nil {
 		return b.failed("could not launch radiant_modtools: " + err.Error())
 	}
+	runsIn(ctx, b.cmd.Process.Pid)
 	go func() { b.exit <- b.cmd.Wait() }()
 
 	name := filepath.Base(led)
@@ -51,7 +52,7 @@ func runLight(ctx context.Context, bin, mapSrc, led, quality string) StageResult
 		if mt := fileMTime(led); mt.After(prior) && mt.After(b.start) {
 			return StageResult{Name: "light", OK: true, Seconds: b.seconds(), Note: "wrote " + name}
 		}
-		if b.died() {
+		if b.died(ctx) {
 			return b.failed(fmt.Sprintf("the bake's process ended after %.0f s without writing %s%s: it crashed, or the map has no lighting%s",
 				b.seconds(), name, b.exitCode(), tryLower(quality)))
 		}
@@ -69,10 +70,14 @@ func runLight(ctx context.Context, bin, mapSrc, led, quality string) StageResult
 // in a row: the process started ends once it has started the one that bakes. A
 // Radiant the mapper opens meanwhile counts as the bake's, as nothing tells
 // them apart for sure: the wait then lasts as long as it could.
-func (b *bake) died() bool {
+func (b *bake) died(ctx context.Context) bool {
+	running := slices.DeleteFunc(radiants(), func(p process) bool { return slices.Contains(b.before, p) })
 	switch {
-	case slices.ContainsFunc(radiants(), func(p process) bool { return !slices.Contains(b.before, p) }):
+	case len(running) > 0:
 		b.seen, b.gone = true, 0
+		if !slices.ContainsFunc(running, func(p process) bool { return p.PID == b.cmd.Process.Pid }) {
+			runsIn(ctx, running[0].PID)
+		}
 	case b.seen:
 		b.gone++
 	}

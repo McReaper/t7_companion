@@ -15,18 +15,20 @@ import (
 // State is a build t7kb runs, as the process running it writes it at each
 // stage: see the package doc's "In the background".
 type State struct {
-	Tools   string    `json:"tools,omitempty"`
-	Target  string    `json:"target"`
-	Kind    string    `json:"kind"`
-	PID     int       `json:"pid"`
-	Started time.Time `json:"started"`
-	Planned []string  `json:"planned"`           // the stages it runs, in order
-	Running string    `json:"running,omitempty"` // the stage running now
-	Done    bool      `json:"done"`
-	Ended   time.Time `json:"ended,omitzero"`
-	Report  Report    `json:"report"`         // the stages ended so far; the whole build once done
-	Lost    bool      `json:"lost,omitempty"` // read only: its process ended before the build did
-	Options Options   `json:"options,omitzero"`
+	Tools   string             `json:"tools,omitempty"`
+	Target  string             `json:"target"`
+	Kind    string             `json:"kind"`
+	PID     int                `json:"pid"`
+	Started time.Time          `json:"started"`
+	Planned []string           `json:"planned"`           // the stages it runs, in order
+	Running string             `json:"running,omitempty"` // the stage running now
+	Plan    []StagePlan        `json:"plan,omitempty"`    // Planned, with each stage's settings and times
+	Last    map[string]float64 `json:"last,omitempty"`    // what each stage took last, by its StagePlan.key
+	Done    bool               `json:"done"`
+	Ended   time.Time          `json:"ended,omitzero"`
+	Report  Report             `json:"report"`         // the stages ended so far; the whole build once done
+	Lost    bool               `json:"lost,omitempty"` // read only: its process ended before the build did
+	Options Options            `json:"options,omitzero"`
 }
 
 // The state's folder, how a process is known to still run, and how the
@@ -78,10 +80,14 @@ func readState(path string) (s State, ok bool, err error) {
 	if err != nil {
 		return State{}, false, err
 	}
-	if err := json.Unmarshal(b, &s); err != nil {
-		return State{}, false, fmt.Errorf("%s: %w", path, err)
+	if json.Unmarshal(b, &s) != nil {
+		return State{}, false, nil // a power cut can leave a file of zeros: it holds its target for no build
 	}
-	s.Lost = !s.Done && (s.PID == 0 && time.Since(s.Started) > startGrace || s.PID != 0 && !processAlive(s.PID))
+	// after a crash or a restart of Windows, its pid can be another program's
+	s.Lost = !s.Done && (s.PID == 0 && time.Since(s.Started) > startGrace || s.PID != 0 && !processAlive(s.PID, s.Started.Add(startGrace)))
+	if sp := s.stage(); sp != nil {
+		sp.Alive = sp.PID != 0 && processAlive(sp.PID, time.Now())
+	}
 	return s, true, nil
 }
 
@@ -124,7 +130,8 @@ func claim(p *buildPlan, pid int) (string, State, error) {
 		return "", State{}, fmt.Errorf("a build of %s runs already (pid %d, started %s, at %s): wait for it, or read it with status",
 			p.name, old.PID, old.Started.Local().Format("15:04"), old.Running)
 	}
-	s := State{Tools: p.tools, Target: p.name, Kind: p.kind(), PID: pid, Started: time.Now(), Planned: p.planned(), Options: *p.o}
+	s := State{Tools: p.tools, Target: p.name, Kind: p.kind(), PID: pid, Started: time.Now(), Planned: p.planned(), Last: old.tookLast(), Options: *p.o}
+	s.Plan = p.stagePlans(s.Last)
 	s.Report = Report{Target: p.name, Kind: p.kind(), OK: true}
 	_ = os.Remove(cancelMark(path)) // asked of the last build, which had just ended
 	return path, s, writeState(path, s)
@@ -246,7 +253,18 @@ func (t *tracker) running(stage string) {
 		return
 	}
 	t.s.Running = stage
+	if sp := t.s.stage(); sp != nil {
+		sp.Started = time.Now()
+	}
 	_ = writeState(t.path, t.s)
+}
+
+// runsIn keeps the process of the stage running.
+func (t *tracker) runsIn(pid int) {
+	if sp := t.s.stage(); sp != nil && sp.PID != pid {
+		sp.PID = pid
+		_ = writeState(t.path, t.s)
+	}
 }
 
 func (t *tracker) ended(rep Report, done bool) {

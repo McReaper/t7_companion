@@ -50,7 +50,7 @@ func buildOp(o *build.Options, name string, ask buildAsk, stdout io.Writer) (any
 			read = buildCancel
 		}
 		s, err := read(o, name)
-		s.Tools, s.Options = "", build.Options{}
+		s.Tools, s.Options, s.Last = "", build.Options{}, nil
 		return s, err
 	}
 	if err := savedInRadiant(build.MapRead(o, name)); err != nil {

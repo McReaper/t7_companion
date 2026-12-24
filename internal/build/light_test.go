@@ -33,6 +33,26 @@ func procRadiants() []process {
 	return out
 }
 
+// A look can fall between the process started and the one that bakes: the bake
+// is dead at the second in a row that finds neither.
+func TestABakeIsDeadAtTheSecondLookWithoutIt(t *testing.T) {
+	old := radiants
+	t.Cleanup(func() { radiants = old })
+	b := bake{cmd: &exec.Cmd{Process: &os.Process{}}} // pid 0, as the one it sees
+	one := slices.Grow(b.before, 1)[:1]
+	for i, look := range []struct{ running, dead bool }{{false, false}, {false, false}, {true, false}, {false, false}, {true, false}, {false, false}, {false, true}} {
+		radiants = showing(one[:0])
+		if look.running {
+			radiants = showing(one)
+		}
+		if got := b.died(t.Context()); got != look.dead {
+			t.Errorf("look %d: dead %v, want %v", i, got, look.dead)
+		}
+	}
+}
+
+func showing[T any](list []T) func() []T { return func() []T { return list } }
+
 func TestRunLight(t *testing.T) {
 	oldTimeout, oldPoll, oldRadiants := lightTimeout, lightPoll, radiants
 	t.Cleanup(func() { lightTimeout, lightPoll, radiants = oldTimeout, oldPoll, oldRadiants })
@@ -48,10 +68,11 @@ func TestRunLight(t *testing.T) {
 	t.Setenv("T7KB_FAKE_OUT", out)
 	t.Setenv("T7KB_FAKE_LED", led)
 
-	bakes := func(t *testing.T, mode string) {
+	bakes := func(t *testing.T, mode string) (pids []int) {
 		t.Setenv("T7KB_FAKE_TOOL", mode)
 		_ = os.Remove(led)
-		sr := runLight(t.Context(), bin, "C:/bo3/map_source/zm/zm_test.map", led, "high")
+		ctx := context.WithValue(t.Context(), pidKey{}, func(pid int) { pids = append(pids, pid) })
+		sr := runLight(ctx, bin, "C:/bo3/map_source/zm/zm_test.map", led, "high")
 		if !sr.OK || sr.Name != "light" || sr.Note != "wrote zm_test.led" {
 			t.Errorf("%+v", sr)
 		}
@@ -62,9 +83,18 @@ func TestRunLight(t *testing.T) {
 		if !sameDir(t, rec["cwd"], bin) {
 			t.Errorf("cwd %q, want %q", rec["cwd"], bin)
 		}
+		return slices.Compact(pids)
 	}
-	t.Run("waits for the .led the bake writes", func(t *testing.T) { bakes(t, "led") })
-	t.Run("the process started ends before the one that bakes", func(t *testing.T) { bakes(t, "detach") })
+	t.Run("waits for the .led the bake writes", func(t *testing.T) {
+		if pids := bakes(t, "led"); len(pids) != 1 {
+			t.Errorf("one process bakes: %v", pids)
+		}
+	})
+	t.Run("the process started ends before the one that bakes", func(t *testing.T) {
+		if pids := bakes(t, "detach"); len(pids) != 2 {
+			t.Errorf("the build follows the process started, then the one that bakes: %v", pids)
+		}
+	})
 
 	for _, c := range []struct{ name, quality, more string }{
 		{"a bake that dies fails at once, whatever an old .led holds", "medium", ""},

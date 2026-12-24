@@ -1,11 +1,21 @@
 package build
 
 import (
+	"os"
 	"os/exec"
 	"slices"
 	"testing"
 	"time"
 )
+
+// After a restart of Windows a build's pid can be another program's: that one
+// started later than the build could have.
+func TestAliveTellsAReusedPid(t *testing.T) {
+	now := time.Now()
+	if !alive(os.Getpid(), now) || alive(os.Getpid(), now.Add(-24*time.Hour)) {
+		t.Error("this process runs, and didn't yesterday")
+	}
+}
 
 // A stand-in game's start, read as game_log compares it to the log's time.
 func TestGamesSayWhenAProcessStarted(t *testing.T) {

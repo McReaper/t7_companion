@@ -62,6 +62,7 @@ func runGame(ctx context.Context, game string, args []string) StageResult {
 	if err := c.Start(); err != nil {
 		return StageResult{Name: "run", OK: false, Errors: []string{"could not launch game: " + err.Error()}}
 	}
+	runsIn(ctx, c.Process.Pid)
 	exited := make(chan error, 1)
 	go func() { exited <- c.Wait() }()
 	sr := watchGame(ctx, c.Process.Pid, exited)

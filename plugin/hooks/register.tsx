@@ -6,11 +6,9 @@ import {
   BRAND,
   BUILD_TOOL,
   buildText,
-  clock,
   finishedText,
   isServedTwice,
   samePathKey,
-  liveSeconds,
   barCells,
   cometAt,
   noticeText,
@@ -18,6 +16,7 @@ import {
   parseTime,
   toBuild,
   versionOf,
+  runningText,
 } from './build'
 import type { BuildState } from './build'
 import { lookTerminal } from './terminal-look'
@@ -716,7 +715,7 @@ export const register: Register = (on, options) => {
       const total = b.stages.length
       const done = b.stages.filter(s => s.state === 'done').length
       const label = running
-        ? `${b.target} · ${running.name} ${clock(liveSeconds(running, b, now))}`
+        ? `${b.target} · ${runningText(running, b, now)}`
         : `${b.target} · starting`
       const suffix = total > 0 ? ` stage ${Math.min(done + 1, total)} of ${total}` : ''
       if (e.surface !== 'terminal') {

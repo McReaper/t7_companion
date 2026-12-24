@@ -75,13 +75,18 @@
 // (Resume) and answers at once; wait runs it in the call (RunTracked). Either
 // way it keeps a State, one JSON file per install and target in the user's
 // cache folder, rewritten whole at each stage: the stages planned, the one
-// running, the report of those ended, done. Three processes read it, none
+// running, the report of those ended, done; and the plan (stageplan.go): each
+// stage's settings, its process while it runs, and what it took the last time
+// it ended well with those settings, which the next build's state takes over.
+// Three processes read it, none
 // sharing the others' memory: the build's own, the MCP server answering
 // status, and the watch. It outlives the build, so its verdict stays readable,
 // and it holds the target: a build of a target whose state is neither done
 // nor lost is refused. Start writes it as starting (pid 0) and the spawned
 // process writes its own pid at once; a state whose process ended, or still
-// without a pid after startGrace, is lost, and its target free again. Cancel
+// without a pid after startGrace, is lost, and its target free again: a
+// process of that pid that started after the build could is another program's.
+// A state that can't be parsed counts as none. Cancel
 // asks through a file beside the state, which the build's process looks for:
 // it ends the tool it runs itself, so what a stage settles after a failure
 // (the .xpak files set aside) is settled, and no pid read from a file is ever
@@ -122,5 +127,6 @@
 // link names them. Records older than the watch are not news otherwise. A build
 // t7kb ran is said once more as it ends, from its State: its stages, or the
 // stage that failed and its first errors, or, when its process ended first,
-// that it stopped; its link is the last one all the same.
+// that it stopped; its link is the last one all the same. Each of its stages
+// is said as it starts too.
 package build

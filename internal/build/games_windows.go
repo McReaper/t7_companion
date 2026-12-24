@@ -93,23 +93,31 @@ func (g *Games) Exit(pid int) (uint32, bool) {
 
 // Started is when a process Running listed started.
 func (g *Games) Started(pid int) (time.Time, bool) {
+	return startOf(g.procs[pid])
+}
+
+func startOf(h windows.Handle) (time.Time, bool) {
 	var created, exited, kernel, user windows.Filetime
-	if h := g.procs[pid]; h == 0 || windows.GetProcessTimes(h, &created, &exited, &kernel, &user) != nil {
+	if h == 0 || windows.GetProcessTimes(h, &created, &exited, &kernel, &user) != nil {
 		return time.Time{}, false
 	}
 	return time.Unix(0, created.Nanoseconds()), true
 }
 
-// alive reports whether the process pid still runs.
-func alive(pid int) bool {
+// alive reports whether the process pid still runs, and started by the time
+// given: one that started later was given the pid of one that has ended.
+func alive(pid int, by time.Time) bool {
 	if pid <= 0 {
 		return false
 	}
-	h, err := windows.OpenProcess(windows.SYNCHRONIZE, false, uint32(pid))
+	h, err := windows.OpenProcess(windows.SYNCHRONIZE|windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
 	if err != nil {
 		return false
 	}
 	defer func() { _ = windows.CloseHandle(h) }()
+	if at, ok := startOf(h); ok && at.After(by) {
+		return false
+	}
 	ev, err := windows.WaitForSingleObject(h, 0)
 	return err == nil && ev == uint32(windows.WAIT_TIMEOUT)
 }

@@ -1,12 +1,13 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { On, ThemeSetArgs } from 'claude-code'
 import type { T7kbBuild } from '../types'
+import type { StagePlan } from './build'
 
 import { checkColors } from './make-colors.js'
 import { DONE, WORKING } from './terminal-look'
 import { buildCard, gdtCard, parseHits, parseRead } from './cards'
 import { doneLine, runningLine, summaryOf } from './activity'
-import { finishedText, toBuild } from './build'
+import { buildText, finishedText, stageTimeText, toBuild } from './build'
 import { gdtEditCard, gdtFindCard, gdtGetCard, gdtRefsCard, gdtSchemaCard } from './gdt-cards'
 import { tipsFor } from './panel'
 import { APP_QUESTION, LOOK_CHOICES, LOOK_NOTE, TERMINAL_QUESTION } from './register'
@@ -164,6 +165,30 @@ test('a build the agent cancels says so, not that its stage has an error', () =>
   const base = { target: 'zm_mymap', isMod: false, toolsPath: null, sinceMs: 0 } as T7kbBuild
   expect(finishedText(toBuild(CANCELLED, NOW, base))).toBe('t7kb build zm_mymap: cancelled at light')
   expect(finishedText(toBuild(FAILED, NOW, base))).toBe('t7kb build zm_mymap: link ✗ 3 errors')
+})
+
+test('a stage shows its settings, its time against the last one, and a process that ended', () => {
+  const base = { target: 'zm_mymap', isMod: false, toolsPath: null, sinceMs: 0 } as T7kbBuild
+  const started = '2026-11-29T15:00:00+01:00' // NOW
+  const plan: StagePlan[] = [
+    { name: 'compile', args: { onlyents: 'true' } },
+    { name: 'light', args: { quality: 'medium' }, last_seconds: 74.2, started, pid: 12, alive: true },
+    { name: 'link', args: { language: 'english', fresh_xpak: 'true' }, last_seconds: 40 },
+  ]
+  const at = NOW + 72_000
+  const b = toBuild({ ...RUNNING, plan }, at, base)
+  expect(buildText(b, at)).toBe('t7kb build zm_mymap: light medium 1:12 / ~1:14')
+  expect(buildText(b, at + 5000)).toBe('t7kb build zm_mymap: light medium 1:17 / ~1:14')
+  expect(b.stages.map(s => s.settings)).toEqual(['onlyents', 'medium', 'fresh_xpak, english'])
+  const local = new Date(NOW)
+  const since = [local.getHours(), local.getMinutes()].map(n => String(n).padStart(2, '0')).join(':')
+  expect(b.stages.map(s => stageTimeText(s, b, at))).toEqual(['0:02', `1:12 / ~1:14 · since ${since}`, '~0:40'])
+  const gone = toBuild({ ...RUNNING, plan: plan.map(({ alive: _, ...p }) => p) }, at, base)
+  expect(gone.stages.map(s => stageTimeText(s, gone, at))[1]).toBe(`1:12 / ~1:14 · since ${since} · its process has ended`)
+  // an older t7kb gives no plan: the stage and its time alone
+  const old = toBuild(RUNNING, at, base)
+  expect(buildText(old, at)).toBe('t7kb build zm_mymap: light 1:09')
+  expect(stageTimeText(toBuild(FAILED, at, base).stages[2]!, old, at)).toBe('0:03  3 errors')
 })
 
 test('a missing t7kb is a pinned warning, anywhere: the plugin runs its MCP server', async ($, on) => {

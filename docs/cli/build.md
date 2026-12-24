@@ -40,7 +40,7 @@ After a script-only change, `--stages link` is enough. A full compile and light 
 | Option | What it does |
 | --- | --- |
 | `--wait` | run the build in the terminal and print its report as it ends |
-| `--status` | the state of the map's last build: the stage running, its report once done |
+| `--status` | the state of the map's last build: each stage's settings and what it took last time with them, the one running and since when, its report once done |
 | `--cancel` | end the map's build that runs, and the tool it is running |
 | `--stages` | which stages, comma-separated (default `compile,light,link`) |
 | `--mod` | the name is a mod (`mods/<name>`), not a usermap |

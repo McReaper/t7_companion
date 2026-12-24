@@ -35,7 +35,7 @@ func buildToolDef() mcp.Tool {
 		mcp.WithString("name", mcp.Required(),
 			mcp.Description("Map or mod name, e.g. \"zm_mymap\".")),
 		mcp.WithBoolean("status",
-			mcp.Description("Read the state of the target's last build instead of starting one: the stages planned, the one running, done, lost (its process ended before the build did), and the report of the stages ended (default false).")),
+			mcp.Description("Read the state of the target's last build instead of starting one: the stages planned, each with its settings (`args`) and what it took last time with them (`last_seconds`), the one running, since when and whether its process is `alive`, done, lost (its process ended before the build did), and the report of the stages ended (default false).")),
 		mcp.WithBoolean("cancel",
 			mcp.Description("End the target's build that runs, and the tool it is running, instead of starting one; answers the state it ended in (default false).")),
 		mcp.WithBoolean("wait",

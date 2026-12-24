@@ -33,8 +33,9 @@ func Runs(string) bool { return false }
 // processesOf are the processes of the executable: none here.
 func processesOf(string) []process { return nil }
 
-// alive reports whether the process pid still runs.
-func alive(pid int) bool {
+// alive reports whether the process pid still runs. Its start isn't looked at:
+// builds run on Windows only.
+func alive(pid int, _ time.Time) bool {
 	return pid > 0 && syscall.Kill(pid, 0) == nil
 }
 
