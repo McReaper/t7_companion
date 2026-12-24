@@ -44,7 +44,7 @@ func searchToolHandler(st *store.Store, emb *embed.Embedder) server.ToolHandlerF
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
-		limit := req.GetInt("limit", 10)
+		limit := req.GetInt("limit", defaultResults)
 		var names []string
 		for _, n := range strings.Split(req.GetString("source", ""), ",") {
 			if n = strings.TrimSpace(n); n != "" {
