@@ -115,6 +115,8 @@ Write your own scripts, new files included, in this style. **A stock script you 
 - **Validate before use** with `isdefined()` and the kind predicates (`IsPlayer`, `IsAlive`, `IsArray`, `IsFunctionPtr`, …).
 - **Constants in the `.gsh`**, system state in a `class` instance on `level` (`level.my_system = new my_system();`), and features split into focused sub-files plus a `_shared.gsc`/`.gsh` — not one giant script. Bind systems through callbacks/function pointers rather than hard cross-calls.
 
+A large table of data, generated or not, takes one function a record: in one long `switch` it links, then stops the game with `Invalid opcode` (`references/generated-data.md`).
+
 ## Don't invent
 
 Stdlib function names, KVPs, and stock system entry points are shipped tokens — confirm exact names against Treyarch's scripts in the raw install (`share/raw/scripts/{shared,zm,mp,core}` — not the community trees or your own maps that also live there) before stating them. If neither t7kb nor the raw install supports a function or KVP, don't assert it exists.
