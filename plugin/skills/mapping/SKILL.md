@@ -50,7 +50,7 @@ A **BSP leak** means the level isn't fully sealed — compile writes a `.lin` **
 
 ## Terrain, curves, and patches
 
-Terrain and curved detail use **patches**, not brushes — drag one out, pick a row×column grid size, then drag its vertices (`V`). Extend a patch with Alt+scroll on a selected edge (community). Join two patches by welding their shared points (Radiant's Weld Equal Patch Pts, which has no key), or toggle a **tolerant weld** (Ctrl+Shift+J) for points that only nearly meet (verified in Radiant's key bindings). Curve patches build roads and arches the same way, with more control points. A patch draws on one side only: seen from its back it is invisible.
+Terrain and curved detail use **patches**, not brushes — drag one out, pick a row×column grid size, then drag its vertices (`V`). Extend a patch with Alt+scroll on a selected edge (community). Join two patches by welding their shared points (Radiant's Weld Equal Patch Pts, which has no key), or toggle a **tolerant weld** (Ctrl+Shift+J) for points that only nearly meet (verified in Radiant's key bindings). Curve patches build roads and arches the same way, with more control points. A patch draws on one side only: seen from its back it is invisible. A `misc_volume_decal` only takes on surfaces within 60° of its X axis: on a pipe or a corner, use a patch (**t7kb:assets**).
 
 ## Prefabs: rotate the prefab, not the brush
 
