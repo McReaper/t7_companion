@@ -57,7 +57,11 @@
 //
 // A load ends at the line of dashes that closes its `Game Initialization`: a
 // /devmap typed in the console prints no `ModLoad done`. The last `Loading
-// fastfile` names the map (verified on real logs).
+// fastfile` names the map (verified on real logs). What a line is about, which
+// tells the plugin the session to hand it to, is known long before: the search
+// path a launch prints first ends in mods/<name>, for a map of usermaps/ too. A
+// watch that begins while the game runs reads both from the log it skips: every
+// session's watch must say the same of a line, or each leaves it to another.
 //
 // # The running game
 //

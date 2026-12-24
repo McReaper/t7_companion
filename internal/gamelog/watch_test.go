@@ -40,7 +40,7 @@ func watch(t *testing.T) *watching {
 	writeFile(t, filepath.Join(root, "usermaps", "zm_test", "zone_source", "zm_test.zone"), testZone)
 	g := &fakeGame{dialogs: map[int][]string{}, exits: map[int]uint32{}}
 	wt := &watching{t: t, root: root, game: g}
-	wt.w = &Watcher{Root: root, Game: g, Out: func(s string) { wt.said = append(wt.said, s) }}
+	wt.w = &Watcher{Root: root, Game: g, Out: func(_ []string, s string) { wt.said = append(wt.said, s) }}
 	return wt
 }
 

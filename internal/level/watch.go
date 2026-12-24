@@ -19,8 +19,8 @@ const retryAfter = 30 * time.Second
 // runs: see the package doc's "Watching Radiant".
 type Watcher struct {
 	Machine radiant.Machine
-	Out     func(string)
-	Quiet   time.Duration // how long Radiant's console stays quiet before a burst of its errors is said
+	Out     func(about []string, line string) // gets each line, and the maps it is about
+	Quiet   time.Duration                     // how long Radiant's console stays quiet before a burst of its errors is said
 	follows map[int]*follow
 	failed  map[int]time.Time // a bridge that refused the watch, and when
 }
@@ -114,11 +114,11 @@ func (w *Watcher) drain(pid int, f *follow) {
 	}
 	if len(f.errors) > 0 && (closed || time.Since(f.lastErr) >= w.Quiet) {
 		total := len(f.errors) + f.repeats
-		w.Out(fmt.Sprintf("Radiant (pid %d) printed %d error(s): %s", pid, total, joinCapped(f.errors, len(f.errors))))
+		w.Out(aboutMaps(f.mapPath), fmt.Sprintf("Radiant (pid %d) printed %d error(s): %s", pid, total, joinCapped(f.errors, len(f.errors))))
 		f.errors, f.repeats, f.seen = nil, 0, map[string]bool{}
 	}
 	if closed {
-		w.Out(fmt.Sprintf("Radiant (pid %d), on %s, closed: radiant_open opens a map again", pid, mapName(f.mapPath)))
+		w.Out(aboutMaps(f.mapPath), fmt.Sprintf("Radiant (pid %d), on %s, closed: radiant_open opens a map again", pid, mapName(f.mapPath)))
 		delete(w.follows, pid)
 	}
 }
@@ -130,7 +130,7 @@ func (w *Watcher) mapEvent(pid int, f *follow, args string) {
 	switch kind {
 	case "loaded":
 		if !strings.EqualFold(strings.ReplaceAll(rest, `\`, "/"), strings.ReplaceAll(f.mapPath, `\`, "/")) {
-			w.Out(fmt.Sprintf("Radiant (pid %d) opened %s: map_find reads what is in it", pid, mapName(rest)))
+			w.Out(aboutMaps(rest, f.mapPath), fmt.Sprintf("Radiant (pid %d) opened %s: map_find reads what is in it", pid, mapName(rest)))
 		}
 		f.mapPath, f.depth = rest, 0
 	case "scope":
@@ -140,9 +140,9 @@ func (w *Watcher) mapEvent(pid int, f *follow, args string) {
 			return
 		}
 		if depth > 0 {
-			w.Out(fmt.Sprintf("Radiant (pid %d) entered the prefab %s: the map tools act on it until Radiant leaves it", pid, mapName(path)))
+			w.Out(aboutMaps(f.mapPath), fmt.Sprintf("Radiant (pid %d) entered the prefab %s: the map tools act on it until Radiant leaves it", pid, mapName(path)))
 		} else {
-			w.Out(fmt.Sprintf("Radiant (pid %d) left its prefabs, back on %s", pid, mapName(path)))
+			w.Out(aboutMaps(f.mapPath), fmt.Sprintf("Radiant (pid %d) left its prefabs, back on %s", pid, mapName(path)))
 		}
 		f.depth = depth
 	}
@@ -166,7 +166,7 @@ func (w *Watcher) console(pid int, f *follow, line string) {
 		if warned := bakeWarnings(f.bake); len(warned) > 0 {
 			s += ", warning of " + joinCapped(warned, len(warned))
 		}
-		w.Out(s + ": map_view under real lighting shows it")
+		w.Out(aboutMaps(f.mapPath), s+": map_view under real lighting shows it")
 		f.bake = nil
 	case bakeWarning.MatchString(line):
 		f.bake = append(f.bake, line)
@@ -181,6 +181,19 @@ func joinCapped(list []string, total int) string {
 		s += fmt.Sprintf(" | and %d more", total-3)
 	}
 	return s
+}
+
+// aboutMaps are the maps a line is about, by name: a Radiant's line is for who
+// works on the map it has open and, as it opens another, on the one it had.
+func aboutMaps(paths ...string) []string {
+	var out []string
+	for _, p := range paths {
+		if p != "" {
+			name := p[strings.LastIndexAny(p, `/\`)+1:]
+			out = append(out, strings.TrimSuffix(strings.ToLower(name), ".map"))
+		}
+	}
+	return out
 }
 
 // mapName is a map as a line names it: from map_source on when it is under

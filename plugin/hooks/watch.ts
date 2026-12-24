@@ -23,6 +23,129 @@ export function isGameCommand(command: string): boolean {
  */
 const GAME_SKILLS = new Set(['compiling', 'debugging', 'lighting', 'mapping'])
 
+/** A line of the watch, and what it is about, the closest first (see WATCH_ENV). */
+export type Said = { about: string[]; line: string }
+
+/**
+ * Has `t7kb watch` say what each line is about: a map or a mod by name, the
+ * one Radiant has open or the game runs included, or `build:<target>` for a
+ * build t7kb ran. A t7kb that doesn't know the variable writes plain lines.
+ */
+export const WATCH_ENV = { T7KB_WATCH_ABOUT: '1' }
+
+/** What the watch wrote as one line: a plain one, an error's, is about nothing known. */
+export function parseSaid(text: string): Said {
+  try {
+    const said = JSON.parse(text) as Partial<Said> | null
+    if (typeof said?.line === 'string' && Array.isArray(said.about)) {
+      return { about: said.about.filter(key => typeof key === 'string'), line: said.line }
+    }
+  } catch {
+    // plain text
+  }
+  return { about: [], line: text }
+}
+
+/** A map or a mod as the watch names it: `map_source/zm/zm_A.map` is `zm_a`. */
+function nameOf(target: string): string {
+  return (target.split(/[\\/]/).pop() ?? '').replace(/\.map$/i, '').toLowerCase()
+}
+
+/** Starting a build of `target` makes its end this session's; any other call, the target alone. */
+function claimsOn(target: string, isStart: boolean): string[] {
+  const name = nameOf(target)
+  if (name === '') return []
+  return isStart ? [`build:${name}`, name] : [name]
+}
+
+/** What a call of a GAME_TOOL makes this session's: the map or mod it names, and the build it starts. */
+export function toolClaims(tool: string, args: Record<string, unknown>): string[] {
+  const target = args.name ?? args.map
+  if (typeof target !== 'string') return []
+  return claimsOn(target, /__build$/.test(tool) && args.status !== true && args.cancel !== true)
+}
+
+/**
+ * The same for each t7kb command of a command line. What follows its verb is
+ * read up to the command's end or a redirection.
+ */
+export function commandClaims(command: string): string[] {
+  const calls = command.matchAll(
+    /\s(build|game\s+log|radiant\s+open|map\s+\w+)(?=\s)((?:"[^"]*"|'[^']*'|(?![\d*]?[<>])[^"';|&\n])*)/g,
+  )
+  return [...calls].flatMap(([, verb, rest = '']) => {
+    const words = (rest.match(/(?:"[^"]*"|'[^']*'|\S)+/g) ?? []).map(word => word.replace(/["']/g, ''))
+    const isStart = verb === 'build' && !words.some(word => word === '--status' || word === '--cancel')
+    return targetsOf(words).flatMap(target => claimsOn(target, isStart))
+  })
+}
+
+/**
+ * The word that names the target: the first that isn't an option's value. With
+ * none, `--wait zm_a` or `--map zm_a`, each word an option comes before: one
+ * that is its value names no map, so it claims nothing a line is about.
+ */
+function targetsOf(words: readonly string[]): string[] {
+  const target = words.find((word, i) => !word.startsWith('-') && !/^--?[\w-]+$/.test(words[i - 1] ?? ''))
+  return target === undefined ? words.filter(word => !word.startsWith('-')) : [target]
+}
+
+/** The map or mod whose folder holds the file at `path`; null for any other file. */
+export function ownerOfFile(path: string): string | null {
+  const name = nameOf(/[\\/](?:usermaps|mods)[\\/]([^\\/]+)[\\/]/i.exec(path)?.[1] ?? '')
+  return name === '' ? null : name
+}
+
+/** The map a Radiant tool answered for, the one open there; null for any other answer. */
+export function answeredMap(answer: string | null): string | null {
+  const name = nameOf(/"map":\s*"([^"]+)"/.exec(answer ?? '')?.[1] ?? '')
+  return name === '' ? null : name
+}
+
+// The sessions that watch, as the plugin's store keeps them, the last to work
+// last: `<id>` for its work on the game, `<id> <key>` for its work on what a
+// line can be about. An earlier version of the plugin, in a session not
+// reloaded since, reads the last `<id>` alone.
+
+/** The session an entry of the list is of. */
+export function sessionOf(entry: string): string {
+  return entry.split(' ', 1)[0] ?? ''
+}
+
+/** The list once session `id` has worked on `keys`. */
+export function withClaims(entries: readonly string[], id: string, keys: readonly string[]): string[] {
+  const mine = [...keys.map(key => `${id} ${key}`), id]
+  return [...entries.filter(entry => !mine.includes(entry)), ...mine]
+}
+
+/** The session that worked last on `key`; undefined for none. */
+export function claimantOf(entries: readonly string[], key: string): string | undefined {
+  const claim = entries.findLast(entry => entry === `${sessionOf(entry)} ${key}`)
+  return claim === undefined ? undefined : sessionOf(claim)
+}
+
+/**
+ * The list once session `id`'s call that claimed `keys` was refused: it started
+ * no build. Give it the keys the call won alone: a build that was the session's
+ * already runs on.
+ */
+export function withoutStart(entries: readonly string[], id: string, keys: readonly string[]): string[] {
+  const started = keys.filter(key => key.startsWith('build:')).map(key => `${id} ${key}`)
+  return entries.filter(entry => !started.includes(entry))
+}
+
+/**
+ * The session a line about `about` is for: the last to work on the closest
+ * thing any worked on, else the last to work on the game; undefined for none.
+ */
+export function hearerOf(entries: readonly string[], about: readonly string[]): string | undefined {
+  for (const key of about) {
+    const id = claimantOf(entries, key)
+    if (id !== undefined) return id
+  }
+  return entries.findLast(entry => !entry.includes(' '))
+}
+
 /** Whether `skill`, as `skill.prompt` names it, is one of GAME_SKILLS of this plugin. */
 export function isGameSkill(skill: string, pluginName: string | undefined): boolean {
   const [plugin, name] = skill.includes(':') ? skill.split(':', 2) : [pluginName, skill]

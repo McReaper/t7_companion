@@ -129,5 +129,7 @@
 // t7kb ran is said once more as it ends, from its State: its stages, or the
 // stage that failed and its first errors, or, when its process ended first,
 // that it stopped; its link is the last one all the same. Each of its stages
-// is said as it starts too.
+// is said as it starts too. A line on it is about "build:<target>" first, then
+// the target: the plugin hands it to the session that started the build, which
+// waits for it, though another works on that target since.
 package build

@@ -8,6 +8,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -31,26 +32,32 @@ type Game interface {
 // one line points to game_log.
 const maxEvents = 20
 
-// headLen is how much of a log's start tells one launch from the next: its
-// `logfile opened on <date>` header.
-const headLen = 128
+// opened begins the header a launch writes in its log, `logfile opened on
+// <date>`; headLen is how much of a log's start tells one launch from the next
+// by it.
+const (
+	opened  = "logfile opened on "
+	headLen = 128
+)
 
 // Watcher follows the game's logs and processes and says each problem once,
 // as one line to Out: see the package doc.
 type Watcher struct {
-	Root  string       // the game's root
-	Game  Game         // its processes
-	Out   func(string) // gets each event
+	Root  string                            // the game's root
+	Game  Game                              // its processes
+	Out   func(about []string, line string) // gets each event, and the mod and the map it is about
 	start time.Time
 	logs  map[string]*follow
 	pids  map[int]bool
 	said  map[string]bool // dialog lines said
 	fatal []string        // the fatal errors the logs said, for the dialogs that repeat them
+	last  *follow         // the log written last: the running game's
 }
 
 // follow is one log being followed.
 type follow struct {
-	name   string // as an event names it, relative to the root
+	name   string    // as an event names it, relative to the root
+	wrote  time.Time // when the game last wrote it
 	offset int64
 	line   int
 	head   []byte
@@ -63,6 +70,7 @@ type launch struct {
 	sorter
 	scripts map[string]bool
 	events  int
+	mod     string          // the mod or map the game runs, as its search path names it at the launch
 	mapName string          // the map its lines name last
 	begun   bool            // a map load began, and hasn't ended
 	lookups []Line          // the failed lookups since the last map load began
@@ -76,6 +84,9 @@ type launch struct {
 var (
 	fastfile = regexp.MustCompile(`^Loading fastfile '((?:zm|mp|cp)_\w+|core_frontend)'`)
 	shared   = regexp.MustCompile(`_(?:patch|mod|\w*common)$`)
+	// searched is the line of the launch's search path that names what the
+	// game runs, a map of usermaps/ included, long before a map loads.
+	searched = regexp.MustCompile(`[\\/]mods/([^\\/]+)$`)
 )
 
 func newLaunch() *launch {
@@ -94,8 +105,8 @@ func (w *Watcher) Tick() {
 }
 
 // readLog reads what the log at p gained since the last tick. A log already
-// there when the watch began is followed from its end; one rewritten by a new
-// launch, from its start.
+// there when the watch began is followed from its end, its last launch read for
+// what the game runs; one rewritten by a new launch, from its start.
 func (w *Watcher) readLog(p string) {
 	fi, err := os.Stat(p)
 	if err != nil || fi.IsDir() {
@@ -107,7 +118,11 @@ func (w *Watcher) readLog(p string) {
 		f = &follow{name: filepath.ToSlash(rel), launch: newLaunch()}
 		w.logs[p] = f
 		if fi.ModTime().Before(w.start) {
-			f.offset, f.line, f.head = fi.Size(), lineCount(p), readHead(p)
+			f.offset, f.wrote, f.head = fi.Size(), fi.ModTime(), readHead(p)
+			f.skip(p)
+			if w.last == nil || w.last.wrote.Before(f.wrote) {
+				w.last = f
+			}
 		}
 	}
 	if fi.Size() == f.offset {
@@ -120,7 +135,26 @@ func (w *Watcher) readLog(p string) {
 	if len(head) > len(f.head) {
 		f.head = head
 	}
+	f.wrote = fi.ModTime()
+	w.last = f
 	w.readFrom(p, f)
+}
+
+// skip passes over the lines a log already has, and keeps what its last launch
+// runs: every watch of a game says its lines are about the same mod and map,
+// one that began after the launch too.
+func (f *follow) skip(p string) {
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return
+	}
+	f.line = bytes.Count(b, []byte{'\n'})
+	if i := bytes.LastIndex(b, []byte(opened)); i >= 0 {
+		b = b[i:]
+	}
+	for l := range bytes.Lines(b) {
+		f.launch.runs(lineText(l))
+	}
 }
 
 // sameStart reports whether two reads of a log's start agree as far as both go:
@@ -151,17 +185,32 @@ func (w *Watcher) readFrom(p string, f *follow) {
 			break
 		}
 		f.line++
-		w.line(f, Line{f.line, strings.TrimSpace(logPrefix.ReplaceAllString(strings.TrimRight(string(b[:i]), "\r"), ""))})
+		w.line(f, Line{f.line, lineText(b[:i])})
 		b = b[i+1:]
 	}
 	f.part = append([]byte(nil), b...)
+}
+
+// lineText is a line of a log without the engine's prefix.
+func lineText(b []byte) string {
+	return strings.TrimSpace(logPrefix.ReplaceAllString(strings.TrimRight(string(b), "\r\n"), ""))
+}
+
+// runs keeps the mod and the map a line names as what the game runs.
+func (ln *launch) runs(text string) {
+	if m := searched.FindStringSubmatch(text); m != nil && ln.mod == "" {
+		ln.mod = m[1]
+	}
+	if m := fastfile.FindStringSubmatch(text); m != nil && !shared.MatchString(m[1]) {
+		ln.mapName = m[1]
+	}
 }
 
 // line says what one line of a log is worth saying.
 func (w *Watcher) line(f *follow, l Line) {
 	ln := f.launch
 	switch {
-	case strings.HasPrefix(l.Text, "logfile opened on "):
+	case strings.HasPrefix(l.Text, opened):
 		f.launch = newLaunch()
 		return
 	case strings.HasSuffix(l.Text, "Game Initialization -------"):
@@ -173,9 +222,7 @@ func (w *Watcher) line(f *follow, l Line) {
 		w.say(f, fmt.Sprintf("fatal error, %s line %d: %s", f.name, l.N, strings.TrimPrefix(l.Text, "Com_ERROR: ")))
 		return
 	}
-	if m := fastfile.FindStringSubmatch(l.Text); m != nil && !shared.MatchString(m[1]) {
-		ln.mapName = m[1]
-	}
+	ln.runs(l.Text)
 	if _, asset, ok := lookupOf(l.Text); ok {
 		ln.lookups = append(ln.lookups, l)
 		if key := strings.ToLower(asset); ln.zoned[key] { // the client looks some up seconds after the load
@@ -241,7 +288,7 @@ func (w *Watcher) loaded(f *follow, l Line) {
 	case broke > 0:
 		w.say(f, fmt.Sprintf("%s loaded (%s line %d) after %d script error(s)", name, f.name, l.N, broke))
 	default:
-		w.Out(fmt.Sprintf("%s loaded (%s line %d): no script error, no missing asset so far", name, f.name, l.N))
+		w.Out(f.about(), fmt.Sprintf("%s loaded (%s line %d): no script error, no missing asset so far", name, f.name, l.N))
 	}
 }
 
@@ -251,10 +298,26 @@ func (w *Watcher) say(f *follow, s string) {
 	ln.events++
 	switch {
 	case ln.events < maxEvents:
-		w.Out(s)
+		w.Out(f.about(), s)
 	case ln.events == maxEvents:
-		w.Out(fmt.Sprintf("more problems in %s since this launch of the game: game_log has them", f.name))
+		w.Out(f.about(), fmt.Sprintf("more problems in %s since this launch of the game: game_log has them", f.name))
 	}
+}
+
+// about is what the game a log is of runs: its mod, then the map; nothing for
+// no log.
+func (f *follow) about() []string {
+	if f == nil {
+		return nil
+	}
+	mod, _ := strings.CutPrefix(path.Dir(f.name), "mods/")
+	var out []string
+	for _, name := range []string{mod, f.launch.mod, f.launch.mapName} {
+		if name != "." && name != "" && name != "core_frontend" && !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 // watchProcesses says the dialogs the game opens, those a fatal error the log
@@ -266,7 +329,7 @@ func (w *Watcher) watchProcesses() {
 		for _, d := range w.Game.Dialogs(pid) {
 			key := fmt.Sprint(pid, d)
 			if !w.said[key] && !w.repeatsFatal(d) {
-				w.Out(fmt.Sprintf("BlackOps3.exe (pid %d): %s", pid, d))
+				w.Out(w.last.about(), fmt.Sprintf("BlackOps3.exe (pid %d): %s", pid, d))
 			}
 			w.said[key] = true
 		}
@@ -277,7 +340,7 @@ func (w *Watcher) watchProcesses() {
 		}
 		if code, ended := w.Game.Exit(pid); ended {
 			if code != 0 {
-				w.Out(fmt.Sprintf("BlackOps3.exe (pid %d) ended with exit code 0x%X: the game's crashes.log may say why", pid, code))
+				w.Out(w.last.about(), fmt.Sprintf("BlackOps3.exe (pid %d) ended with exit code 0x%X: the game's crashes.log may say why", pid, code))
 			}
 			delete(w.pids, pid)
 		}
@@ -311,12 +374,4 @@ func readHead(p string) []byte {
 	b := make([]byte, headLen)
 	n, _ := io.ReadFull(f, b)
 	return b[:n]
-}
-
-func lineCount(p string) int {
-	b, err := os.ReadFile(p)
-	if err != nil {
-		return 0
-	}
-	return bytes.Count(b, []byte{'\n'})
 }
