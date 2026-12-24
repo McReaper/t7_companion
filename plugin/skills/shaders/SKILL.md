@@ -35,7 +35,7 @@ A shader written from scratch works too (a hand-written one linked): the decompi
 5. **The material**: `materialCategory` = the techset's `Globals()` category, `materialType` = the file name. An effect material (category `Effect`) on brushes also needs a `surfaceType`: without one the linker stops on a modal `SANITY CHECK FAILURE` dialog (`surfaceTypeName '<error>' not in surfaceTypeParms array`), which a headless `t7kb:build` waits on (verified on a real link).
 6. **Use it** on brushes (built as `wc/<material>`) or a model (`mc/<material>`), never as a bare `material,` zone line (**t7kb:assets**), and build.
 
-APE and Radiant preview the material with the `#if TOOLSGFX` branch, which keeps a stock tools shader (`ToolsGfx/…`): **your HLSL only shows in game** (read in the install's techsetdefs).
+APE and Radiant preview the material with the `#if TOOLSGFX` branch, which keeps a stock tools shader (`ToolsGfx/…`): **your HLSL only shows in game** (read in the install's techsetdefs). Check it there with a picture before and after (**t7kb:debugging**, driving the game).
 
 ## What your HLSL can read, and how it binds
 
