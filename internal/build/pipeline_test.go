@@ -1,6 +1,7 @@
 package build
 
 import (
+	"context"
 	"io"
 	"os"
 	"path/filepath"
@@ -32,7 +33,7 @@ func (f *fakePipeline) install(t *testing.T) {
 	prevStage, prevLight, prevGame := stageRunner, lightRunner, gameRunner
 	t.Cleanup(func() { stageRunner, lightRunner, gameRunner = prevStage, prevLight, prevGame })
 	f.timeouts = map[string]time.Duration{}
-	stageRunner = func(label, dir, exe string, timeout time.Duration, _ bool, _ io.Writer, args ...string) StageResult {
+	stageRunner = func(ctx context.Context, label, dir, exe string, timeout time.Duration, _ bool, _ io.Writer, args ...string) StageResult {
 		f.timeouts[label] = timeout
 		args = append([]string(nil), args...)
 		for i, a := range args {
@@ -52,11 +53,11 @@ func (f *fakePipeline) install(t *testing.T) {
 		}
 		return StageResult{Name: label, OK: label != f.fail}
 	}
-	lightRunner = func(bin, mapSrc, led, quality string) StageResult {
+	lightRunner = func(_ context.Context, bin, mapSrc, led, quality string) StageResult {
 		f.calls = append(f.calls, strings.Join([]string{"light", rel(bin), rel(mapSrc), rel(led), quality}, " "))
 		return StageResult{Name: "light", OK: f.fail != "light"}
 	}
-	gameRunner = func(game string, args []string) StageResult {
+	gameRunner = func(_ context.Context, game string, args []string) StageResult {
 		f.calls = append(f.calls, "run "+rel(game)+" "+strings.Join(args, " "))
 		if f.gameLog != "" {
 			writeFile(t, filepath.Join(game, "console_mp.log"), f.gameLog)

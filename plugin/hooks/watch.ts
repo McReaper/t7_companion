@@ -28,12 +28,12 @@ export function splitLines(rest: string, text: string): { lines: string[]; rest:
 }
 
 /**
- * The map whose build `line` says ended, ok or failed, as internal/build's
+ * The map whose build `line` says ended, ok, failed or cancelled, as internal/build's
  * watch words it ("build of zm_mymap failed at link after 3s: ..."); null for
  * any other line.
  */
 export function endedBuild(line: string): string | null {
-  return /^build of (\S+) (?:finished ok in|failed at) /.exec(line)?.[1] ?? null
+  return /^build of (\S+) (?:finished ok in|failed at|cancelled at) /.exec(line)?.[1] ?? null
 }
 
 /**

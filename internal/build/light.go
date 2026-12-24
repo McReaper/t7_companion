@@ -1,0 +1,119 @@
+package build
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"time"
+)
+
+const radiantExe = "radiant_modtools.exe"
+
+// How long runLight waits for the .led, how often it looks, and the processes
+// it finds; variables so tests can wait less and list their own.
+var (
+	lightTimeout = 30 * time.Minute
+	lightPoll    = 2 * time.Second
+	radiants     = func() []process { return processesOf(radiantExe) }
+)
+
+// process is a running process and the one that started it.
+type process struct{ PID, Parent int }
+
+// bake is a light bake under way.
+type bake struct {
+	cmd    *exec.Cmd
+	exit   chan error // how the process t7kb started ended
+	before []process  // the Radiants running before it
+	start  time.Time
+	seen   bool // one of its processes was seen running
+	gone   int  // looks in a row that saw none
+}
+
+// runLight launches the LED bake and waits by polling for the .led output —
+// radiant_modtools detaches, so the end of the process started says nothing —
+// until no process of the bake is left to write it.
+func runLight(ctx context.Context, bin, mapSrc, led, quality string) StageResult {
+	b := &bake{exit: make(chan error, 1), before: radiants(), start: time.Now()}
+	prior := fileMTime(led)
+	b.cmd = exec.Command(filepath.Join(bin, radiantExe), "-ledSilent", "+"+quality, "+localprobes", "+forceclean", "+recompute", mapSrc)
+	b.cmd.Dir = bin
+	if err := b.cmd.Start(); err != nil {
+		return b.failed("could not launch radiant_modtools: " + err.Error())
+	}
+	go func() { b.exit <- b.cmd.Wait() }()
+
+	name := filepath.Base(led)
+	for time.Since(b.start) < lightTimeout {
+		if mt := fileMTime(led); mt.After(prior) && mt.After(b.start) {
+			return StageResult{Name: "light", OK: true, Seconds: b.seconds(), Note: "wrote " + name}
+		}
+		if b.died() {
+			return b.failed(fmt.Sprintf("the bake's process ended after %.0f s without writing %s%s: it crashed, or the map has no lighting%s",
+				b.seconds(), name, b.exitCode(), tryLower(quality)))
+		}
+		select {
+		case <-ctx.Done():
+			b.kill()
+			return b.failed(cancelled)
+		case <-time.After(lightPoll):
+		}
+	}
+	return b.failed("no " + name + " after " + lightTimeout.String() + " — radiant may have failed silently or the map has no lighting")
+}
+
+// died reports whether the bake's processes, once seen, are gone for two looks
+// in a row: the process started ends once it has started the one that bakes. A
+// Radiant the mapper opens meanwhile counts as the bake's, as nothing tells
+// them apart for sure: the wait then lasts as long as it could.
+func (b *bake) died() bool {
+	switch {
+	case slices.ContainsFunc(radiants(), func(p process) bool { return !slices.Contains(b.before, p) }):
+		b.seen, b.gone = true, 0
+	case b.seen:
+		b.gone++
+	}
+	return b.gone >= 2
+}
+
+// kill ends the process t7kb started and the ones it started: never another
+// Radiant, which may hold the mapper's unsaved work.
+func (b *bake) kill() {
+	for _, p := range radiants() {
+		if p.Parent == b.cmd.Process.Pid && !slices.Contains(b.before, p) {
+			if proc, err := os.FindProcess(p.PID); err == nil {
+				_ = proc.Kill()
+			}
+		}
+	}
+	_ = b.cmd.Process.Kill()
+}
+
+// exitCode is how the process t7kb started ended, "" when it ended well.
+func (b *bake) exitCode() string {
+	select {
+	case err := <-b.exit:
+		if err != nil {
+			return " (" + err.Error() + ")"
+		}
+	default:
+	}
+	return ""
+}
+
+func (b *bake) seconds() float64 { return round1(time.Since(b.start).Seconds()) }
+
+func (b *bake) failed(why string) StageResult {
+	return StageResult{Name: "light", Seconds: b.seconds(), Errors: []string{why}}
+}
+
+// tryLower is what to try after a bake that died in high.
+func tryLower(quality string) string {
+	if quality == "high" {
+		return ". high can run out of memory on a large map: try light=medium"
+	}
+	return ""
+}

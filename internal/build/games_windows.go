@@ -38,20 +38,29 @@ func Runs(exe string) bool { return len(pidsOf(exe)) > 0 }
 
 // pidsOf are the pids of the processes of the executable exe.
 func pidsOf(exe string) []int {
+	var pids []int
+	for _, p := range processesOf(exe) {
+		pids = append(pids, p.PID)
+	}
+	return pids
+}
+
+// processesOf are the processes of the executable exe.
+func processesOf(exe string) []process {
 	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
 		return nil
 	}
 	defer func() { _ = windows.CloseHandle(snap) }()
-	var pids []int
+	var out []process
 	var pe windows.ProcessEntry32
 	pe.Size = uint32(unsafe.Sizeof(pe))
 	for err = windows.Process32First(snap, &pe); err == nil; err = windows.Process32Next(snap, &pe) {
 		if strings.EqualFold(windows.UTF16ToString(pe.ExeFile[:]), exe) {
-			pids = append(pids, int(pe.ProcessID))
+			out = append(out, process{PID: int(pe.ProcessID), Parent: int(pe.ParentProcessID)})
 		}
 	}
-	return pids
+	return out
 }
 
 // Dialogs are the dialogs the process shows, one line each, read as the run

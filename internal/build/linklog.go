@@ -110,10 +110,11 @@ func capped(list []string, files []string) []string {
 
 // applyLinkLog puts what the link's errorlogs say into its stage result: the
 // linker exits non-zero on warnings too, so a link whose errorlogs hold no
-// error built its fastfile. prefix names a mod's zone.
+// error built its fastfile. prefix names a mod's zone. A linker t7kb ended wrote
+// none: the errorlog there is an earlier zone's.
 func applyLinkLog(sr *StageResult, zoneSource, prefix string, since time.Time) {
 	log, ok := readLinkLogs(zoneSource, since)
-	if !ok {
+	if !ok || sr.ended {
 		return
 	}
 	for _, w := range capped(log.warnings, log.files) {

@@ -288,6 +288,8 @@ func TestRecordWatcherSaysEachBuildT7kbRanOnceItEnds(t *testing.T) {
 		{Target: "zm_warned", Kind: "usermap", Done: true, Started: end, Ended: end, Report: Report{OK: true, Stages: []StageResult{
 			{Name: "compile", Warnings: []string{"w1"}}, {Name: "link", Warnings: []string{"w2", "w3"}, Missing: []string{"image img_a (named by material m)"}}}}},
 		{Target: "zm_bad", Kind: "mod", Done: true, Started: end.Add(-time.Minute), Ended: end, Report: failed},
+		{Target: "zm_stop", Kind: "usermap", Done: true, Started: end.Add(-time.Minute), Ended: end, Report: Report{FailedStage: "light", Cancelled: true,
+			Stages: []StageResult{{Name: "light", Errors: []string{cancelled}}}}},
 		{Target: "zm_mute", Kind: "usermap", Done: true, Started: end, Ended: end, Report: Report{FailedStage: "start"}},
 		{Target: "zm_dumb", Kind: "usermap", Done: true, Started: end, Ended: end, Report: Report{FailedStage: "light", Stages: []StageResult{{Name: "light"}}}},
 	}
@@ -300,6 +302,7 @@ func TestRecordWatcherSaysEachBuildT7kbRanOnceItEnds(t *testing.T) {
 		"build of zm_warned finished ok in 0s: compile, link; its compile warned of w1; its link warned of w2 | w3; " +
 			"its link went on without what no GDT defines: image img_a (named by material m)",
 		"build of zm_bad failed at link after 1m0s: e1 | e2 | e3 | and 1 more; build's status has the report",
+		"build of zm_stop cancelled at light after 1m0s",
 		"build of zm_mute failed at start after 0s: no error said; build's status has the report",
 		"build of zm_dumb failed at light after 0s: no error said; build's status has the report",
 	}

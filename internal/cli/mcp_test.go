@@ -101,7 +101,7 @@ func TestMCPRejectsUndeclaredAndMistypedArguments(t *testing.T) {
 		args       any
 		want, also string // the error starts with want, and holds also
 	}{
-		{"build", map[string]any{"name": "zm_x", "stage": "link"}, `build: unknown argument "stage" (it takes dvars, `, " stages, "},
+		{"build", map[string]any{"name": "zm_x", "stage": "link"}, `build: unknown argument "stage" (it takes cancel, dvars, `, " stages, "},
 		{"build", map[string]any{"name": 5}, "build: argument name: got number, want string", ""},
 		{"build", nil, `build: missing argument "name"`, ""},
 		{"zone_explain", map[string]any{"name": "zm_x"}, `zone_explain: missing argument "asset"`, ""},

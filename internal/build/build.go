@@ -3,6 +3,7 @@ package build
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -40,6 +41,7 @@ type StageResult struct {
 	Warnings []string `json:"warnings,omitempty"` // compile: cod2map's WARNING lines and .errlog; link: every ^3 entry of the errorlogs it wrote
 	Missing  []string `json:"missing,omitempty"`  // link: looked up, found in no GDT, linked without
 	output   string   // what the tool printed
+	ended    bool     // t7kb ended the tool: cancelled, or timed out
 }
 
 // Report is a build's result: OK, or the stage that failed.
@@ -48,6 +50,7 @@ type Report struct {
 	Kind        string        `json:"kind"`
 	OK          bool          `json:"ok"`
 	FailedStage string        `json:"failed_stage,omitempty"`
+	Cancelled   bool          `json:"cancelled,omitempty"` // Cancel ended FailedStage
 	Stages      []StageResult `json:"stages"`
 }
 
@@ -72,16 +75,22 @@ func Run(o *Options, name string, stdout io.Writer) (Report, error) {
 }
 
 // run runs the stages planned, in pipeline order, and stops at the first that
-// fails; t keeps the build's state as it goes.
+// fails, or that Cancel ends; t keeps the build's state as it goes.
 func (p *buildPlan) run(t *tracker) Report {
+	var stop func()
+	p.ctx, stop = t.cancellable()
+	defer stop()
 	rep := Report{Target: p.name, Kind: p.kind(), OK: true}
 	stages := map[string]func() (StageResult, bool){"gdt": p.gdtStage, "compile": p.compileStage, "light": p.lightStage, "link": p.linkStage, "run": p.gameStage}
 	for _, name := range p.planned() {
 		t.running(name)
-		sr, _ := stages[name]()
+		sr := StageResult{Name: name, Errors: []string{cancelled}}
+		if p.ctx.Err() == nil {
+			sr, _ = stages[name]()
+		}
 		rep.Stages = append(rep.Stages, sr)
 		if !sr.OK {
-			rep.OK, rep.FailedStage = false, sr.Name
+			rep.OK, rep.FailedStage, rep.Cancelled = false, sr.Name, p.ctx.Err() != nil
 			break
 		}
 		t.ended(rep, false)
@@ -115,6 +124,7 @@ func (p *buildPlan) kind() string {
 // buildPlan is a validated build: where the tools and game are, which stages
 // run, and the map's source and outputs.
 type buildPlan struct {
+	ctx                 context.Context // done once Cancel ends the build
 	o                   *Options
 	name                string
 	stdout              io.Writer
@@ -136,7 +146,7 @@ func newBuildPlan(o *Options, name string, stdout io.Writer) (*buildPlan, error)
 	if tools == "" {
 		return nil, fmt.Errorf("no mod-tools path: pass --tools-path or set TA_TOOLS_PATH")
 	}
-	p := &buildPlan{o: o, name: name, stdout: stdout, tools: tools, bin: filepath.Join(tools, "bin")}
+	p := &buildPlan{ctx: context.Background(), o: o, name: name, stdout: stdout, tools: tools, bin: filepath.Join(tools, "bin")}
 	p.game = strings.TrimRight(firstNonEmpty(o.GamePath, os.Getenv("TA_GAME_PATH"), tools), `\/`)
 	if _, err := os.Stat(filepath.Join(p.bin, "linker_modtools.exe")); err != nil {
 		return nil, fmt.Errorf("mod tools not found at %s — build needs a Windows BO3 mod-tools install", p.bin)
@@ -180,7 +190,7 @@ func (p *buildPlan) gdtStage() (StageResult, bool) {
 	if p.o.GDTRebuild {
 		arg = "/rebuild" // recovery: /update does index GDTs edited outside APE (verified); this is for a db that lost everything
 	}
-	return stageRunner("gdt", gdtdbDir, filepath.Join(gdtdbDir, "gdtdb.exe"), 10*time.Minute, p.o.Verbose, p.stdout, arg), true
+	return stageRunner(p.ctx, "gdt", gdtdbDir, filepath.Join(gdtdbDir, "gdtdb.exe"), 10*time.Minute, p.o.Verbose, p.stdout, arg), true
 }
 
 // compileStage runs cod2map (maps only).
@@ -197,7 +207,7 @@ func (p *buildPlan) compileStage() (StageResult, bool) {
 	}
 	args = append(args, "-loadFrom", p.mapSrc, p.d3dbsp)
 	start := time.Now()
-	sr := stageRunner("compile", p.bin, filepath.Join(p.bin, "cod2map64.exe"), 15*time.Minute, p.o.Verbose, p.stdout, args...)
+	sr := stageRunner(p.ctx, "compile", p.bin, filepath.Join(p.bin, "cod2map64.exe"), 15*time.Minute, p.o.Verbose, p.stdout, args...)
 	switch {
 	case !sr.OK:
 	case !fileMTime(p.d3dbsp).After(start.Add(-2 * time.Second)): // cod2map exits 0 even when it skips navmesh; trust the .d3dbsp mtime
@@ -218,7 +228,7 @@ func (p *buildPlan) lightStage() (StageResult, bool) {
 	if p.o.Mod {
 		return stageSkipped("light", "not applicable to a mod"), true
 	}
-	return lightRunner(p.bin, p.mapSrc, p.led, p.quality), true
+	return lightRunner(p.ctx, p.bin, p.mapSrc, p.led, p.quality), true
 }
 
 // gameStage starts the game on the build, and names the log it wrote.
@@ -228,7 +238,7 @@ func (p *buildPlan) gameStage() (StageResult, bool) {
 	}
 	start := time.Now()
 	args := append(dvarArgs(withGameLog(p.dvars)), modvarArgs(p.modvars)...)
-	sr := gameRunner(p.game, append(args, gameArgs(p.name, p.o.Mod)...))
+	sr := gameRunner(p.ctx, p.game, append(args, gameArgs(p.name, p.o.Mod)...))
 	noteRunLog(&sr, p.game, p.name, start)
 	return sr, true
 }
@@ -249,16 +259,21 @@ func gameDvars(o *Options) ([]dvar, error) {
 	return mergeDvars(base, extra), nil
 }
 
+// outputGrace is how long a process the tool started may hold its output open
+// after the tool has ended.
+var outputGrace = 5 * time.Second
+
 // runStage runs one tool to completion, capturing combined output, and returns a
 // stageResult whose OK reflects the exit code and whose Errors hold any parsed
 // error lines. dir is the working directory (cwd=bin for the mod tools).
-func runStage(label, dir, exe string, timeout time.Duration, verbose bool, stdout io.Writer, args ...string) StageResult {
+func runStage(ctx context.Context, label, dir, exe string, timeout time.Duration, verbose bool, stdout io.Writer, args ...string) StageResult {
 	start := time.Now()
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	c := exec.CommandContext(ctx, exe, args...)
 	c.Dir = dir
+	c.WaitDelay = outputGrace
 	var buf bytes.Buffer
 	if verbose {
 		fmt.Fprintf(stdout, "» %s %s\n", filepath.Base(exe), strings.Join(args, " "))
@@ -273,10 +288,11 @@ func runStage(label, dir, exe string, timeout time.Duration, verbose bool, stdou
 	sr := StageResult{Name: label, Seconds: round1(time.Since(start).Seconds()), output: buf.String()}
 	switch {
 	case ctx.Err() == context.DeadlineExceeded:
-		sr.OK = false
+		sr.ended = true
 		sr.Errors = []string{fmt.Sprintf("timed out after %s", timeout)}
-	case err != nil:
-		sr.OK = false
+	case ctx.Err() != nil:
+		sr.ended, sr.Errors = true, []string{cancelled}
+	case err != nil && !errors.Is(err, exec.ErrWaitDelay): // it ended well, a process it started still holding its output
 		sr.Errors = failureLines(buf.String(), err)
 	default:
 		sr.OK = true
@@ -285,39 +301,6 @@ func runStage(label, dir, exe string, timeout time.Duration, verbose bool, stdou
 		}
 	}
 	return sr
-}
-
-// How long runLight waits for the .led, and how often it looks; variables so
-// tests can wait less.
-var (
-	lightTimeout = 30 * time.Minute
-	lightPoll    = 2 * time.Second
-)
-
-// runLight launches the LED bake and waits by polling for the .led output — the
-// radiant_modtools GUI-subsystem process detaches and gives no usable exit code.
-func runLight(bin, mapSrc, led, quality string) StageResult {
-	start := time.Now()
-	prior := fileMTime(led)
-	exe := filepath.Join(bin, "radiant_modtools.exe")
-	c := exec.Command(exe, "-ledSilent", "+"+quality, "+localprobes", "+forceclean", "+recompute", mapSrc)
-	c.Dir = bin
-	if err := c.Start(); err != nil {
-		return StageResult{Name: "light", OK: false, Seconds: round1(time.Since(start).Seconds()),
-			Errors: []string{"could not launch radiant_modtools: " + err.Error()}}
-	}
-	go func() { _ = c.Wait() }() // reap; the worker bakes detached
-
-	deadline := time.Now().Add(lightTimeout)
-	for time.Now().Before(deadline) {
-		if mt := fileMTime(led); mt.After(prior) && mt.After(start) {
-			return StageResult{Name: "light", OK: true, Seconds: round1(time.Since(start).Seconds()),
-				Note: "wrote " + filepath.Base(led)}
-		}
-		time.Sleep(lightPoll)
-	}
-	return StageResult{Name: "light", OK: false, Seconds: round1(time.Since(start).Seconds()),
-		Errors: []string{"no " + filepath.Base(led) + " after " + lightTimeout.String() + " — radiant may have failed silently or the map has no lighting"}}
 }
 
 func stageSkipped(name, why string) StageResult {

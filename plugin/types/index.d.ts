@@ -25,6 +25,8 @@ export type T7kbBuild = {
   isDone: boolean
   /** Its process ended before the build did. */
   isLost: boolean
+  /** The agent or the person ended it at the stage that failed. */
+  isCancelled: boolean
   isOk: boolean
   totalSeconds: number
 }

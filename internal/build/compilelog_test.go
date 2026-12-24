@@ -1,6 +1,7 @@
 package build
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -104,7 +105,7 @@ func TestTheCompileStageReportsWhatCod2mapLogged(t *testing.T) {
 		{noPrefab, "", false, "ERROR: Prefab '_prefabs/zm/zm_core/power_switch.map' not found"},
 	} {
 		os.Remove(strings.TrimSuffix(p.mapSrc, ".map") + ".errlog")
-		stageRunner = func(label, _, _ string, _ time.Duration, _ bool, _ io.Writer, _ ...string) StageResult {
+		stageRunner = func(ctx context.Context, label, _, _ string, _ time.Duration, _ bool, _ io.Writer, _ ...string) StageResult {
 			if err := os.WriteFile(p.d3dbsp, []byte("bsp"), 0o644); err != nil {
 				t.Fatal(err)
 			}

@@ -25,7 +25,7 @@ export type BuildState = {
   running?: string
   done: boolean
   lost?: boolean
-  report?: { ok: boolean; failed_stage?: string; stages?: StageResult[] | null }
+  report?: { ok: boolean; failed_stage?: string; cancelled?: boolean; stages?: StageResult[] | null }
 }
 
 const RFC3339 = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.(\d+))?(Z|([+-])(\d\d):(\d\d))$/
@@ -80,6 +80,7 @@ export function toBuild(s: BuildState, nowMs: number, base: T7kbBuild): T7kbBuil
     stages,
     isDone: s.done,
     isLost: s.lost === true,
+    isCancelled: s.report?.cancelled === true,
     isOk: s.done && s.report?.ok === true,
     totalSeconds: s.done ? endedSeconds : Math.max(0, (nowMs - startedMs) / 1000),
   }
@@ -123,6 +124,7 @@ export function finishedText(b: T7kbBuild): string {
   const head = `t7kb build ${b.target}:`
   if (b.isLost) return `${head} stopped before its end`
   const failed = b.stages.find(s => s.state === 'failed')
+  if (failed && b.isCancelled) return `${head} cancelled at ${failed.name}`
   if (failed) {
     const why = failed.errors > 0 ? ` ${plural(failed.errors, 'error')}` : ''
     return `${head} ${failed.name} ${MARK.failed}${why}`

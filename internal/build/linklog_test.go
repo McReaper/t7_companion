@@ -1,6 +1,7 @@
 package build
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -148,6 +149,12 @@ func TestApplyLinkLog(t *testing.T) {
 	if failed.OK || !reflect.DeepEqual(failed.Errors, []string{"an error"}) || len(failed.Warnings) != 1 {
 		t.Errorf("errors replace the console's: %+v", failed)
 	}
+	writeLog(t, zs, "all/assetinfo/core_mod.errorlog", "return 1000\n^3a warning\n", 0)
+	stopped := StageResult{Name: "link", Errors: []string{cancelled}, ended: true}
+	applyLinkLog(&stopped, zs, "", start)
+	if stopped.OK || !reflect.DeepEqual(stopped.Errors, []string{cancelled}) || stopped.Warnings != nil {
+		t.Errorf("the zone linked before says nothing of a cancelled one: %+v", stopped)
+	}
 	none := StageResult{Name: "link", Errors: []string{"exit status 1"}}
 	applyLinkLog(&none, t.TempDir(), "", start)
 	if none.OK || len(none.Errors) != 1 {
@@ -165,7 +172,7 @@ func TestLinkReturnsTheErrorlogs(t *testing.T) {
 		f := &fakePipeline{root: root, fail: "link"} // the linker exits non-zero
 		f.install(t)
 		fake := stageRunner
-		stageRunner = func(label, dir, exe string, d time.Duration, v bool, w io.Writer, args ...string) StageResult {
+		stageRunner = func(ctx context.Context, label, dir, exe string, d time.Duration, v bool, w io.Writer, args ...string) StageResult {
 			if label == "link" {
 				kind, zoneName := "usermaps", "zm_test"
 				if mod {
@@ -173,7 +180,7 @@ func TestLinkReturnsTheErrorlogs(t *testing.T) {
 				}
 				writeLog(t, filepath.Join(root, kind, "zm_test", "zone_source"), "all/assetinfo/"+zoneName+".errorlog", "return 1000\n^3Found 2 bad bulletmeshes\n", 0)
 			}
-			return fake(label, dir, exe, d, v, w, args...)
+			return fake(ctx, label, dir, exe, d, v, w, args...)
 		}
 		if mod {
 			zf := filepath.Join(root, "mods", "zm_test", "zone_source", "zm_mod.zone")
@@ -208,9 +215,9 @@ func TestModLinkErrorsFromTheErrorlog(t *testing.T) {
 	f := &fakePipeline{root: root, fail: "link"}
 	f.install(t)
 	fake := stageRunner
-	stageRunner = func(label, dir, exe string, d time.Duration, v bool, w io.Writer, args ...string) StageResult {
+	stageRunner = func(ctx context.Context, label, dir, exe string, d time.Duration, v bool, w io.Writer, args ...string) StageResult {
 		writeLog(t, filepath.Join(root, "mods", "zm_test", "zone_source"), "all/assetinfo/zm_mod.errorlog", "return 1001000\n^1first\n^1second\n", 0)
-		return fake(label, dir, exe, d, v, w, args...)
+		return fake(ctx, label, dir, exe, d, v, w, args...)
 	}
 	zf := filepath.Join(root, "mods", "zm_test", "zone_source", "zm_mod.zone")
 	if err := os.MkdirAll(filepath.Dir(zf), 0o755); err != nil {

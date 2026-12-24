@@ -16,8 +16,10 @@ import (
 // asked, and answers as a build of zm_x would.
 func standInBuild(t *testing.T) *[]string {
 	t.Helper()
-	oldRun, oldStart, oldStatus, oldResume := buildRun, buildStart, buildStatus, buildResume
-	t.Cleanup(func() { buildRun, buildStart, buildStatus, buildResume = oldRun, oldStart, oldStatus, oldResume })
+	oldRun, oldStart, oldStatus, oldResume, oldCancel := buildRun, buildStart, buildStatus, buildResume, buildCancel
+	t.Cleanup(func() {
+		buildRun, buildStart, buildStatus, buildResume, buildCancel = oldRun, oldStart, oldStatus, oldResume, oldCancel
+	})
 	var calls []string
 	buildRun = func(_ *build.Options, name string, _ io.Writer) (build.Report, error) {
 		calls = append(calls, "wait "+name)
@@ -31,6 +33,10 @@ func standInBuild(t *testing.T) *[]string {
 		calls = append(calls, "status "+name)
 		return build.State{Tools: "C:/bo3", Target: name, Kind: "usermap", PID: 42, Started: time.Unix(0, 0), Running: "link",
 			Options: build.Options{Stages: "link"}}, nil
+	}
+	buildCancel = func(_ *build.Options, name string) (build.State, error) {
+		calls = append(calls, "cancel "+name)
+		return build.State{Tools: "C:/bo3", Target: name, Kind: "usermap", Done: true, Report: build.Report{FailedStage: "light", Cancelled: true}}, nil
 	}
 	buildResume = func(path string, _ io.Writer) (build.Report, error) {
 		calls = append(calls, "resume "+path)
@@ -62,15 +68,18 @@ func TestBuildStartsWaitsOrReadsItsStatusOnBothSurfaces(t *testing.T) {
 	if !strings.Contains(out, `"running": "link"`) || strings.Contains(out, "C:/bo3") || strings.Contains(out, "options") {
 		t.Errorf("--status reads the state, without its install or options: %s", out)
 	}
+	if out := run("zm_x", "--cancel"); !strings.Contains(out, `"cancelled": true`) || strings.Contains(out, "C:/bo3") {
+		t.Errorf("--cancel prints the state it ended the build in: %s", out)
+	}
 	run("--resume", "state.json")
-	for _, args := range []map[string]any{{"name": "zm_x"}, {"name": "zm_x", "wait": true}, {"name": "zm_x", "status": true}} {
+	for _, args := range []map[string]any{{"name": "zm_x"}, {"name": "zm_x", "wait": true}, {"name": "zm_x", "status": true}, {"name": "zm_x", "cancel": true}} {
 		res := callBuildTool(t, args)
 		var v map[string]any
 		if res.IsError || json.Unmarshal([]byte(resultText(res)), &v) != nil {
 			t.Errorf("%v: %s", args, resultText(res))
 		}
 	}
-	want := "start zm_x|wait zm_x|status zm_x|resume state.json|start zm_x|wait zm_x|status zm_x"
+	want := "start zm_x|wait zm_x|status zm_x|cancel zm_x|resume state.json|start zm_x|wait zm_x|status zm_x|cancel zm_x"
 	if got := strings.Join(*calls, "|"); got != want {
 		t.Errorf("each surface asks for the same:\n got %s\nwant %s", got, want)
 	}
