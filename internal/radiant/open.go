@@ -12,11 +12,12 @@ import (
 
 // OpenOptions say which map to open, and in which Radiant.
 type OpenOptions struct {
-	Root    string // the mod-tools root, where bin/radiant_modtools.exe is
-	Map     string // the .map file
-	PID     int    // the Radiant to use when several run, 0 for the only one
-	Discard bool   // reload over unsaved changes
-	Bridge  string // the folder of the bridge t7kb ships (PluginDLL)
+	Root    string       // the mod-tools root, where bin/radiant_modtools.exe is
+	Map     string       // the .map file
+	PID     int          // the Radiant to use when several run, 0 for the only one
+	Discard bool         // reload over unsaved changes
+	Bridge  string       // the folder of the bridge t7kb ships (PluginDLL)
+	Busy    func() error // why no Radiant may start or load a map now; nil for never
 }
 
 // How a map came to be open.
@@ -50,6 +51,11 @@ func Open(ctx context.Context, m Machine, o OpenOptions) (Opened, error) {
 	for _, in := range insts {
 		if SamePath(in.State.Map, o.Map) && (o.PID == 0 || o.PID == in.PID) {
 			return opened(ctx, m, in.PID, AlreadyOpen)
+		}
+	}
+	if o.Busy != nil {
+		if err := o.Busy(); err != nil {
+			return Opened{}, err
 		}
 	}
 	target, err := pick(insts, o.PID)

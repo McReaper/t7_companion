@@ -185,7 +185,7 @@ func radiantOpenTool() server.ServerTool {
 			"(pid picks one of several), which loads it in place of its map, refused over unsaved changes unless discard, "+
 			"under a dialog or inside a prefab; else starts Radiant on the map and waits for it (up to 3 minutes). MTPlugins, "+
 			"Radiant's plugin host, loads its bridge: without it nothing is started, and the error says where to get it "+
-			"(the t7kb:setup-or-update skill installs it). Answers the "+
+			"(the t7kb:setup-or-update skill installs it). Refused while a t7kb build bakes lights, which it would end. Answers the "+
 			"Radiant's pid, the map's path and how it came to be open (already open, reloaded, launched)."),
 		mcp.WithString("map", mcp.Required(), mcp.Description("A map's name (zm_castle: map_source/zm/zm_castle.map) or a .map path, relative to map_source/ unless absolute.")),
 		mcp.WithNumber("pid", mcp.Description("The Radiant to use when several run (the error lists them).")),

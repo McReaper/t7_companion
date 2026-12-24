@@ -2,6 +2,7 @@ package radiant_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -106,6 +107,30 @@ func TestOpenReloadsTheOnlyRadiant(t *testing.T) {
 	}
 	if r := reloads(f); !slices.Equal(r, []string{"reload " + a}) {
 		t.Errorf("reloads = %q", r)
+	}
+}
+
+// While a bake runs, no Radiant is started, and no map loaded in one that
+// runs, with the bridge or without; one that has the map open is only named.
+func TestOpenWaitsForABake(t *testing.T) {
+	root, a, b := install(t)
+	busy := func() error { return errors.New("a light bake of zm_b is running") }
+	with, bare := radianttest.New(5, b), radianttest.New(6, "")
+	without := radianttest.NewMachine()
+	without.Run(&radianttest.Started{Fake: bare, Unloaded: true})
+	for name, m := range map[string]*radianttest.Machine{"none runs": radianttest.NewMachine(), "one to reload": radianttest.NewMachine(with), "one without the bridge": without} {
+		if _, err := open(t, m, radiant.OpenOptions{Root: root, Map: a, Busy: busy}); err == nil || err.Error() != "a light bake of zm_b is running" {
+			t.Errorf("%s: err = %v", name, err)
+		}
+		if s := m.Starts(); len(s) != 0 {
+			t.Errorf("%s: started %q", name, s)
+		}
+	}
+	if r := append(reloads(with), reloads(bare)...); len(r) != 0 {
+		t.Errorf("reloads = %q, want none", r)
+	}
+	if got, err := open(t, radianttest.NewMachine(with), radiant.OpenOptions{Root: root, Map: b, Busy: busy}); err != nil || got.How != radiant.AlreadyOpen {
+		t.Errorf("a map already open: %+v, %v", got, err)
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/mark3labs/mcp-go/client"
 	"github.com/mark3labs/mcp-go/mcp"
 
+	"github.com/McReaper/t7_companion/internal/build"
 	"github.com/McReaper/t7_companion/internal/radiant"
 	"github.com/McReaper/t7_companion/internal/radiant/radianttest"
 )
@@ -104,6 +106,17 @@ func TestRadiantOpenCommand(t *testing.T) {
 	}
 	if want := (radiantOpenOut{PID: 31, Map: filepath.Join(root, "map_source", "zm", "zm_b.map"), Opened: "reloaded", Plugin: "1.2.0"}); got != want {
 		t.Errorf("open = %+v, want %+v", got, want)
+	}
+}
+
+func TestRadiantOpenRefusesWhileABakeRuns(t *testing.T) {
+	root := radiantRoot(t)
+	f := radianttest.New(31, filepath.Join(root, "map_source", "test.map"))
+	onMachine(t, f)
+	t.Cleanup(func() { baking = build.Baking })
+	baking = func(tools string) error { return fmt.Errorf("a bake runs on %s", filepath.Base(tools)) }
+	if _, err := runRadiant(root, "open", "zm_b"); err == nil || err.Error() != "a bake runs on "+filepath.Base(root) {
+		t.Errorf("err = %v", err)
 	}
 }
 
