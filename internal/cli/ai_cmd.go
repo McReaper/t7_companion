@@ -22,7 +22,7 @@ func aiCheckTool() server.ServerTool {
 			"the substate can't use. Warnings, what fails without a word in game: a row whose value never matches, xanims nothing defines, and, "+
 			"with map, the functions of the tree that no script the map loads registers, the usual cause of zombies that stand and dance, with "+
 			"the script to be #using. Run it after writing or editing one of these files, before linking. "+aiCheckLimits),
-		mcp.WithString("ai", mcp.Required(), mcp.Description("An aitype's name (archetype_zm_zombie), or the name the files share (zm_zombie; "+
+		mcp.WithString("ai", mcp.Required(), mcp.Description("The name the files share (zm_zombie), or an aitype's that a GDT defines ("+
 			"with an extension, never an aitype).")),
 		mcp.WithString("map", mcp.Description("The map or mod it is for: its own copies of the files come before share/raw's, and its scripts are followed.")),
 		mcp.WithString("tools_path", mcp.Description("BO3 mod-tools root (default $TA_TOOLS_PATH)."))),
