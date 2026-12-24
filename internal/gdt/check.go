@@ -32,7 +32,7 @@ type FileRef struct {
 var fileFields = map[string]map[string]string{
 	"xmodel": {"filename": "model_export", "mediumLod": "model_export", "lowLod": "model_export", "lowestLod": "model_export",
 		"lod4File": "model_export", "lod5File": "model_export", "lod6File": "model_export", "lod7File": "model_export"},
-	"xanim": {"filename": "xanim_export"},
+	"xanim": {"filename": "xanim_export", "model": "model_export"}, // both files: a model's asset name fails the link
 	"image": {"baseImage": "."},
 }
 

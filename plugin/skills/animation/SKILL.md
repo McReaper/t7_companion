@@ -78,13 +78,13 @@ Why it matters: **BO3 delivers an AI's melee damage from a notetrack**, not from
 Create a new `xanim` asset (don't derive from a stock one):
 
 - **Anim File** → the converted `.xanim_bin`.
-- **Model File** → **required.** An empty model is the `^1model was not specified` → `xanim '…' not found` link failure. Point it at the xmodel whose skeleton the anim uses. A shipped model needs no GDT of its own; otherwise compile it as an xmodel first (**t7kb:assets**).
+- **Model File** → **required.** An empty model is the `^1model was not specified` → `xanim '…' not found` link failure. It is a **file**, the `.xmodel_bin` whose skeleton the anim uses, by its path under `model_export/` (stock zombie anims give `base_character\\bo3_base_character.XMODEL_BIN`), not the name of an xmodel asset: with a name the link ends on `xanim '…' not found` too, and only its warning `GetFileAttributesEx(…\model_export\<name>) failed` says why (verified at link).
 - **Type** → `delta` for world/body/character anims, `relative` for viewmodels. When HydraX labelled the source, follow its label (`delta`/`additive`). Full list from the APE schema (`deffiles/xanim.awi`): `delta`, `delta3d`, `relative`, `absolute`, `mp_torso`, `mp_legs`, `mp_fullbody`, `additive` — where *delta* is "use for AI anims", *absolute* places everything relative to the Maya scene's (0,0,0), and *relative* relative to the parent node. See the `type` section below: for an AI anim this is not a free choice.
 - **Anim File** path is **relative to the export root that matches its extension** — a `.xanim_export`/`.xanim_bin` under `xanim_export/foo/bar.xanim_bin` is written `foo\\bar.xanim_bin` (verify the root by which one actually contains the folder: `xanim_export/sword` exists, `model_export/sword` does not).
 - **Use Bones** → checked for everything except viewmodels.
 - **Looping** → checked only for looping anims (idle/slide/sprint loops).
 
-Through `t7kb:gdt_edit`, the GDT keys behind those APE labels are `filename` (Anim File), `model` (Model File), `type`, `useBones` and `looping` (verified in `deffiles/xanim.awi`). `t7kb:gdt_check` catches an Anim File that isn't under `xanim_export/`; nothing before the link catches an empty Model File, so set it every time.
+Through `t7kb:gdt_edit`, the GDT keys behind those APE labels are `filename` (Anim File), `model` (Model File), `type`, `useBones` and `looping` (verified in `deffiles/xanim.awi`). `t7kb:gdt_check` catches an Anim File that isn't under `xanim_export/` and a Model File that isn't under `model_export/`; nothing before the link catches an empty Model File, so set it every time.
 
 Then add `xanim,<name>` (plus any model/scriptbundle it depends on) to the map/mod **`.zone`** and **Link** — no map recompile unless geometry changed (**t7kb:compiling**).
 

@@ -5,6 +5,7 @@ Contents:
 - [The smallest file that converts](#the-smallest-file-that-converts)
 - [A looping anim needs `NUMKEYS`, even `NUMKEYS 0`](#a-looping-anim-needs-numkeys-even-numkeys-0)
 - [Take the skeleton from a stock model](#take-the-skeleton-from-a-stock-model)
+- [Declare it with two file paths](#declare-it-with-two-file-paths)
 - [Put a footstep where the foot lands](#put-a-footstep-where-the-foot-lands)
 - [Check the motion before the game](#check-the-motion-before-the-game)
 
@@ -50,7 +51,21 @@ Without that last section, the file converts, and the **link** stops on `End of 
 
 ## Take the skeleton from a stock model
 
-`exportx -f <model>.xmodel_bin -m export` gives a stock model's bones with their place in world space, offset and axes: 78 for `c_zom_der_zombie_body1`. Animate those, under the same names, and the hit locations, the ragdoll and the stock anims go on working. `bo3_base_character`, which stock zombie anims name as their `model`, comes out with no bones: use a body.
+`exportx -f <model>.xmodel_bin -m export` gives a stock model's bones with their place in world space, offset and axes: 78 for `c_zom_der_zombie_body1`. Animate those, under the same names, and the hit locations, the ragdoll and the stock anims go on working. `base_character\bo3_base_character.XMODEL_BIN`, the Model File stock zombie anims give, comes out with no bones: use a body.
+
+## Declare it with two file paths
+
+```
+"zm_mymod_idle" ( "xanim.gdf" )
+{
+	"filename" "mymod\\zm_mymod_idle.xanim_bin"
+	"model" "base_character\\bo3_base_character.XMODEL_BIN"
+	"type" "delta"
+	"looping" "0"
+}
+```
+
+`filename` starts from `xanim_export/` and `model` from `model_export/`; an asset's name in `model` fails the link (verified at link). The skill says which `type` to take.
 
 ## Put a footstep where the foot lands
 

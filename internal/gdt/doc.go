@@ -98,7 +98,7 @@
 //
 // gdt_check is the whole-GDT pass: typed references (AssetCombo targets exist
 // and have the right type; $-prefixed engine built-ins skipped), source files on
-// disk (xmodel LODs under model_export/, xanim under xanim_export/, image
+// disk (xmodel LODs and an xanim's Model File under model_export/, xanim under xanim_export/, image
 // baseImage under the root, other Path fields via SetRelativePath), parents,
 // cross-GDT duplicates. It skips the "not declared in the .awi" warning for
 // existing keys: APE writes script-built fields the static parse can't see.
