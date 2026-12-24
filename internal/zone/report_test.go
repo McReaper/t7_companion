@@ -107,7 +107,11 @@ func TestChanged(t *testing.T) {
 		"\tfile," + same + "," + stamp + ",\n" + // listed twice: checked once
 		"\tfile," + gone + "," + stamp + ",\n" +
 		"\tgdt,image,a,E8-73\n"
-	if err := os.WriteFile(filepath.Join(dir, "zm_x.deps"), []byte(deps), 0o644); err != nil {
+	record := filepath.Join(dir, "zm_x.deps")
+	if err := os.WriteFile(record, []byte(deps), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(record, linked, linked); err != nil {
 		t.Fatal(err)
 	}
 	got, err := Changed(dir, "zm_x")

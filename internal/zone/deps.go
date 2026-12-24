@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Changed lists the source files the last link read that have changed since:
@@ -15,7 +16,12 @@ import (
 // The .zone and .zpkg files are among them; GDTs are not (the linker records a
 // hash per GDT asset instead), so a GDT edit has to be checked separately.
 func Changed(dir, zoneName string) ([]string, error) {
-	files, err := depFiles(filepath.Join(dir, zoneName+".deps"))
+	path := filepath.Join(dir, zoneName+".deps")
+	files, err := depFiles(path)
+	if err != nil {
+		return nil, err
+	}
+	link, err := os.Stat(path)
 	if err != nil {
 		return nil, err
 	}
@@ -30,7 +36,7 @@ func Changed(dir, zoneName string) ([]string, error) {
 		go func() {
 			defer wg.Done()
 			for d := range next {
-				if st, err := os.Stat(d.path); err != nil || st.ModTime().Unix() > d.stamp {
+				if st, err := os.Stat(d.path); err != nil || stampOf(st.ModTime(), link.ModTime()) > d.stamp {
 					mu.Lock()
 					changed = append(changed, d.path)
 					mu.Unlock()
@@ -45,6 +51,16 @@ func Changed(dir, zoneName string) ([]string, error) {
 	wg.Wait()
 	sort.Strings(changed)
 	return changed, nil
+}
+
+// stampOf is what a link that ended at link records for a file saved at saved:
+// its Unix time, moved by the hour between the two when only one of them is in
+// daylight saving time, as the C runtime of the mod tools does. Without it, a
+// file saved in summer looks changed after every link of the winter.
+func stampOf(saved, link time.Time) int64 {
+	_, atSave := saved.Local().Zone()
+	_, atLink := link.Local().Zone()
+	return saved.Unix() + int64(atLink-atSave)
 }
 
 type dep struct {
