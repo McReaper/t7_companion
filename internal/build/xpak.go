@@ -71,6 +71,16 @@ func (a *xpakAside) settle(linked bool) string {
 	return fmt.Sprintf(".xpak written from scratch: %s -> %s", megabytes(before), megabytes(after))
 }
 
+// dropPartialXpaks removes what a link that was cancelled or crashed left of
+// an .xpak it wrote from scratch: the linker writes it as .xpak.partial and
+// never comes back to it, and it would upload with the zone/ folder.
+func dropPartialXpaks(dir string) {
+	left, _ := filepath.Glob(filepath.Join(dir, "*.xpak.partial"))
+	for _, p := range left {
+		_ = os.Remove(p)
+	}
+}
+
 func megabytes(n int64) string { return fmt.Sprintf("%.1f MB", float64(n)/1e6) }
 
 func joinNotes(a, b string) string {

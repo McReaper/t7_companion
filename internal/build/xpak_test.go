@@ -104,10 +104,10 @@ func TestFreshXpakKeepsWhatTheLinkWrote(t *testing.T) {
 }
 
 // A failed link gets every old .xpak back, over any it half wrote: they go
-// with the fastfiles the link didn't replace.
+// with the fastfiles the link didn't replace. What the linker was writing goes.
 func TestFreshXpakRestoresAfterAFailedLink(t *testing.T) {
 	before := map[string]string{"zm_x.xpak": "old", "en_zm_x.xpak": "old-en"}
-	zone, o := xpakLink(t, "usermaps", before, map[string]string{"zm_x.xpak": "partial"}, false)
+	zone, o := xpakLink(t, "usermaps", before, map[string]string{"zm_x.xpak": "partial", "en_zm_x.xpak.partial": "the linker's own, stopped"}, false)
 	rep, err := Run(&o, "zm_x", io.Discard)
 	if err != nil {
 		t.Fatal(err)

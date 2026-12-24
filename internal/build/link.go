@@ -47,7 +47,9 @@ func (p *buildPlan) linkTarget() StageResult {
 func (p *buildPlan) link(args ...string) StageResult {
 	args = append([]string{"-language", p.language}, args...)
 	// 60 min: a map's first link converts every image it packs (~23 min for the ZM Advanced template)
-	return stageRunner(p.ctx, "link", p.bin, filepath.Join(p.bin, "linker_modtools.exe"), 60*time.Minute, p.o.Verbose, p.stdout, args...)
+	sr := stageRunner(p.ctx, "link", p.bin, filepath.Join(p.bin, "linker_modtools.exe"), 60*time.Minute, p.o.Verbose, p.stdout, args...)
+	dropPartialXpaks(p.target.Zone())
+	return sr
 }
 
 // modZones are the zones a mod can have, linked one by one in this order, as
