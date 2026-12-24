@@ -51,6 +51,35 @@ func TestVectorIndexMatchesScan(t *testing.T) {
 	}
 }
 
+// A read that breaks partway leaves no index: half of one would miss, without a
+// word, the documents after the break, which the scan finds.
+func TestAReadThatBreaksPartwayLeavesNoIndex(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1) // each connection has a memory database of its own
+	for _, q := range []string{
+		`CREATE TABLE good(rowid INTEGER PRIMARY KEY, doc_id TEXT, embedding BLOB)`,
+		`INSERT INTO good VALUES (1, 'a::1', x'0000803f'), (2, 'a::2', x'0000803f')`,
+		`CREATE VIEW embeddings AS SELECT rowid, doc_id, embedding FROM good UNION ALL SELECT 3, 'a::3', json('broken')`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if ix, err := loadVecIndex(context.Background(), db); ix != nil || err == nil {
+		t.Errorf("index %+v, error %v: want the error and no index", ix, err)
+	}
+	if _, err := db.Exec(`DROP VIEW embeddings; CREATE VIEW embeddings AS SELECT rowid, doc_id, embedding FROM good`); err != nil {
+		t.Fatal(err)
+	}
+	if ix, err := loadVecIndex(context.Background(), db); err != nil || ix == nil || len(ix.rowid) != 2 {
+		t.Errorf("the same rows without the broken one: %+v, %v", ix, err)
+	}
+}
+
 func BenchmarkVectorIndexRank(b *testing.B) {
 	for _, sz := range benchSizes {
 		st, c := openBench(b, sz.docs, sz.chunks)
