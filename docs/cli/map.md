@@ -2,6 +2,8 @@
 
 These commands read a map's `.map` file as last saved, with the prefabs it places, whether Radiant runs or not, and change nothing. A layer the compile ignores is left out. Each brush they name comes with its id and the prefab that holds it: `t7kb map find --map <prefab> <id>` shows it. [All commands](../cli.md).
 
+All three are **experimental**: they work out from the files what the compiler and the game do, and few maps have borne them out. Each one's `--help` says what its answer is worth. Check a place in Radiant or in game before changing your map for it.
+
 ## `t7kb map check <map name | .map path>`
 
 Names the brush cod2map stops on when it says only `Winding point limit (64) exceeded on brush face`, and counts the map's distinct planes before `MAX_MAP_PLANES`.

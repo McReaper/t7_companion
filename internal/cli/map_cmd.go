@@ -105,7 +105,8 @@ func newMapCmd() *cobra.Command {
 func newMapCheckCmd() *cobra.Command {
 	var toolsPath string
 	check := &cobra.Command{Use: "check <map name | .map path>",
-		Short: "Name the brushes cod2map stops on, and count the map's planes",
+		Short: "Name the brushes cod2map stops on, and count the map's planes (experimental)",
+		Long:  "Name the brushes cod2map stops on, and count the map's planes.\n\n" + mapCheckLimits,
 		Args:  cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, a []string) error {
 			out, err := mapCheck(toolsPath, a[0])
@@ -124,7 +125,8 @@ func newMapCheckCmd() *cobra.Command {
 func newMapBoundsCmd() *cobra.Command {
 	var toolsPath, from string
 	cmd := &cobra.Command{Use: "bounds <map name | .map path>",
-		Short: "Find where a player can walk or jump out of the map",
+		Short: "Find where a player can walk or jump out of the map (experimental)",
+		Long:  "Find where a player can walk or jump out of the map.\n\n" + mapBoundsLimits,
 		Args:  cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, a []string) error {
 			out, err := mapBounds(toolsPath, a[0], from)
@@ -144,7 +146,8 @@ func newMapBoundsCmd() *cobra.Command {
 func newMapNavmeshCmd() *cobra.Command {
 	var toolsPath string
 	cmd := &cobra.Command{Use: "navmesh <map name | .map path>",
-		Short: "Find the floor, rooms and spawn points the compiled navmesh leaves out",
+		Short: "Find the floor, rooms and spawn points the compiled navmesh leaves out (experimental)",
+		Long:  "Find the floor, rooms and spawn points the compiled navmesh leaves out.\n\n" + mapNavmeshLimits,
 		Args:  cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, a []string) error {
 			return printIndented(c.OutOrStdout())(mapNavmesh(toolsPath, a[0]))

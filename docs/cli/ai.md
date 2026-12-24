@@ -4,6 +4,8 @@ A zombie runs on four files that name each other: its behavior tree (`.ai_bt`), 
 
 ## `t7kb ai check <aitype | file name>`
 
+**Experimental**: its rules are the ones Treyarch's own files keep, and none was tried on a link that fails, so the link decides.
+
 Reads an AI's files and says where they don't fit together. Give the aitype's name, or the name the files share.
 
 ```
