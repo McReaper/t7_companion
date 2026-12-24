@@ -39,6 +39,26 @@ func newGDTCmd() *cobra.Command {
 	return root
 }
 
+// reporting is run for a command whose answer is a verdict: once it is printed,
+// errors in it fail the command, so a script can go by the exit code.
+func (run gdtRun) reporting(out io.Writer, verdict string, fn func(*gdt.Workspace) (any, error)) error {
+	n := 0
+	err := run(out, func(w *gdt.Workspace) (any, error) {
+		v, err := fn(w)
+		if err == nil {
+			n = gdtErrors(v)
+		}
+		return v, err
+	})
+	switch {
+	case err != nil || n == 0:
+		return err
+	case n == 1:
+		return fmt.Errorf("%s1 error (see \"issues\")", verdict)
+	}
+	return fmt.Errorf("%s%d errors (see \"issues\")", verdict, n)
+}
+
 func gdtFindCmd(run gdtRun) *cobra.Command {
 	return &cobra.Command{Use: "find <asset>", Short: "List every GDT defining an asset", Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, a []string) error {
@@ -86,6 +106,8 @@ type editFlags struct {
 func gdtEditCmd(run gdtRun) *cobra.Command {
 	ef := &editFlags{}
 	cmd := &cobra.Command{Use: "edit", Short: "Create or update an asset (dry run unless --write)", Args: cobra.NoArgs,
+		Long: "Creates or updates an asset, or a batch of them, and prints what changed as JSON.\n" +
+			"A dry run unless --write. Exits with 1 when an asset has an error: nothing is written then.",
 		RunE: func(c *cobra.Command, _ []string) error { return ef.run(c, run) }}
 	fs := cmd.Flags()
 	fs.StringVar(&ef.er.File, "file", "", "GDT path relative to the root (required)")
@@ -121,7 +143,7 @@ func (ef *editFlags) run(c *cobra.Command, run gdtRun) error {
 		if err != nil {
 			return err
 		}
-		return run(c.OutOrStdout(), func(w *gdt.Workspace) (any, error) { return gdtEditBatch(w, er.File, items, !ef.write) })
+		return run.reporting(c.OutOrStdout(), "not written: ", func(w *gdt.Workspace) (any, error) { return gdtEditBatch(w, er.File, items, !ef.write) })
 	}
 	if er.Asset == "" {
 		return fmt.Errorf("--asset is required (or --batch)")
@@ -130,7 +152,7 @@ func (ef *editFlags) run(c *cobra.Command, run gdtRun) error {
 		img := ef.img
 		er.Image = &img
 	}
-	return run(c.OutOrStdout(), func(w *gdt.Workspace) (any, error) { return gdtEdit(w, er) })
+	return run.reporting(c.OutOrStdout(), "not written: ", func(w *gdt.Workspace) (any, error) { return gdtEdit(w, er) })
 }
 
 // readBatch reads --batch: a JSON file, or stdin for "-".
@@ -149,8 +171,10 @@ func (ef *editFlags) readBatch(stdin io.Reader) ([]gdtEditItem, error) {
 func gdtCheckCmd(run gdtRun) *cobra.Command {
 	var asset string
 	cmd := &cobra.Command{Use: "check <file.gdt>", Short: "Diagnose a GDT's assets (references, source files, schema, duplicates)", Args: cobra.ExactArgs(1),
+		Long: "Checks a whole GDT, or one asset of it, and prints what is wrong as JSON.\n" +
+			"Exits with 1 when it finds an error; warnings alone exit with 0.",
 		RunE: func(c *cobra.Command, a []string) error {
-			return run(c.OutOrStdout(), func(w *gdt.Workspace) (any, error) { return gdtCheck(w, a[0], asset) })
+			return run.reporting(c.OutOrStdout(), "", func(w *gdt.Workspace) (any, error) { return gdtCheck(w, a[0], asset) })
 		}}
 	cmd.Flags().StringVar(&asset, "asset", "", "only check this asset")
 	return cmd

@@ -43,6 +43,9 @@ type EditResult struct {
 	Next    []string `json:"next,omitempty"`
 }
 
+// Errors is how many of the edit's issues are errors: any refuses the write.
+func (r *EditResult) Errors() int { return countErrors(r.Issues) }
+
 // BatchResult reports a multi-asset edit of one GDT: all-or-nothing.
 type BatchResult struct {
 	File    string        `json:"file"`

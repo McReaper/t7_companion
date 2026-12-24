@@ -39,7 +39,7 @@ t7kb gdt schema material --material-type lit --filter colorMap
 
 ## `t7kb gdt edit`
 
-Creates or changes an asset, checked against the schema first: ranges, combo values, unknown keys, a material's techset, missing source files. Without `--write` it shows the changes and the issues and saves nothing. A write is atomic, keeps a `.bak`, leaves every other asset byte for byte, and is refused if the file changed meanwhile. Stock GDTs are refused: copy the stock asset into your own GDT with `--copy-from`.
+Creates or changes an asset, checked against the schema first: ranges, combo values, unknown keys, a material's techset, missing source files. Without `--write` it shows the changes and the issues and saves nothing. A write is atomic, keeps a `.bak`, leaves every other asset byte for byte, and is refused if the file changed meanwhile. Stock GDTs are refused: copy the stock asset into your own GDT with `--copy-from`. When an asset has an error, nothing is written and the command exits with 1, with or without `--write`.
 
 ```
 t7kb gdt edit --file source_data/zm_leviathan.gdt --asset my_sign --type material --set materialType=lit --set colorMap=my_sign_c
@@ -59,7 +59,7 @@ t7kb gdt edit --file source_data/zm_leviathan.gdt --asset my_sign --set surfaceT
 
 ## `t7kb gdt check <file.gdt>`
 
-Checks a whole GDT the way the linker would, before you build: field values, techset rules, that each referenced asset exists with the right type, source files on disk, missing parents, names defined twice. It lists only the assets that have a problem.
+Checks a whole GDT the way the linker would, before you build: field values, techset rules, that each referenced asset exists with the right type, source files on disk, missing parents, names defined twice. It lists only the assets that have a problem, and exits with 1 when one of them is an error.
 
 ```
 t7kb gdt check source_data/zm_leviathan.gdt
