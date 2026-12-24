@@ -1,6 +1,6 @@
 ---
 name: porting-from-engines
-description: How to port a scene, a prop or a character from another engine (Unity, Unreal) into Black Ops 3 — reading it with UnityPy or AssetRipper, turning its axes and triangle order, writing an `xmodel_export` from a script for export2bin, baking tints, tiling and non-uniform scale, flipping normal maps, turning colliders into clip, and matching its lights, sounds and particles. Use when porting a Unity or Unreal map or asset, when a converted model shows inside out or with mirrored text, a relief looks inverted, floors turn into mirrors, a prop comes out white, a doorway is blocked by an invisible wall after a port, or a converter gets `Vertex normal is 0`. Distinct from t7kb:porting-from-cods (ripping from another Call of Duty) and t7kb:assets (the BO3 side — APE, GDT, materials).
+description: How to port a scene, prop or character from Unity or Unreal into Black Ops 3. Use when porting a Unity or Unreal map or asset, when a converted model is inside out or its text mirrored, relief looks inverted, floors turn into mirrors, a prop comes out white, an invisible wall blocks a doorway after a port, or on `Vertex normal is 0`. Covers reading it with UnityPy or AssetRipper, axes and triangle order, writing an `xmodel_export` from a script, baking tints and scale, normal maps, colliders to clip, its lights, sounds and particles. Distinct from t7kb:porting-from-cods (another Call of Duty) and t7kb:assets (APE, GDT, materials in BO3).
 ---
 
 # Porting from another engine

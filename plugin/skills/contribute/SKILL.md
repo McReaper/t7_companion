@@ -1,6 +1,6 @@
 ---
 name: contribute
-description: How to improve the t7kb plugin's skills and send the change upstream as a pull request to McReaper/t7_companion — from a plugin install (fork, branch, edit, validate, `gh pr create`, only with the user's go-ahead) or from a clone of the repo. Covers when a finding deserves a new skill versus a line in an existing one, the description/trigger craft, the house body style (claim-shaped headings, symptom → cause → fix → why), the grounding bar every BO3 claim must clear (t7kb reliability → raw mod-tools install), the validator, and the mandatory follow-ups. Use when a t7kb skill's advice proved wrong, stale, or missing a step during real modding work; when a session has just verified a silent-failure trap or fix no skill mentions; when the user wants to report, fix or extend a skill, contribute, or open a PR or issue on t7kb; or when editing any `plugin/skills/*/SKILL.md`. Not for answering BO3 questions — that's t7kb:knowledge-base and the craft skills.
+description: How to improve the t7kb plugin's skills and send the change to McReaper/t7_companion as a pull request, from a plugin install or a clone. Use when a t7kb skill's advice proved wrong, stale or incomplete, when a session just verified a trap or fix no skill mentions, when the user wants to report, fix or extend a skill or open an issue or PR on t7kb, or before editing any `plugin/skills/*/SKILL.md`. Covers when a finding deserves a skill or a line, writing the description and body, the proof a BO3 claim needs, the validator, the follow-ups. Not for answering BO3 questions (t7kb:knowledge-base and the craft skills).
 ---
 
 # Contributing to the t7kb skills
@@ -70,13 +70,13 @@ plugin/skills/<name>/references/*.md   ← optional detail, one level deep
 The body only ever gets read if the description won, and Claude **undertriggers** by default — a shy, tasteful description silently loses. The house pattern:
 
 ```
-How to <do the craft> — <sub-topics in real BO3 jargon>. Use when <symptom-side situations, literal error strings>. Distinct from <sibling> (<what it owns>) — this is <the niche>.
+How to <do the craft>. Use when <symptom-side situations, literal error strings>. Covers <sub-topics in real BO3 jargon>. Distinct from <sibling> (<what it owns>).
 ```
 
-- **Hard format rules** (the validator enforces them): ≤ **1,024 characters** — counted as characters, not bytes; **no XML-like tags**, so write placeholders as `…` or `{name}`, never `<name>`; **no `: ` or ` #`** inside the unquoted value (strict YAML rejects it — rephrase a literal error string's colon away); **third person**, no "you". Treat a description that lands at 1,005+ as a smell: it was optimised to the ceiling rather than to the reader.
+- **Hard format rules** (the validator enforces them): ≤ **700 characters**, and 15,000 for all the skills together, because every installed plugin's skills share one budget: past it, Claude Code keeps whole the descriptions of the skills the user has used and cuts the others to the same length, 300 characters or less in a full setup. **Put the commonest symptoms in the first 300**; **no XML-like tags**, so write placeholders as `…` or `{name}`, never `<name>`; **no `: ` or ` #`** inside the unquoted value (strict YAML rejects it — rephrase a literal error string's colon away); **third person**, no "you".
 - **Jargon density is a feature.** `iwfx`, `angleVelRoll`, `scriptparsetree`, `clientfield` are what users actually type; "effects and particles" matches nothing.
 - **Trigger on symptoms, not topics** — "a wallbuy shows Cost 0", "zombies blind to a player in plain sight" — and paste the exact error string when the craft has one.
-- **Name the negative** and keep the **"Distinct from" clause** on anything adjacent to a sibling. When trimming, cut connectives and hedges — never a symptom, an error string, or the boundary.
+- **Name the negative** and keep the **"Distinct from" clause** on anything adjacent to a sibling. When trimming, cut the sub-topics the body covers, then connectives — never a symptom, an error string, or the boundary.
 
 ## Body style
 
@@ -101,12 +101,11 @@ A wrong skill is worse than a missing one — it's confidently wrong at the top 
 
 ## Required follow-ups when you add, rename, or remove a skill
 
-1. **`knowledge-base`'s description** names every other domain skill to route around trigger overlap — add the new one (the validator checks this).
-2. **`.claude-plugin/marketplace.json`** — the plugin description enumerates the domains; add it there.
-3. **`README.md`'s detailed diagram** — its "Modding skills" box lists every domain skill, its node id the skill's directory (`-` as `_`): add, rename or remove it there. CI's `TestREADMEDiagramMatchesTheCode` says so if you forget.
-4. **`CLAUDE.md`** — only if the change alters how a contributor works on the repo.
-5. **The skill that owns a workflow, whenever the tool surface changes** — in the same commit, or agents keep using the old route (a new MCP tool the owning skill doesn't mention goes unused).
-6. **Commit** as `feat(skills):` for a new skill, `docs(skills):` for an edit. The manifest version is bumped at release, not per edit.
+1. **`.claude-plugin/marketplace.json`** — the plugin description enumerates the domains; add it there.
+2. **`README.md`'s detailed diagram** — its "Modding skills" box lists every domain skill, its node id the skill's directory (`-` as `_`): add, rename or remove it there. CI's `TestREADMEDiagramMatchesTheCode` says so if you forget.
+3. **`CLAUDE.md`** — only if the change alters how a contributor works on the repo.
+4. **The skill that owns a workflow, whenever the tool surface changes** — in the same commit, or agents keep using the old route (a new MCP tool the owning skill doesn't mention goes unused).
+5. **Commit** as `feat(skills):` for a new skill, `docs(skills):` for an edit. The manifest version is bumped at release, not per edit.
 
 ## Test the trigger, not just the prose
 

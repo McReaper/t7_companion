@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -31,7 +32,7 @@ func TestREADMEDiagramMatchesTheCode(t *testing.T) {
 	for _, problem := range d.problems() {
 		t.Error(problem)
 	}
-	checkBox(t, d, skillsBox, "a domain skill (t7kb:knowledge-base routes to every one)", domainSkills(t),
+	checkBox(t, d, skillsBox, "a domain skill of plugin/skills", domainSkills(t),
 		"add `%s[\"…\"]`, labelled with the skill's craft")
 	checkBox(t, d, modToolsBox, "an executable t7kb runs", executables(t),
 		"add `%s[\"…\"]`, labelled with the mod tool's name")
@@ -92,21 +93,21 @@ func checkServer(t *testing.T, d *diagram) {
 	}
 }
 
-// domainSkills are the skills t7kb:knowledge-base's description routes to:
-// check_skills.py makes it name every domain skill.
+// notDomain are the skills about t7kb itself, which hold no modding craft.
+var notDomain = []string{"knowledge-base", "contribute", "setup-or-update"}
+
+// domainSkills are the plugin's skills that hold a modding craft.
 func domainSkills(t *testing.T) map[string]string {
 	t.Helper()
-	b, err := os.ReadFile("../../plugin/skills/knowledge-base/SKILL.md")
-	if err != nil {
-		t.Fatal(err)
+	files, err := filepath.Glob("../../plugin/skills/*/SKILL.md")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no skill under plugin/skills (%v)", err)
 	}
-	front := strings.SplitN(string(b), "\n---", 2)[0]
 	out := map[string]string{}
-	for _, m := range regexp.MustCompile(`t7kb:([a-z0-9-]+)`).FindAllStringSubmatch(front, -1) {
-		out[strings.ReplaceAll(m[1], "-", "_")] = "the skill plugin/skills/" + m[1]
-	}
-	if len(out) == 0 {
-		t.Fatal("t7kb:knowledge-base's description routes to no skill")
+	for _, f := range files {
+		if name := filepath.Base(filepath.Dir(f)); !slices.Contains(notDomain, name) {
+			out[strings.ReplaceAll(name, "-", "_")] = "the skill plugin/skills/" + name
+		}
 	}
 	return out
 }
