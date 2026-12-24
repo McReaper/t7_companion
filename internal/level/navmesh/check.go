@@ -50,8 +50,8 @@ type Report struct {
 }
 
 // Check compares a compiled mesh with the .map at path.
-func Check(mapSource, path string, compiled *hkt.Mesh, materials func(string) bounds.Material) (*Report, error) {
-	floor, err := bounds.Floor(mapSource, path, Every, materials)
+func Check(mapSource, path string, compiled *hkt.Mesh, stops func(string) bool) (*Report, error) {
+	floor, err := bounds.Floor(mapSource, path, Every, stops)
 	if err != nil {
 		return nil, err
 	}

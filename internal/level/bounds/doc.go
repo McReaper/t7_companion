@@ -13,7 +13,8 @@
 //
 // What stops a player is what the engine says (scene): the world's brushes and
 // patches with a solid or playerClip material, but not those flagged
-// nonColliding or weaponClip; and brush models, but not the doors players buy.
+// nonColliding or weaponClip, and not the sky, which a player walks and falls
+// through; and brush models, but not the doors players buy.
 // A trigger_hurt of 20 or more, a kill_brush or a trigger_out_of_bounds takes care of whoever
 // gets there: past one is no opening. In a map with zones, a floor none of them
 // holds is one, _zm.gsc killing the player there.

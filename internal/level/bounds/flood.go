@@ -85,7 +85,7 @@ func (f *flood) to(c column, z, climb float64) (footing, float64) {
 	switch {
 	case over < max(z, floor.hi)+headroom(z, floor.hi):
 		return stopped, z
-	case math.IsInf(floor.hi, -1) || floor.sky:
+	case math.IsInf(floor.hi, -1):
 		if f.guard(x, y, floor.hi, z) {
 			return guarded, z
 		}

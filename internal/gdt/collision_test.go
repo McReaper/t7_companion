@@ -18,13 +18,13 @@ func TestStopsPlayersReadsTheMaterialsCollision(t *testing.T) {
 		mat("s_pool_clip", "\t\t\"surfaceType\" \"water\"\r\n\t\t\"playerClip\" \"1\"\r\n")+
 		mat("s_sky", "\t\t\"sky\" \"1\"\r\n")+
 		"\t\"s_child\" [ \"s_water\" ]\r\n\t{\r\n\t}\r\n}\r\n"))
-	for name, want := range map[string][2]bool{
-		"s_wall": {true, false}, "s_clip": {true, false}, "s_water": {false, false}, "s_volume": {false, false},
-		"s_missile": {false, false}, "s_full": {true, false}, "s_pool": {false, false}, "s_pool_clip": {true, false},
-		"s_sky": {true, true}, "s_child": {false, false}, "s_nobody_defines": {true, false},
+	for name, want := range map[string]bool{
+		"s_wall": true, "s_clip": true, "s_water": false, "s_volume": false,
+		"s_missile": false, "s_full": true, "s_pool": false, "s_pool_clip": true,
+		"s_sky": false, "s_child": false, "s_nobody_defines": true,
 	} {
-		if stops, sky := w.StopsPlayers(name); stops != want[0] || sky != want[1] {
-			t.Errorf("%s: stops %v, sky %v, want %v", name, stops, sky, want)
+		if got := w.StopsPlayers(name); got != want {
+			t.Errorf("%s: stops %v, want %v", name, got, want)
 		}
 	}
 }

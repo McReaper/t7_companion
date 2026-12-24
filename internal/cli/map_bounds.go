@@ -78,16 +78,16 @@ func mapBounds(toolsPath, mapArg, from string) (*mapBoundsOut, error) {
 	return mapBoundsAnswer(r, baseName(path), filepath.ToSlash(self)), nil
 }
 
-// playerMaterials reads what each material does to a player, once.
-func playerMaterials(w *gdt.Workspace) func(string) bounds.Material {
-	known := map[string]bounds.Material{}
-	return func(name string) bounds.Material {
-		m, ok := known[name]
+// playerMaterials tells whether a material stops a player, reading each once.
+func playerMaterials(w *gdt.Workspace) func(string) bool {
+	known := map[string]bool{}
+	return func(name string) bool {
+		stops, ok := known[name]
 		if !ok {
-			m.Stops, m.Sky = w.StopsPlayers(name)
-			known[name] = m
+			stops = w.StopsPlayers(name)
+			known[name] = stops
 		}
-		return m
+		return stops
 	}
 }
 

@@ -68,8 +68,8 @@ func TestWhatASolidFillsOfAColumn(t *testing.T) {
 }
 
 func TestSpansThatTouchAreOne(t *testing.T) {
-	got := join([]span{{lo: 20, hi: 21}, {lo: 3, hi: 8, steep: true}, {lo: 0, hi: 5, sky: true}, {lo: 10, hi: 12, sky: true}, {lo: 11, hi: 11.5, steep: true}, {lo: 8, hi: 9}})
-	want := []span{{lo: 0, hi: 9}, {lo: 10, hi: 12, sky: true}, {lo: 20, hi: 21}} // each its top's
+	got := join([]span{{lo: 20, hi: 21}, {lo: 3, hi: 8, steep: true}, {lo: 0, hi: 5}, {lo: 10, hi: 12}, {lo: 11, hi: 11.5, steep: true}, {lo: 8, hi: 9}})
+	want := []span{{lo: 0, hi: 9}, {lo: 10, hi: 12}, {lo: 20, hi: 21}} // each its top's
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("%+v, want %+v", got, want)
 	}

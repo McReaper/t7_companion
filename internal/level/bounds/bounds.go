@@ -38,8 +38,8 @@ var ErrNoStart = errors.New("no player spawn to start from")
 // Check walks, then jumps, everywhere a player gets to in the .map at path,
 // from the points given or else from its spawns, and finds where they leave
 // it.
-func Check(mapSource, path string, from []mapfile.Vec3, materials func(string) Material) (*Report, error) {
-	f, missing, err := walk(mapSource, path, from, materials)
+func Check(mapSource, path string, from []mapfile.Vec3, stops func(string) bool) (*Report, error) {
+	f, missing, err := walk(mapSource, path, from, stops)
 	if err != nil {
 		return nil, err
 	}
@@ -51,8 +51,8 @@ func Check(mapSource, path string, from []mapfile.Vec3, materials func(string) M
 
 // Floor is where players walk to from the spawns of the .map at path: a point
 // every so many units each way, on whole multiples of them.
-func Floor(mapSource, path string, every int, materials func(string) Material) ([]mapfile.Vec3, error) {
-	f, _, err := walk(mapSource, path, nil, materials)
+func Floor(mapSource, path string, every int, stops func(string) bool) ([]mapfile.Vec3, error) {
+	f, _, err := walk(mapSource, path, nil, stops)
 	if err != nil {
 		return nil, err
 	}
@@ -66,8 +66,8 @@ func Floor(mapSource, path string, every int, materials func(string) Material) (
 }
 
 // walk walks everywhere a player gets to without a jump.
-func walk(mapSource, path string, from []mapfile.Vec3, materials func(string) Material) (*flood, []mapsrc.Missing, error) {
-	s, missing, err := readScene(mapSource, path, materials)
+func walk(mapSource, path string, from []mapfile.Vec3, stops func(string) bool) (*flood, []mapsrc.Missing, error) {
+	s, missing, err := readScene(mapSource, path, stops)
 	if err != nil {
 		return nil, nil, err
 	}
