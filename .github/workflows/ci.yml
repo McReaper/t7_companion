@@ -141,7 +141,9 @@ jobs:
       - name: Install gremlins
         run: go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0
       - name: Mutate the changed lines
-        run: gremlins unleash --diff "origin/${{ github.base_ref }}" -o gremlins.json || echo "gremlins exited $?"
+        run: |
+          ulimit -v 4194304 # 4 GB a process: a mutant that allocates without end fails its test instead of taking the runner down
+          gremlins unleash --diff "origin/${{ github.base_ref }}" -o gremlins.json || echo "gremlins exited $?"
       - name: Report
         if: always()
         run: python3 .github/scripts/mutation_report.py gremlins.json "${{ github.server_url }}/${{ github.repository }}/blob/${{ github.sha }}" >> "$GITHUB_STEP_SUMMARY"
