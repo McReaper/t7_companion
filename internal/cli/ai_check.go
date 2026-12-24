@@ -8,6 +8,7 @@ import (
 
 	"github.com/McReaper/t7_companion/internal/ai"
 	"github.com/McReaper/t7_companion/internal/gdt"
+	"github.com/McReaper/t7_companion/internal/install"
 )
 
 const maxAIProblems = 40
@@ -77,10 +78,8 @@ func ownFolder(root, name string) (string, error) {
 	if filepath.Base(name) != name {
 		return "", fmt.Errorf("map %q: give its name alone", name)
 	}
-	for _, kind := range []string{"usermaps", "mods"} {
-		if dir := filepath.Join(root, kind, name); dirExists(dir) {
-			return dir, nil
-		}
+	if t, ok := install.Find(root, name); ok {
+		return t.Dir(), nil
 	}
 	return "", fmt.Errorf("no map and no mod is named %q (usermaps/, mods/)", name)
 }

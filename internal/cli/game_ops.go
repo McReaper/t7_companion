@@ -3,14 +3,13 @@ package cli
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/McReaper/t7_companion/internal/build"
 	"github.com/McReaper/t7_companion/internal/gamelog"
+	"github.com/McReaper/t7_companion/internal/install"
 )
 
 // Answers are capped: a load prints thousands of lines, and this lands in an
@@ -59,21 +58,9 @@ type gameLogOut struct {
 // variable so tests can stand in.
 var gameProcs = func() gamelog.Game { return build.NewGames() }
 
-// gameRoot is the game's root: $TA_GAME_PATH, else the mod-tools root, as the
-// build's run stage takes it.
-func gameRoot(toolsPath string) (string, error) {
-	if g := strings.TrimRight(os.Getenv("TA_GAME_PATH"), `\/`); g != "" {
-		return g, nil
-	}
-	if r := toolsRoot(toolsPath); r != "" {
-		return r, nil
-	}
-	return "", fmt.Errorf("no game path: pass tools_path / --tools-path or set TA_TOOLS_PATH (or TA_GAME_PATH)")
-}
-
 // gameLog reads the current console_mp.log, or the one at a.Path.
 func gameLog(a gameLogArgs) (*gameLogOut, error) {
-	game, err := gameRoot(a.ToolsPath)
+	game, err := install.Game("", a.ToolsPath)
 	if err != nil && a.Path == "" {
 		return nil, err
 	}
@@ -96,12 +83,15 @@ func gameLog(a gameLogArgs) (*gameLogOut, error) {
 	}
 	l.Lines = slices.DeleteFunc(l.Lines, func(ln gamelog.Line) bool { return ln.N <= a.After })
 	out.Lines = launchLines(l)
-	isMod := a.Name != "" && dirExists(filepath.Join(game, "mods", a.Name)) && !dirExists(filepath.Join(game, "usermaps", a.Name))
+	target, ok := install.Find(game, a.Name)
+	if !ok {
+		target = install.Map(game, a.Name)
+	}
 	sortName := a.Name
-	if isMod {
+	if target.Mod {
 		sortName = "" // a mod's run loads no map of its name
 	}
-	s := gamelog.Sort(l, sortName, gamelog.Zoned(game, a.Name, isMod))
+	s := gamelog.Sort(l, sortName, gamelog.Zoned(target))
 	out.MapLoads, out.Loaded, out.StockLookups = s.MapLoads, s.Loaded, stockLookups(s)
 	out.ScriptErrors, out.MapProblems = capLines(s.Script, gameMaxScript), capLines(s.Own, gameMaxProblems)
 	if n := len(s.Script) - len(out.ScriptErrors) + len(s.Own) - len(out.MapProblems); n > 0 {
@@ -191,9 +181,4 @@ func stockLookups(s gamelog.Summary) string {
 		return ""
 	}
 	return fmt.Sprintf("%d (%s): stock assets the map doesn't zone, which every load fails to find", s.NoiseAll, gamelog.Kinds(s.Noise))
-}
-
-func dirExists(p string) bool {
-	fi, err := os.Stat(p)
-	return err == nil && fi.IsDir()
 }

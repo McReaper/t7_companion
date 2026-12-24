@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/McReaper/t7_companion/internal/gdt"
+	"github.com/McReaper/t7_companion/internal/install"
 )
 
 var (
@@ -15,20 +16,11 @@ var (
 	wsCache = map[string]*gdt.Workspace{}
 )
 
-// toolsRoot is the mod-tools root a tool works on: its tools_path argument,
-// else $TA_TOOLS_PATH.
-func toolsRoot(toolsPath string) string {
-	if toolsPath == "" {
-		toolsPath = os.Getenv("TA_TOOLS_PATH")
-	}
-	return strings.TrimRight(toolsPath, `\/`)
-}
-
 // workspace opens (and caches, for the long-lived MCP server) the mod-tools root.
 func workspace(toolsPath string) (*gdt.Workspace, error) {
-	root := toolsRoot(toolsPath)
-	if root == "" {
-		return nil, fmt.Errorf("no mod-tools path: pass tools_path / --tools-path or set TA_TOOLS_PATH")
+	root, err := install.Tools(toolsPath)
+	if err != nil {
+		return nil, err
 	}
 	root = filepath.Clean(root)
 	key := strings.ToLower(root) // C:\x and c:/x are one install

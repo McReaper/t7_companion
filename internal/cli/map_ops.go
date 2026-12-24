@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/McReaper/t7_companion/internal/build"
+	"github.com/McReaper/t7_companion/internal/install"
 	"github.com/McReaper/t7_companion/internal/radiant"
 )
 
@@ -33,9 +34,9 @@ type radiantOpenOut struct {
 
 // radiantOpen makes a Radiant show the map (internal/radiant has the rules).
 func radiantOpen(ctx context.Context, toolsPath, mapArg string, pid int, reload, discard bool) (*radiantOpenOut, error) {
-	root := toolsRoot(toolsPath)
-	if root == "" {
-		return nil, fmt.Errorf("no mod-tools path: pass tools_path / --tools-path or set TA_TOOLS_PATH")
+	root, err := install.Tools(toolsPath)
+	if err != nil {
+		return nil, err
 	}
 	mapPath, err := mapFile(root, mapArg)
 	if err != nil {
@@ -63,12 +64,12 @@ func mapFile(root, arg string) (string, error) {
 	case strings.EqualFold(filepath.Ext(arg), ".map"):
 		p = arg
 		if !filepath.IsAbs(p) {
-			p = filepath.Join(root, "map_source", p)
+			p = filepath.Join(install.MapSource(root), p)
 		}
 	case len(arg) < 3 || strings.ContainsAny(arg, `/\`):
 		return "", fmt.Errorf("%q is no map name (zm_castle) nor a .map path", arg)
 	default:
-		p = filepath.Join(root, "map_source", strings.ToLower(arg[:2]), arg+".map")
+		p = install.Map(root, arg).Source()
 	}
 	if _, err := os.Stat(p); err != nil {
 		return "", fmt.Errorf("no map at %s (create makes a new one)", p)

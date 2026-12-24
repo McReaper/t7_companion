@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/McReaper/t7_companion/internal/install"
 )
 
 // Game is the running game as a watcher sees it, besides its logs.
@@ -85,8 +87,7 @@ func (w *Watcher) Tick() {
 	if w.logs == nil {
 		w.start, w.logs, w.pids, w.said = time.Now(), map[string]*follow{}, map[int]bool{}, map[string]bool{}
 	}
-	paths, _ := filepath.Glob(filepath.Join(w.Root, "mods", "*", LogName))
-	for _, p := range append(paths, filepath.Join(w.Root, LogName)) {
+	for _, p := range append(install.Mod(w.Root, "*").Glob(LogName), filepath.Join(w.Root, LogName)) {
 		w.readLog(p)
 	}
 	w.watchProcesses()
@@ -218,7 +219,7 @@ func (w *Watcher) loaded(f *follow, l Line) {
 	if name == "" {
 		name = "the map"
 	}
-	ln.zoned = Zoned(w.Root, mod, isMod)
+	ln.zoned = Zoned(install.Target{Root: w.Root, Name: mod, Mod: isMod})
 	var mine []string
 	for _, lk := range ln.lookups {
 		_, asset, _ := lookupOf(lk.Text)

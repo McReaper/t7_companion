@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/McReaper/t7_companion/internal/install"
 	"github.com/McReaper/t7_companion/internal/zone"
 )
 
@@ -63,16 +64,13 @@ func (w *RecordWatcher) Tick() {
 		w.stages = map[string]string{}
 		w.last = w.lastOnDisk()
 	}
-	for _, kind := range []string{"usermaps", "mods"} {
-		for _, ext := range []string{"deps", "errorlog", "deps.partial"} {
-			paths, _ := filepath.Glob(filepath.Join(w.Root, kind, "*", "zone_source", "*", "assetinfo", "*."+ext))
-			for _, p := range paths {
-				w.note(w.links, p, filepath.Dir(filepath.Dir(filepath.Dir(filepath.Dir(p)))), now)
-			}
+	for _, ext := range []string{"deps", "errorlog", "deps.partial"} {
+		for _, p := range install.Glob(w.Root, "zone_source", "*", "assetinfo", "*."+ext) {
+			w.note(w.links, p, filepath.Dir(filepath.Dir(filepath.Dir(filepath.Dir(p)))), now)
 		}
 	}
 	for _, ext := range []string{"lin", "errlog"} {
-		paths, _ := filepath.Glob(filepath.Join(w.Root, "map_source", "*", "*."+ext))
+		paths, _ := filepath.Glob(filepath.Join(install.MapSource(w.Root), "*", "*."+ext))
 		for _, p := range paths {
 			w.note(w.compiles, p, strings.TrimSuffix(p, filepath.Ext(p)), now)
 		}
@@ -90,7 +88,7 @@ func (w *RecordWatcher) Tick() {
 // ranByT7kb reports whether a build t7kb ran wrote a target's link records
 // written since: its own line says the link.
 func (w *RecordWatcher) ranByT7kb(target string, since time.Time) bool {
-	kind := strings.TrimSuffix(filepath.Base(filepath.Dir(target)), "s") // usermaps, mods
+	kind := install.At(target).Kind()
 	for _, s := range w.states {
 		if s.Kind == kind && strings.EqualFold(s.Target, filepath.Base(target)) && !since.Before(s.Started.Add(-2*time.Second)) &&
 			(!s.Done || !since.After(s.Ended.Add(2*time.Second))) {
@@ -209,7 +207,7 @@ func (w *RecordWatcher) sayLink(target string, since time.Time) {
 		prev = &lastLink{}
 	}
 	name := w.rel(target)
-	log, _ := readLinkLogs(filepath.Join(target, "zone_source"), since)
+	log, _ := readLinkLogs(install.At(target).ZoneSource(), since)
 	for i, s := range log.errors {
 		log.errors[i] = w.short(s)
 	}
@@ -247,13 +245,11 @@ const ledStamp = "Jan 2 15:04"
 // light stage writes, so what a compile since brought in (a light, an
 // emissive model, a probe) shows as that bake left it until the next one.
 func (w *RecordWatcher) staleLight(target string) {
-	name := filepath.Base(target)
-	pp, _, _ := strings.Cut(name, "_") // zm, mp
-	if filepath.Base(filepath.Dir(target)) != "usermaps" {
+	t := install.At(target)
+	if t.Mod {
 		return
 	}
-	maps := filepath.Join(w.Root, "share", "raw", "maps", pp)
-	led, bsp := fileMTime(filepath.Join(maps, name+".led")), fileMTime(filepath.Join(maps, name+".d3dbsp"))
+	led, bsp := fileMTime(t.Compiled(".led")), fileMTime(t.Compiled(".d3dbsp"))
 	if led.IsZero() || !bsp.After(led.Add(2*time.Second)) || w.lit[target].Equal(led) {
 		return
 	}
@@ -332,17 +328,14 @@ func ofThemNew(all, fresh []string) string {
 // it sees names them all.
 func (w *RecordWatcher) lastOnDisk() map[string]*lastLink {
 	last := map[string]*lastLink{}
-	for _, kind := range []string{"usermaps", "mods"} {
-		dirs, _ := filepath.Glob(filepath.Join(w.Root, kind, "*", "zone_source"))
-		for _, zoneSource := range dirs {
-			target := filepath.Dir(zoneSource)
-			since := lastLinked(zoneSource)
-			log, _ := readLinkLogs(zoneSource, since)
-			for i, s := range log.warnings {
-				log.warnings[i] = w.short(s)
-			}
-			last[target] = &lastLink{broke: len(log.errors) > 0 || len(w.unfinished(target, since)) > 0, warnings: setOf(log.warnings)}
+	for _, zoneSource := range install.Glob(w.Root, "zone_source") {
+		target := filepath.Dir(zoneSource)
+		since := lastLinked(zoneSource)
+		log, _ := readLinkLogs(zoneSource, since)
+		for i, s := range log.warnings {
+			log.warnings[i] = w.short(s)
 		}
+		last[target] = &lastLink{broke: len(log.errors) > 0 || len(w.unfinished(target, since)) > 0, warnings: setOf(log.warnings)}
 	}
 	return last
 }
@@ -424,7 +417,7 @@ func setOf(list []string) map[string]bool {
 // .deps.partial written by this link and not followed by its .deps is a link
 // that stopped there, and a fatal error writes no errorlog.
 func (w *RecordWatcher) unfinished(target string, since time.Time) []string {
-	parts, _ := filepath.Glob(filepath.Join(target, "zone_source", "*", "assetinfo", "*.deps.partial"))
+	parts := install.At(target).Glob("zone_source", "*", "assetinfo", "*.deps.partial")
 	var cut []string
 	for _, p := range parts {
 		m := fileMTime(p)
@@ -440,7 +433,7 @@ func (w *RecordWatcher) unfinished(target string, since time.Time) []string {
 // missing names the assets the zones the link wrote looked up and found in no
 // GDT: the linker links on without them and logs nothing.
 func (w *RecordWatcher) missing(target string, since time.Time) []string {
-	dir := filepath.Join(target, "zone_source", "all", "assetinfo")
+	dir := install.At(target).AssetInfo()
 	deps, _ := filepath.Glob(filepath.Join(dir, "*.deps"))
 	var ids []string
 	for _, d := range deps {
@@ -469,7 +462,7 @@ func (w *RecordWatcher) sayCompile(base string, since time.Time) {
 		parts = append(parts, fmt.Sprintf("%s.errlog places %d problem(s): %s", w.rel(base), n, named(placed, n)))
 	}
 	head := "compile of " + w.rel(base) + ".map"
-	if bsp := w.bspOf(base); fileMTime(bsp).Before(since) && !w.ranByT7kb(filepath.Join(w.Root, "usermaps", filepath.Base(base)), since) {
+	if bsp := w.bspOf(base); fileMTime(bsp).Before(since) && !w.ranByT7kb(install.Map(w.Root, filepath.Base(base)).Dir(), since) {
 		head += fmt.Sprintf(" stopped before it finished (a fatal error, a crash or a stop): it didn't write %s, and its error went only to "+
 			"the Launcher's console: ask for it, or compile again with build, which reports it", w.rel(bsp))
 		if len(parts) > 0 {

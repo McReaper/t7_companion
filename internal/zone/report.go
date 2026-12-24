@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/McReaper/t7_companion/internal/asset"
+	"github.com/McReaper/t7_companion/internal/install"
 )
 
 // Packed is one asset the link wrote into the fastfile.
@@ -89,8 +90,8 @@ func matches(r, want asset.ID) bool {
 // map, mods/<name> for a mod.
 func ReportDir(root, name string) (string, error) {
 	var tried []string
-	for _, kind := range []string{"usermaps", "mods"} {
-		dir := filepath.Join(root, kind, name, "zone_source", "all", "assetinfo")
+	for _, t := range install.Either(root, name) {
+		dir := t.AssetInfo()
 		if _, err := os.Stat(dir); err == nil {
 			return dir, nil
 		}

@@ -2,11 +2,11 @@ package cli
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 
+	"github.com/McReaper/t7_companion/internal/install"
 	"github.com/McReaper/t7_companion/internal/level"
 )
 
@@ -28,7 +28,7 @@ var (
 // in: the tile the install's maps have it at most, else its GDT's tiling at
 // texelsPerUnit. Nil when the map is in no install.
 func mapTiles(mapPath string) level.Tiles {
-	return tilesIn(installOf(mapPath))
+	return tilesIn(install.Of(mapPath))
 }
 
 // tilesIn sizes a material's tile in an install; nil for no install.
@@ -64,20 +64,4 @@ func tileUses(root string) map[string]level.TileUse {
 	u := level.ScanTiles(root)
 	tileUse[key] = u
 	return u
-}
-
-// installOf is the mod-tools root a map lives in: the nearest folder above it
-// that holds deffiles, else $TA_TOOLS_PATH's.
-func installOf(mapPath string) string {
-	if mapPath != "" {
-		for d := filepath.Dir(mapPath); ; d = filepath.Dir(d) {
-			if fi, err := os.Stat(filepath.Join(d, "deffiles")); err == nil && fi.IsDir() {
-				return d
-			}
-			if filepath.Dir(d) == d {
-				break
-			}
-		}
-	}
-	return toolsRoot("")
 }

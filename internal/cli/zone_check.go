@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sort"
 
+	"github.com/McReaper/t7_companion/internal/install"
 	"github.com/McReaper/t7_companion/internal/zone"
 )
 
@@ -41,9 +42,9 @@ type zoneCheckResult struct {
 // still lists them. Works before the first link (from the zone files) and
 // better after (from the linker's report).
 func zoneCheck(toolsPath, name string) (*zoneCheckResult, error) {
-	root := toolsRoot(toolsPath)
-	if root == "" {
-		return nil, fmt.Errorf("no mod-tools path: pass tools_path / --tools-path or set TA_TOOLS_PATH")
+	root, err := install.Tools(toolsPath)
+	if err != nil {
+		return nil, err
 	}
 	zf, err := zone.ZoneFile(root, name)
 	if err != nil {

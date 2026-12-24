@@ -1,8 +1,7 @@
 package cli
 
 import (
-	"fmt"
-
+	"github.com/McReaper/t7_companion/internal/install"
 	"github.com/McReaper/t7_companion/internal/scaffold"
 )
 
@@ -21,9 +20,9 @@ type createResult struct {
 // write, creates it. A dry run (the default) lists the files and any that
 // already exist; a write refuses when one does.
 func createOp(toolsPath, name, template string, zones []string, write bool) (*createResult, error) {
-	root := toolsRoot(toolsPath)
-	if root == "" {
-		return nil, fmt.Errorf("no mod-tools path: pass tools_path / --tools-path or set TA_TOOLS_PATH")
+	root, err := install.Tools(toolsPath)
+	if err != nil {
+		return nil, err
 	}
 	p, err := scaffold.NewPlan(root, name, template, zones)
 	if err != nil {

@@ -73,15 +73,6 @@ func (a *xpakAside) settle(linked bool) string {
 
 func megabytes(n int64) string { return fmt.Sprintf("%.1f MB", float64(n)/1e6) }
 
-// zoneDir is the folder the link writes the target's fastfiles to.
-func (p *buildPlan) zoneDir() string {
-	kind := "usermaps"
-	if p.o.Mod {
-		kind = "mods"
-	}
-	return filepath.Join(p.game, kind, p.name, "zone")
-}
-
 func joinNotes(a, b string) string {
 	if a == "" || b == "" {
 		return a + b

@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/McReaper/t7_companion/internal/install"
 )
 
 // Tile is the world units one repeat of a material spans on a face, across (u)
@@ -40,7 +42,7 @@ type TileUse struct {
 // A map or folder that can't be read is left out.
 func ScanTiles(root string) map[string]TileUse {
 	counts := map[string]map[[2]float64]int{}
-	_ = filepath.WalkDir(filepath.Join(root, "map_source"), func(p string, d fs.DirEntry, err error) error {
+	_ = filepath.WalkDir(install.MapSource(root), func(p string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() && strings.EqualFold(filepath.Ext(p), ".map") {
 			scanFaces(p, counts)
 		}

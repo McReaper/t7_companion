@@ -12,6 +12,7 @@ import (
 
 	"github.com/McReaper/t7_companion/internal/build"
 	"github.com/McReaper/t7_companion/internal/gamelog"
+	"github.com/McReaper/t7_companion/internal/install"
 	"github.com/McReaper/t7_companion/internal/level"
 )
 
@@ -55,13 +56,13 @@ func newWatchCmd() *cobra.Command {
 // build the mod tools run and what each Radiant whose bridge runs reports,
 // until ctx ends.
 func watch(ctx context.Context, toolsPath string, out io.Writer, g gamelog.Game, runs func(string) bool) error {
-	root, err := gameRoot(toolsPath)
+	root, err := install.Game("", toolsPath)
 	if err != nil {
 		return err
 	}
 	say := func(s string) { fmt.Fprintln(out, s) }
 	sources := []source{&gamelog.Watcher{Root: root, Game: g, Out: say}, &level.Watcher{Machine: radiantMachine, Out: say, Quiet: watchQuiet}}
-	if tools := toolsRoot(toolsPath); tools != "" {
+	if tools, err := install.Tools(toolsPath); err == nil {
 		sources = append(sources, &build.RecordWatcher{Root: tools, Runs: runs, Out: say, Settle: watchSettle,
 			Builds: func() []build.State { return buildStates(tools) }})
 	}

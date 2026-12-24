@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 
+	"github.com/McReaper/t7_companion/internal/install"
 	"github.com/McReaper/t7_companion/internal/level"
 	"github.com/McReaper/t7_companion/internal/level/mapsrc"
 )
@@ -43,15 +44,15 @@ type planesShare struct {
 
 // mapCheck finds what stops cod2map in a .map file and its prefabs.
 func mapCheck(toolsPath, mapArg string) (*mapCheckOut, error) {
-	root := toolsRoot(toolsPath)
-	if root == "" {
-		return nil, fmt.Errorf("no mod-tools path: pass tools_path / --tools-path or set TA_TOOLS_PATH")
+	root, err := install.Tools(toolsPath)
+	if err != nil {
+		return nil, err
 	}
 	path, err := mapFile(root, mapArg)
 	if err != nil {
 		return nil, err
 	}
-	src := filepath.Join(root, "map_source")
+	src := install.MapSource(root)
 	r, err := mapsrc.Check(src, path)
 	if err != nil {
 		return nil, err

@@ -147,9 +147,6 @@ func TestGameLogErrors(t *testing.T) {
 	if _, err := gameLog(gameLogArgs{}); err == nil || !strings.HasPrefix(err.Error(), "no game path") {
 		t.Errorf("no game root: %v", err)
 	}
-	if g, err := gameRoot(game); err != nil || g != game {
-		t.Errorf("the tools path stands for the game root: %q %v", g, err)
-	}
 }
 
 func TestGameLogToolAndCommand(t *testing.T) {
