@@ -122,7 +122,7 @@ const mapEditHelp = "Edit the map open in Radiant: a batch of ops, applied in or
 	"as the install's maps use it), tiles start on origin (default 0 0 0, so faces given the same tile line up across " +
 	"brushes)\n" +
 	"Ids are map_find's, or @n: what op " +
-	"n of this batch made (every copy of a copy op), so a brush placed, textured and copied is one undo step. A point " +
+	"n of this batch made (every copy of a copy op), so one batch places, textures and copies a brush. A point " +
 	"entity keeps its id; a world brush or an entity that owns brushes is rebuilt and gets a new one (was gives " +
 	"the old). Every entity or brush of the map an op names needs its own rev from map_find, in revs: a brush's is the " +
 	"one its brush_list row gives, not its entity's, so a world brush needs no rev of the worldspawn. The user works in the " +

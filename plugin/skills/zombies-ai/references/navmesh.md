@@ -39,7 +39,7 @@ Fix: before using one where AI must pass, add its line to `exclusions`, then com
 
 A `*` counts only where it is written, so `clip_player` doesn't cover the others. The file serves every map of the install: commit it on its own (verified on real builds).
 
-One face of another material makes a clip solid to the mesh too: a player-only clip carries its material on **every** face.
+A player clip with one face of another material stops the mesh too (**t7kb:mapping**, collision).
 
 ## A group needs 64 units or more, and the mesh never says so
 

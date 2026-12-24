@@ -37,7 +37,7 @@ self SetSpeed( speed, accel );
 
 ## A closed node cycle hangs the server
 
-(Verified on a real build.) Making the last `info_vehicle_node` `target` the first one — the obvious way to loop a route — produces a black screen at load and `Com_ERROR: EXE_ERR_SERVER_TIMEOUT`, with **no script output at all**. With `SPLINE_NODE` set it is reliably fatal, so a BO3 vehicle path must stay an **open chain**.
+(Verified on a real build.) Making the last `info_vehicle_node` `target` the first one — the obvious way to loop a route — produces a black screen at load and `Com_ERROR: EXE_ERR_SERVER_TIMEOUT`, with **no script output at all** in `console_mp.log`. With `SPLINE_NODE` set it is reliably fatal, so a BO3 vehicle path must stay an **open chain**.
 
 To loop a route, keep the chain open and re-`AttachPath`/`StartPath` on the engine's `reached_end_node` notify (`vehicle_shared.gsc`). The loop code, the geometry trick that hides the re-attach, and the degenerate-end-node and `wait 0` traps are in `references/route-loops-and-assets.md`.
 
