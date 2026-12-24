@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -229,16 +228,6 @@ func TestStatePathIsPerInstallAndTarget(t *testing.T) {
 	d, _ := statePath(`C:\bo3`, true, "zm_x")
 	if a != b || a == c || a == d || !strings.HasPrefix(filepath.Base(d), "mod-zm_x-") {
 		t.Errorf("one file per install and target, whatever the case: %s %s %s %s", a, b, c, d)
-	}
-}
-
-func TestAliveTellsARunningProcessFromAnEndedOne(t *testing.T) {
-	c := exec.Command(os.Args[0], "-test.run=^$") // this test binary, running no test
-	if err := c.Run(); err != nil {
-		t.Fatal(err)
-	}
-	if now := time.Now(); !alive(os.Getpid(), now) || alive(0, now) || alive(c.Process.Pid, now) {
-		t.Errorf("this process runs, pid 0 is none, an ended one runs no more")
 	}
 }
 

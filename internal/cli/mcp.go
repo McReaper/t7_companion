@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/McReaper/t7_companion/internal/embed"
+	"github.com/McReaper/t7_companion/internal/gdt"
 	"github.com/McReaper/t7_companion/internal/journal"
 	"github.com/McReaper/t7_companion/internal/store"
 )
@@ -79,7 +80,7 @@ func runMCP() error {
 func releaseLoaded(st *store.Store, emb *embed.Embedder) {
 	st.ReleaseVectors()
 	emb.Release()
-	releaseWorkspaces()
+	gdt.Release()
 	debug.FreeOSMemory()
 }
 

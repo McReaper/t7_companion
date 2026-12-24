@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestScanTilesFindsTheTileEachMaterialHasMost(t *testing.T) {
+func TestTileUsesFindsTheTileEachMaterialHasMost(t *testing.T) {
 	root := t.TempDir()
 	write := func(rel, body string) {
 		p := filepath.Join(root, filepath.FromSlash(rel))
@@ -48,7 +48,7 @@ func TestScanTilesFindsTheTileEachMaterialHasMost(t *testing.T) {
 	}
 	write("map_source/ties.map", ties.String())
 
-	got := ScanTiles(root)
+	got := scanTiles(root)
 	for m, want := range map[string]TileUse{
 		"brick":  {W: 64, H: 32, N: 3, Faces: 4},
 		"wood":   {W: 64, H: 64, N: 1, Faces: 2},
@@ -67,7 +67,19 @@ func TestScanTilesFindsTheTileEachMaterialHasMost(t *testing.T) {
 	if len(got) != 24 {
 		t.Errorf("%d materials %v: a zero or unreadable size, a line short of a face, .map files only", len(got), got)
 	}
-	if len(ScanTiles(filepath.Join(root, "missing"))) != 0 {
+	if len(scanTiles(filepath.Join(root, "missing"))) != 0 {
 		t.Error("no map_source, no tiles")
+	}
+}
+
+// The maps are read once per install, however its root is spelt.
+func TestTileUsesAreReadOncePerInstall(t *testing.T) {
+	root := t.TempDir()
+	TileUses(root)["sentinel"] = TileUse{W: 1}
+	if TileUses(strings.ToUpper(root) + string(filepath.Separator))["sentinel"].W != 1 {
+		t.Error("the install's maps were read again")
+	}
+	if len(TileUses(t.TempDir())) != 0 {
+		t.Error("another install has the first one's")
 	}
 }

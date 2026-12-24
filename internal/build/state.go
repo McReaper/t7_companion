@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/McReaper/t7_companion/internal/install"
+	"github.com/McReaper/t7_companion/internal/process"
 )
 
 // State is a build t7kb runs, as the process running it writes it at each
@@ -40,7 +41,7 @@ var (
 		d, err := os.UserCacheDir()
 		return filepath.Join(d, "t7kb", "builds"), err
 	}
-	processAlive = alive
+	processAlive = process.Alive
 )
 
 // startGrace is how long a started build has to write its own pid: a state

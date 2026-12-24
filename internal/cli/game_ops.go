@@ -7,7 +7,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/McReaper/t7_companion/internal/build"
 	"github.com/McReaper/t7_companion/internal/gamelog"
 	"github.com/McReaper/t7_companion/internal/install"
 )
@@ -56,7 +55,7 @@ type gameLogOut struct {
 
 // gameProcs are the running game's processes, for the dialogs they show; a
 // variable so tests can stand in.
-var gameProcs = func() gamelog.Game { return build.NewGames() }
+var gameProcs = func() gamelog.Game { return gamelog.NewProcesses() }
 
 // gameLog reads the current console_mp.log, or the one at a.Path.
 func gameLog(a gameLogArgs) (*gameLogOut, error) {

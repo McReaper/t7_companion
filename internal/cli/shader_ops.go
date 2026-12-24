@@ -39,7 +39,7 @@ type shaderVariant struct {
 }
 
 // shaderStages are the stages a request may narrow to.
-var shaderStages = map[string]bool{"": true, "ps": true, "vs": true, "gs": true, "cs": true}
+var shaderStages = []string{"", "ps", "vs", "gs", "cs"}
 
 // shaderDecompile decompiles a shader of the mod tools' cache, named by its
 // file, its source or a material type. all returns the whole HLSL instead of
@@ -50,7 +50,7 @@ func shaderDecompile(toolsPath, name, stage string, offset, maxChars int, all bo
 		return nil, err
 	}
 	stage = strings.ToLower(stage)
-	if !shaderStages[stage] {
+	if !slices.Contains(shaderStages, stage) {
 		return nil, fmt.Errorf("stage %q: ps, vs, gs or cs", stage)
 	}
 	dir := shader.Dir(root)

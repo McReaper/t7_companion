@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/McReaper/t7_companion/internal/level"
 	"github.com/McReaper/t7_companion/internal/radiant/radianttest"
 )
 
@@ -70,18 +69,13 @@ func TestMapEditSizesTilesFromTheInstall(t *testing.T) {
 	}
 }
 
-// The install's maps are read once per install; an install whose GDTs can't be
-// opened sizes nothing, and says why.
-func TestTileUsesAreReadOnceAndAnUnopenableInstallSaysWhy(t *testing.T) {
+// An install whose GDTs can't be opened sizes nothing, and says why.
+func TestAnUnopenableInstallSaysWhy(t *testing.T) {
 	t.Setenv("LOCALAPPDATA", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "deffiles"), 0o755); err != nil {
 		t.Fatal(err)
-	}
-	tileUses(root)["sentinel"] = level.TileUse{W: 1}
-	if tileUses(root)["sentinel"].W != 1 {
-		t.Error("the install's maps were read again")
 	}
 	_, err := mapTiles(filepath.Join(root, "map_source", "x.map"))("brick")
 	if err == nil || !strings.Contains(err.Error(), "techsetdefs") {

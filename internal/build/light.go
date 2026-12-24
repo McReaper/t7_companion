@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"slices"
 	"time"
+
+	"github.com/McReaper/t7_companion/internal/process"
 )
 
 const radiantExe = "radiant_modtools.exe"
@@ -17,17 +19,14 @@ const radiantExe = "radiant_modtools.exe"
 var (
 	lightTimeout = 30 * time.Minute
 	lightPoll    = 2 * time.Second
-	radiants     = func() []process { return processesOf(radiantExe) }
+	radiants     = func() []process.Process { return process.Of(radiantExe) }
 )
-
-// process is a running process and the one that started it.
-type process struct{ PID, Parent int }
 
 // bake is a light bake under way.
 type bake struct {
 	cmd    *exec.Cmd
-	exit   chan error // how the process t7kb started ended
-	before []process  // the Radiants running before it
+	exit   chan error        // how the process t7kb started ended
+	before []process.Process // the Radiants running before it
 	start  time.Time
 	seen   bool // one of its processes was seen running
 	gone   int  // looks in a row that saw none
@@ -71,11 +70,11 @@ func runLight(ctx context.Context, bin, mapSrc, led, quality string) StageResult
 // Radiant the mapper opens meanwhile counts as the bake's, as nothing tells
 // them apart for sure: the wait then lasts as long as it could.
 func (b *bake) died(ctx context.Context) bool {
-	running := slices.DeleteFunc(radiants(), func(p process) bool { return slices.Contains(b.before, p) })
+	running := slices.DeleteFunc(radiants(), func(p process.Process) bool { return slices.Contains(b.before, p) })
 	switch {
 	case len(running) > 0:
 		b.seen, b.gone = true, 0
-		if !slices.ContainsFunc(running, func(p process) bool { return p.PID == b.cmd.Process.Pid }) {
+		if !slices.ContainsFunc(running, func(p process.Process) bool { return p.PID == b.cmd.Process.Pid }) {
 			runsIn(ctx, running[0].PID)
 		}
 	case b.seen:
