@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/McReaper/t7_companion/internal/build"
+	"github.com/McReaper/t7_companion/internal/radiant/radianttest"
 )
 
 // standInBuild replaces the build's entry points: each records what it was
@@ -20,6 +22,7 @@ func standInBuild(t *testing.T) *[]string {
 	t.Cleanup(func() {
 		buildRun, buildStart, buildStatus, buildResume, buildCancel = oldRun, oldStart, oldStatus, oldResume, oldCancel
 	})
+	onMachine(t) // no Radiant runs
 	var calls []string
 	buildRun = func(_ *build.Options, name string, _ io.Writer) (build.Report, error) {
 		calls = append(calls, "wait "+name)
@@ -120,6 +123,44 @@ func TestSpawnBuildStartsADetachedProcess(t *testing.T) {
 	pid, err := spawnBuild("no-state.json")
 	if err != nil || pid <= 0 {
 		t.Errorf("spawned %d: %v", pid, err)
+	}
+}
+
+// A compile and a bake read the .map on disk: what Radiant holds unsaved would be left
+// out of a build that says ok.
+func TestBuildRefusesToReadAMapRadiantHoldsUnsaved(t *testing.T) {
+	root := radiantRoot(t)
+	t.Setenv("TA_GAME_PATH", "") // this machine's game isn't the test's
+	if err := os.WriteFile(filepath.Join(root, "bin", "linker_modtools.exe"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	calls := standInBuild(t)
+	f := radianttest.New(31, strings.ToUpper(filepath.Join(root, "map_source", "zm", "zm_b.map")))
+	f.Modified = true
+	onMachine(t, radianttest.New(30, ""), f)
+	const why = "the Radiant of pid 31 has unsaved changes to zm_b.map, which the build wouldn't see: save them (map_command File/Save) and build again"
+	for _, c := range []struct {
+		args    map[string]any
+		refused bool
+	}{
+		{map[string]any{"name": "zm_b"}, true},
+		{map[string]any{"name": "zm_b", "wait": true}, true},
+		{map[string]any{"name": "zm_b", "stages": "compile", "onlyents": true}, true},
+		{map[string]any{"name": "zm_b", "stages": "light,link"}, true}, // the bake reads its lights in the .map
+		{map[string]any{"name": "zm_b", "stages": "link"}, false},      // reads no .map
+		{map[string]any{"name": "zm_b", "status": true}, false},
+		{map[string]any{"name": "zm_c"}, false}, // another map
+	} {
+		*calls = nil
+		c.args["tools_path"] = root
+		res := callBuildTool(t, c.args)
+		if res.IsError != c.refused || (c.refused && resultText(res) != why) || (len(*calls) == 0) != c.refused {
+			t.Errorf("%v: %s, asked %q", c.args, resultText(res), *calls)
+		}
+	}
+	f.Update(func(f *radianttest.Fake) { f.Modified = false })
+	if res := callBuildTool(t, map[string]any{"name": "zm_b", "tools_path": root}); res.IsError {
+		t.Errorf("once saved: %s", resultText(res))
 	}
 }
 

@@ -1,11 +1,16 @@
 package cli
 
 import (
+	"context"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"time"
 
 	"github.com/McReaper/t7_companion/internal/build"
+	"github.com/McReaper/t7_companion/internal/radiant"
 )
 
 // The build's entry points; tests swap them to see what each surface asks for.
@@ -36,10 +41,10 @@ type buildAsk struct{ wait, status, cancel bool }
 // buildOp is build's one operation, for both surfaces: by default it starts
 // the build in the background and answers at once; with wait it runs it here
 // and answers its report; with status it reads the state of the target's last
-// build, and with cancel ends it.
+// build, and with cancel ends it. A build that compiles a map Radiant holds
+// unsaved changes to is refused.
 func buildOp(o *build.Options, name string, ask buildAsk, stdout io.Writer) (any, error) {
-	switch {
-	case ask.cancel, ask.status:
+	if ask.cancel || ask.status {
 		read := buildStatus
 		if ask.cancel {
 			read = buildCancel
@@ -47,7 +52,11 @@ func buildOp(o *build.Options, name string, ask buildAsk, stdout io.Writer) (any
 		s, err := read(o, name)
 		s.Tools, s.Options = "", build.Options{}
 		return s, err
-	case ask.wait:
+	}
+	if err := savedInRadiant(build.MapRead(o, name)); err != nil {
+		return nil, err
+	}
+	if ask.wait {
 		return buildRun(o, name, stdout)
 	}
 	s, err := buildStart(o, name)
@@ -55,6 +64,28 @@ func buildOp(o *build.Options, name string, ask buildAsk, stdout io.Writer) (any
 		return nil, err
 	}
 	return buildStarted{Started: s.Target + " (" + s.Kind + ")", PID: s.PID, Stages: s.Planned, Next: buildStartedNext}, nil
+}
+
+// radiantAnswer bounds the look at the Radiants running before a build.
+const radiantAnswer = 5 * time.Second
+
+// savedInRadiant is an error when a Radiant holds changes to the map that its
+// file lacks: the compile and the bake read the file, and would say ok without them. A
+// Radiant that can't be asked (no bridge) stops no build.
+func savedInRadiant(mapPath string) error {
+	if mapPath == "" {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), radiantAnswer)
+	defer cancel()
+	insts, _ := radiant.List(ctx, radiantMachine)
+	for _, in := range insts {
+		if in.State.Modified && radiant.SamePath(in.State.Map, mapPath) {
+			return fmt.Errorf("the Radiant of pid %d has unsaved changes to %s, which the build wouldn't see: "+
+				"save them (map_command File/Save) and build again", in.PID, filepath.Base(mapPath))
+		}
+	}
+	return nil
 }
 
 // spawnBuild starts this binary on the build a state holds, detached, so it

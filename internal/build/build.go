@@ -172,6 +172,16 @@ func newBuildPlan(o *Options, name string, stdout io.Writer) (*buildPlan, error)
 	return p, nil
 }
 
+// MapRead is the .map a build compiles or bakes, "" for one that reads none or
+// can't start.
+func MapRead(o *Options, name string) string {
+	p, err := newBuildPlan(o, name, io.Discard)
+	if err != nil || o.Mod || !p.stages["compile"] && !p.stages["light"] {
+		return ""
+	}
+	return p.mapSrc
+}
+
 // runsGDT reports whether gdtdb /update runs first, as the Launcher does
 // before every build group that reads assets.
 func (p *buildPlan) runsGDT() bool {
