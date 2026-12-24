@@ -10,6 +10,7 @@ import { doneLine, runningLine, summaryOf } from './activity'
 import { buildText, finishedText, stageTimeText, toBuild } from './build'
 import { gdtEditCard, gdtFindCard, gdtGetCard, gdtRefsCard, gdtSchemaCard } from './gdt-cards'
 import { tipsFor } from './panel'
+import { isGameCommand } from './watch'
 import { APP_QUESTION, LOOK_CHOICES, LOOK_NOTE, TERMINAL_QUESTION } from './register'
 
 const MOD = 't7kb'
@@ -372,6 +373,28 @@ test('a session that works on no game, build or Radiant starts no watch', async 
   expect(spawns).toEqual([['C:/Users/me/AppData/Local/t7kb/t7kb.exe', 'watch']])
 })
 
+test("t7kb's command on the game starts the watch as its tool does, however it is called", () => {
+  for (const command of [
+    't7kb build zm_mymap --stages link',
+    '"C:/Users/me/AppData/Local/t7kb/t7kb.exe" map check zm_mymap',
+    '& "$env:LOCALAPPDATA\\t7kb\\t7kb.exe" radiant open zm_mymap',
+    'T="/c/tools/t7kb.exe"; cd /d/BO3; $T build zm_mymap | tail -3',
+    'cd /d/BO3 && "$T7KB" game log --tail 20',
+  ]) {
+    expect([command, isGameCommand(command)]).toEqual([command, true])
+  }
+  for (const command of [
+    't7kb search "how to build a door"',
+    't7kb gdt check source_data/zm_mymap.gdt',
+    'go build -o t7kb.exe ./cmd/t7kb',
+    'cd t7kb && go build ./...',
+    'grep -rn t7kb docs | head',
+    '$GO build ./...',
+  ]) {
+    expect([command, isGameCommand(command)]).toEqual([command, false])
+  }
+})
+
 test('the watch starts with the first build, and its lines reach the agent idle or mid-turn', async ($, on) => {
   const clock = mock.clock(on, { now: NOW })
   mock.env(on, { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local' })
@@ -518,6 +541,18 @@ test('only the session that last worked on the game is told, and the one before 
   // this session ends: it leaves the list, and the one before it is told
   await $.session.end({ reason: 'prompt_input_exit', sessionId: 'session-a' } as never)
   expect(w.watchers()).toEqual(['session-b'])
+  w.close()
+})
+
+test("a session that works on the game with t7kb's command alone is the one told", async ($, on) => {
+  const w = watchingSession(on)
+  await $.session.start({ cwd: 'C:/work', surface: 'terminal', isInteractive: true })
+  w.setWatchers(['session-b']) // another session worked on the game before
+  await $.tool.call({ tool: 'Bash', command: 'ls usermaps' } as never)
+  expect(w.watchers()).toEqual(['session-b'])
+  await $.tool.call({ tool: 'PowerShell', command: 't7kb build zm_mymap' } as never)
+  expect(w.watchers()).toEqual(['session-b', 'session-a'])
+  expect(await w.say('build of zm_mymap finished ok in 9s: link')).toEqual(['t7kb watch:\nbuild of zm_mymap finished ok in 9s: link'])
   w.close()
 })
 

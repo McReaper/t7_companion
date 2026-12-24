@@ -5,6 +5,18 @@
  */
 export const GAME_TOOL = /^mcp__.*t7kb.*__(build|game_log|radiant_open|map_bounds|map_check|map_command|map_edit|map_find|map_navmesh|map_view)$/
 
+/** Claude Code's tools that run a command line. */
+export const SHELL_TOOL = /^(Bash|PowerShell)$/
+
+/**
+ * Whether `command` runs t7kb on the game, its builds or Radiant: the same work
+ * as GAME_TOOL, from the command line. t7kb goes by its name, by a path to it,
+ * quoted or not, or by a variable that holds one (`T=…/t7kb.exe; $T build zm_x`).
+ */
+export function isGameCommand(command: string): boolean {
+  return /t7kb/i.test(command) && /(?:t7kb(?:\.exe)?|\$\{?[\w:]+\}?)["']?\s+(?:build|game|map|radiant)\s/i.test(command)
+}
+
 /**
  * The plugin's skills on the same work: the agent reads one before asking the
  * person to build from the Launcher or play, with no tool call to tell.
