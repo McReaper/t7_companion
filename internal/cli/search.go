@@ -11,6 +11,9 @@ import (
 	"github.com/McReaper/t7_companion/internal/store"
 )
 
+// defaultResults is how many documents a search returns unless asked.
+const defaultResults = 10
+
 func newSearchCmd() *cobra.Command {
 	var (
 		num     int
@@ -30,7 +33,7 @@ func newSearchCmd() *cobra.Command {
 			return runSearch(cmd, strings.Join(args, " "), num, bm25, vector, scores, sources)
 		},
 	}
-	cmd.Flags().IntVarP(&num, "num", "n", 10, "number of results")
+	cmd.Flags().IntVarP(&num, "num", "n", defaultResults, "number of results")
 	cmd.Flags().BoolVar(&bm25, "bm25", false, "keyword-only (skip vector embedding)")
 	cmd.Flags().BoolVar(&vector, "vector", false, "semantic-only (skip the keyword index): with --bm25, compares what each half finds")
 	cmd.Flags().BoolVar(&scores, "scores", false, "show fused RRF score + reliability per hit")

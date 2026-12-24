@@ -16,14 +16,20 @@ import (
 	"github.com/McReaper/t7_companion/internal/install"
 )
 
+// What a build does unless asked otherwise.
+const (
+	DefaultStages = "compile,light,link"
+	DefaultLight  = "medium"
+)
+
 // Options is one build: the target's install, which stages run, and how.
 type Options struct {
 	ToolsPath     string   `json:"tools_path,omitempty"`
 	GamePath      string   `json:"game_path,omitempty"`
 	Mod           bool     `json:"mod,omitempty"`
-	Stages        string   `json:"stages,omitempty"`
+	Stages        string   `json:"stages,omitempty"` // DefaultStages unless asked otherwise
 	OnlyEnts      bool     `json:"onlyents,omitempty"`
-	Light         string   `json:"light,omitempty"`
+	Light         string   `json:"light,omitempty"` // DefaultLight
 	Language      string   `json:"language,omitempty"`
 	SkipGDT       bool     `json:"skip_gdt,omitempty"`
 	GDTRebuild    bool     `json:"gdt_rebuild,omitempty"`
