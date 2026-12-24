@@ -103,6 +103,7 @@ For decompiling BO3's own *logic assets* (AI behavior/ASM, weaponfiles, tables, 
 
 - **Porting an asset?** Extract it with the extractor picked above, using the source-game dump for the *names and structure* of what you're ripping, then follow **t7kb:assets** for the BO3 side: APE, materials, collision (and **t7kb:animation** for the anim compile specifics).
 - **Porting an animation specifically?** This skill only gets you as far as the source game's rig/anim and its real names — the cross-generation retarget itself (HumanIK characterization, bind-pose traps, `-mo` constraints for a viewhands rig) is **t7kb:anim-retarget**'s craft, not this one's. Hand off there once you have the source asset identified.
+- **Placing a ported room?** It is often one closed mesh, which hides its own inside in game: set `umbra_target_only` on it when you place it (**t7kb:mapping** has why).
 - **Reimplementing a mechanic?** Study the source for shape only, then write it per **t7kb:scripting** (header/usings, stdlib, hooks, clientfields) and confirm every BO3 signature in t7kb + the raw install.
 
 ## Don't invent
