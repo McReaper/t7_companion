@@ -47,7 +47,8 @@
 // game launched once it stays up 8 s: a game that can't attach to Steam exits
 // at once. Its dvars are Options.Dvars over, with LauncherDvars, the ones
 // saved in the Launcher's Dvars dialog (the Windows registry,
-// dvars_windows.go). Meanwhile it watches the game (game.go): the game shows
+// dvars_windows.go), then Options.Modvars, the ones the map's own script reads
+// (dvars.go says why they are apart). Meanwhile it watches the game (game.go): the game shows
 // its fatal errors, and asks its questions (safe mode after a crash), in a
 // message box, and waits on it, so a dialog of its process fails the stage
 // with what it says, and the last lines of the console the game opens beside a

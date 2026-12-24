@@ -48,6 +48,7 @@ After a script-only change, `--stages link` is enough. A full compile and light 
 | `--language` | the language to link for |
 | `--fresh-xpak` | link: write the `.xpak` from scratch instead of growing it; use it before publishing, since the whole `zone/` folder is uploaded |
 | `--dvar` | run: start the game with this dvar, `name=value`, repeatable (`--dvar developer=2`); `logfile` is 2 unless you set it |
+| `--modvar` | run: a dvar your map's own script reads with `GetDvarString`, `name=value`, repeatable; `--dvar` is for the engine's dvars and never reaches a script's own |
 | `--launcher-dvars` | run: start the game with the dvars saved in the Launcher's Dvars dialog |
 | `--game-path` | the game's root, if not the mod tools' (default `$TA_GAME_PATH`) |
 | `--skip-gdt` | skip the `gdtdb` pass |

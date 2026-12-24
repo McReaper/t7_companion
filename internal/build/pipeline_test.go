@@ -146,6 +146,12 @@ func TestRunBuildReportPipeline(t *testing.T) {
 			ok:    true,
 		},
 		{
+			name:  "a dvar the map's own script reads is a modvar, before devmap",
+			opts:  Options{Stages: "run", Light: "medium", SkipGDT: true, Dvars: []string{"connect=127.0.0.1"}, Modvars: []string{"my_test=1", "empty=", "note=two words"}},
+			calls: []string{"run . +connect 127.0.0.1 +set logfile 2 +modvar my_test 1 +modvar note two words +set fs_game zm_test +devmap zm_test"},
+			ok:    true,
+		},
+		{
 			name:   "a failed gdt pass stops the build",
 			opts:   Options{Stages: "compile,link", Light: "medium"},
 			fail:   "gdt",
@@ -271,7 +277,7 @@ func TestDvarsAsTheLauncherPassesThem(t *testing.T) {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
 
-	extra, err := parseDvars([]string{"Developer=1", "sv_cheats=1", "connect=127.0.0.1"})
+	extra, err := parseDvars("dvar", []string{"Developer=1", "sv_cheats=1", "connect=127.0.0.1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,8 +285,8 @@ func TestDvarsAsTheLauncherPassesThem(t *testing.T) {
 	if merged != "+set ai_disableSpawn 0 +set Developer 1 +set sv_cheats 1 +connect 127.0.0.1" {
 		t.Fatalf("an explicit dvar overrides a saved one in place, a new one goes last, connect is a command: %s", merged)
 	}
-	if _, err := parseDvars([]string{"novalue"}); err == nil {
-		t.Fatal("name=value is required")
+	if _, err := parseDvars("modvar", []string{"novalue"}); err == nil || !strings.Contains(err.Error(), "--modvar wants name=value") {
+		t.Fatalf("name=value is required, and the error names the flag: %v", err)
 	}
 }
 
