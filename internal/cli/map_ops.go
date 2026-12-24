@@ -8,12 +8,16 @@ import (
 	"strings"
 	"time"
 
+	"github.com/McReaper/t7_companion/internal/build"
 	"github.com/McReaper/t7_companion/internal/radiant"
 )
 
 // radiantMachine is where the map tools find Radiant: this computer, or a
 // test's fakes.
 var radiantMachine radiant.Machine = radiant.Local
+
+// baking says when a build bakes lights; a variable so tests can say so.
+var baking = build.Baking
 
 // openTimeout bounds radiant_open: a cold Radiant takes tens of seconds to
 // start, then loads the map.
@@ -39,7 +43,8 @@ func radiantOpen(ctx context.Context, toolsPath, mapArg string, pid int, discard
 	}
 	ctx, cancel := context.WithTimeout(ctx, openTimeout)
 	defer cancel()
-	o, err := radiant.Open(ctx, radiantMachine, radiant.OpenOptions{Root: root, Map: mapPath, PID: pid, Discard: discard, Bridge: bridgeDir()})
+	o, err := radiant.Open(ctx, radiantMachine, radiant.OpenOptions{Root: root, Map: mapPath, PID: pid, Discard: discard, Bridge: bridgeDir(),
+		Busy: func() error { return baking(root) }})
 	if err != nil {
 		return nil, err
 	}

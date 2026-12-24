@@ -6,7 +6,7 @@ Entities and brushes go by short ids, the first 8 hex digits of their Radiant GU
 
 ## `t7kb radiant open <map>`
 
-Opens a map, by name (`zm_leviathan` is `map_source/zm/zm_leviathan.map`) or `.map` path. It uses the Radiant that has the map open already; else the one running, which loads it in place of its own map (refused over unsaved changes, under a dialog or inside a prefab); else it starts Radiant on the map and waits for it, up to 3 minutes. Never edit a `.map` file Radiant may hold: its next save overwrites it.
+Opens a map, by name (`zm_leviathan` is `map_source/zm/zm_leviathan.map`) or `.map` path. It uses the Radiant that has the map open already; else the one running, which loads it in place of its own map (refused over unsaved changes, under a dialog or inside a prefab); else it starts Radiant on the map and waits for it, up to 3 minutes. While `t7kb build` bakes lights it does neither, since that would end the bake. Never edit a `.map` file Radiant may hold: its next save overwrites it.
 
 ```
 t7kb radiant open zm_leviathan
