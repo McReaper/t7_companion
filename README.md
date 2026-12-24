@@ -81,7 +81,7 @@ https://github.com/user-attachments/assets/2385ffa5-9c33-4aff-ba5c-1b442446d75d
 >             t4["build"]
 >             t5["zone_explain<br/>zone_contents<br/>zone_check"]
 >             t6["shader_decompile"]
->             t7["radiant_open<br/>map_find<br/>map_view<br/>map_edit<br/>map_command<br/>map_check<br/>map_bounds"]
+>             t7["radiant_open<br/>map_find<br/>map_view<br/>map_edit<br/>map_command<br/>map_check<br/>map_bounds<br/>map_navmesh"]
 >             t8["game_log"]
 >             t9["ai_check"]
 >         end

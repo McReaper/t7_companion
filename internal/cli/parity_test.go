@@ -18,7 +18,7 @@ var (
 		"search": {"query"}, "get": {"doc_id"}, "build": {"name"}, "create": {"name"}, "game_log": {"name"}, "ai_check": {"ai"},
 		"gdt_find": {"name"}, "gdt_get": {"name"}, "gdt_schema": {"type"}, "gdt_check": {"file"}, "gdt_refs": {"name"},
 		"zone_explain": {"name", "asset"}, "zone_contents": {"name", "line"}, "zone_check": {"name"}, "shader_decompile": {"name"},
-		"radiant_open": {"map"}, "map_command": {"command"}, "map_check": {"map"}, "map_bounds": {"map"},
+		"radiant_open": {"map"}, "map_command": {"command"}, "map_check": {"map"}, "map_bounds": {"map"}, "map_navmesh": {"map"},
 	}
 	// renamed are the flags of another name than their argument's: a repeated
 	// one is singular, and an object is spread over several.

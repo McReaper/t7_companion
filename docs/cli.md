@@ -11,7 +11,7 @@ Every tool your agent calls is also a terminal command that does the same thing:
 | [Zombies and other AI](cli/ai.md) | `ai check` | where a zombie's behavior tree and anim tables don't fit together |
 | [Shaders](cli/shader.md) | `shader decompile` | a stock shader's HLSL, to start a custom one from |
 | [Radiant](cli/radiant.md) | `radiant open`, `map find`, `view`, `edit`, `command` | the map open in your Radiant: finding, seeing and editing what's in it |
-| [A map's file](cli/map.md) | `map check`, `bounds` | the brush a compile stops on, and where a player can leave the map |
+| [A map's file](cli/map.md) | `map check`, `bounds`, `navmesh` | the brush a compile stops on, where a player can leave the map, and where zombies can't go |
 
 ## Options every command shares
 

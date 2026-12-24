@@ -34,3 +34,24 @@ Only clip and solid brushes and patches stop the player: a door that is only a m
 | --- | --- |
 | `--from` | a point `x,y,z` on a floor to start from, instead of the map's spawns |
 | `--tools-path` | the mod-tools root (default `$TA_TOOLS_PATH`) |
+
+## `t7kb map navmesh <map name | .map path>`
+
+Finds what the map's compiled navmesh leaves out. No compile, link or log says it: zombies there stand still, or never come.
+
+```
+t7kb map navmesh zm_castle
+```
+
+It reads the mesh the last compile wrote, `share/raw/maps/<mode>/<map>_navmesh.hkt`, and compares it with the floor players walk to from the map's spawns, in ten to forty seconds. It says when the map or one of its prefabs was saved since that compile.
+
+- `covered_percent` is the share of that floor on the mesh.
+- `no_mesh` lists the stretches of it, 64 units wide or more, with none. Most often it is a room cut off from the others that holds no seed: put one `node_pathnode` at the point given, then compile again. `seeded` marks one that has a seed already: it is too low, or a clip cuts it.
+- `cut_off` lists the rooms on the mesh that no way joins to the one players walk most, with the narrowest gap between them and where it is: often a closed door. A window's boards, a teleporter or a script may join the room in game.
+- `lost_spawns` lists the zombies' spawn points off the mesh, or on a piece of it no player walks.
+
+Each is a place to look at, not an error: a floor may be left out on purpose, so it exits 0. It doesn't say how many zombies fit abreast in a passage.
+
+| Option | What it does |
+| --- | --- |
+| `--tools-path` | the mod-tools root (default `$TA_TOOLS_PATH`) |

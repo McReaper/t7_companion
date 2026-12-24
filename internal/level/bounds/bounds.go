@@ -39,15 +39,43 @@ var ErrNoStart = errors.New("no player spawn to start from")
 // from the points given or else from its spawns, and finds where they leave
 // it.
 func Check(mapSource, path string, from []mapfile.Vec3, materials func(string) Material) (*Report, error) {
-	s, missing, err := readScene(mapSource, path, materials)
+	f, missing, err := walk(mapSource, path, from, materials)
 	if err != nil {
 		return nil, err
+	}
+	f.run(f.all(), true)
+	r := &Report{Openings: f.openings(), Models: f.models, Missing: missing, Partial: f.places >= maxPlaces, Floor: float64(f.places) * cell * cell}
+	r.reached(f)
+	return r, nil
+}
+
+// Floor is where players walk to from the spawns of the .map at path: a point
+// every so many units each way, on whole multiples of them.
+func Floor(mapSource, path string, every int, materials func(string) Material) ([]mapfile.Vec3, error) {
+	f, _, err := walk(mapSource, path, nil, materials)
+	if err != nil {
+		return nil, err
+	}
+	var out []mapfile.Vec3
+	for _, p := range f.all() {
+		if n := every / cell; p.x%n == 0 && p.y%n == 0 {
+			out = append(out, mapfile.Vec3{float64(p.x) * cell, float64(p.y) * cell, p.z})
+		}
+	}
+	return out, nil
+}
+
+// walk walks everywhere a player gets to without a jump.
+func walk(mapSource, path string, from []mapfile.Vec3, materials func(string) Material) (*flood, []mapsrc.Missing, error) {
+	s, missing, err := readScene(mapSource, path, materials)
+	if err != nil {
+		return nil, nil, err
 	}
 	if len(from) == 0 {
 		from = s.starts
 	}
 	if len(from) == 0 {
-		return nil, ErrNoStart
+		return nil, nil, ErrNoStart
 	}
 	var starts []place
 	for _, p := range from {
@@ -55,13 +83,10 @@ func Check(mapSource, path string, from []mapfile.Vec3, materials func(string) M
 	}
 	f := newFlood(s)
 	if starts = f.start(starts); len(starts) == 0 {
-		return nil, fmt.Errorf("a player stands at none of the %d points to start from, %.0f the first: a wall is there, or no floor or no zone is", len(from), from[0])
+		return nil, nil, fmt.Errorf("a player stands at none of the %d points to start from, %.0f the first: a wall is there, or no floor or no zone is", len(from), from[0])
 	}
 	f.run(starts, false)
-	f.run(f.all(), true)
-	r := &Report{Openings: f.openings(), Models: s.models, Missing: missing, Partial: f.places >= maxPlaces, Floor: float64(f.places) * cell * cell}
-	r.reached(f)
-	return r, nil
+	return f, missing, nil
 }
 
 // reached is the box players get to, and the zones they don't.
