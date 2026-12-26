@@ -53,6 +53,8 @@ APE and Radiant preview the material with the `#if TOOLSGFX` branch, which keeps
   For another constant, decompile a stock shader that reads it: its `PerSceneConsts` declaration gives every name and offset.
 - **Distance** — in a pixel shader, `SV_Position.w` is the pixel's view depth: how far in front of the camera it is, in world units. `.xy` is its position on screen.
 - **What the vertex shader passes** — the decompiled shader's input parameters match, register for register, what the technique's stock vertex shader writes. Keep them. To read something it doesn't pass (vertex color, normal), pick a stock program whose `inputs` include it.
+- **While a model is drawn, `cameraLook`, `cameraSide` and `cameraUp` are zero.** Take the camera's axes out of `viewProjectionMatrix`, normalized: ahead is its fourth column, right its first, up its second. Skinning in your own vertex shader, and the space of the first-person hands' bones: **t7kb:animation**, in its left-hand gesture reference.
+- **Your own values from the vertex to the pixel shader** go through a semantic up to `TEXCOORD9`, declared last on both sides. At `TEXCOORD10` the linker stops on a modal `ASSERTION FAILURE` (`unhandled case 37`, `r_material_load_obj.cpp`), which a headless link waits on forever.
 
 ## Effects that work this way
 
