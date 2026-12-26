@@ -1,6 +1,6 @@
 ---
 name: animation
-description: How to compile an animation into Black Ops 3, from Maya, Blender or a script, to `.xanim_bin` and its xanim asset. Use when exporting a character, weapon or world anim, writing an `.xanim_export` by hand or without Maya, when an anim plays twice as fast, or on `Unexpected error while processing binary token`, `model was not specified`, `has no XANIM_BIN file specified`, `unable to find animation '…' in tree`, `has bad angle delta on frame N`, `requires "delta" type animations` or `NUMPARTS 1`. Covers CoDMayaTools, Cast, export2bin, the Quality, Model File and `type` fields, notetracks. Distinct from t7kb:anim-retarget (moving an anim between rigs) and t7kb:assets (models and materials).
+description: How to compile an animation into Black Ops 3, from Maya, Blender or a script, to `.xanim_bin` and its xanim asset. Use when exporting a character, weapon or world anim, writing an `.xanim_export` by hand or without Maya, a left-hand gesture while the gun stays usable, when an anim plays twice as fast, or on `Unexpected error while processing binary token`, `model was not specified`, `has no XANIM_BIN file specified`, `unable to find animation '…' in tree`, `has bad angle delta on frame N`, `requires "delta" type animations` or `NUMPARTS 1`. Covers CoDMayaTools, Cast, export2bin, notetracks. Distinct from t7kb:anim-retarget (moving an anim between rigs) and t7kb:assets (models and materials).
 ---
 
 # Getting a custom animation into Black Ops 3
@@ -116,6 +116,10 @@ Scripting CoDMayaTools' `ExportXAnim` exports only the **selection** (select eve
 ## Siege models are a different pipeline — they refuse xanims
 
 A ported `p7_fxanim_*_smod` prop (rope, cloth, debris) is a **siege** model (APE's xmodel shows *Is Siege*): APE refuses an xanim on it — `This model is a siege model, you can not use it with xanims, you should use sanims.` — and requires the model be typed `rigid` even though it animates (`This is a siege model, it has to be 'rigid'.`). Its animation is a `.siege_anim_source` in a **`sanim`** asset (`animationFile` + `boneLayout` = the `_smod`; stock `model_export/t7_fxanim_zm.gdt` shows the shape), and it plays **client-side only** — a Client-script-type scene (`scriptbundle.awi`: *"it has to be Client Script Type"*), `SiegeCmd`/`animation::play_siege` from CSC, or the `misc_model` KVP `siege_anim`. No GSC can play it. (Verified in the install; the Maya "CoD Siege Anim Source" export path is community.)
+
+## A left-hand gesture with the gun still usable: the hands' shader plays it, no anim can
+
+The viewmodel plays the gun's anims on both arms, and nothing in script plays one on the left arm alone or hides that arm. A weapon that holds the gesture, as a perk's bottle does, puts the gun away for as long as it lasts. To keep the gun in hand and usable, give the hands' materials a vertex shader of your own that takes the left arm's bones from a table of your gesture, its frame sent from CSC by `MapShaderConstant` on the local player (seen in game). Both ways, and the traps that leave the arm nowhere on screen with no error: **`references/left-hand-gesture.md`**.
 
 ## Error → cause quick map
 
