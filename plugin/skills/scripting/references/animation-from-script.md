@@ -1,12 +1,13 @@
 # Playing animations from script: script_models, moving anchors, and the first-person camera
 
-Referenced from `plugin/skills/scripting/SKILL.md` — read that file first. This covers the detail behind its animation summary: why `AnimScripted` is the primitive on a `script_model`, the four ways to move *and* animate something, and driving the player's first-person view from an animation.
+Referenced from `plugin/skills/scripting/SKILL.md` — read that file first. This covers the detail behind its animation summary: why `AnimScripted` is the primitive on a `script_model`, the four ways to move *and* animate something, waiting for a clip's end, and driving the player's first-person view from an animation.
 
 ## Contents
 
 - [`AnimScripted` is the primitive on a script_model](#animscripted-is-the-primitive-on-a-script_model)
 - [Moving *and* animating: four shapes](#moving-and-animating-four-shapes)
 - [Driving the first-person camera from an animation](#driving-the-first-person-camera-from-an-animation)
+- [Waiting for the end: an `AnimScripted` notify fires at every notetrack](#waiting-for-the-end-an-animscripted-notify-fires-at-every-notetrack)
 
 ## `AnimScripted` is the primitive on a script_model
 
@@ -37,3 +38,7 @@ An animation can move the player's **view**, not just render arms (a get-up, a m
 - **Ground the clip:** play the node lowered by the low pose's *lowest-hand height above the anim root* (read it off the `.xanim_export`), so the downed hands touch the floor instead of hovering.
 
 Make it multiplayer- and disconnect-safe: the scene bundle **AllowMultiple** (independent per-player instances); show the node **only to its owner** (`node SetInvisibleToAll(); node SetVisibleToPlayer(self);`) so nobody sees floating arms; and **own the teardown on a world entity** (the align/node), never `endon("death"/"disconnect")` on a thread holding the spawned entities — that skips cleanup and leaks them. Instead race the clip's end against `death`/`disconnect` and always Delete. (Verified on a ported first-person get-up.) The Maya side (retargeting the arms onto BO3 viewhands) and the XCam alternative for cinematics are **t7kb:anim-retarget**.
+
+## Waiting for the end: an `AnimScripted` notify fires at every notetrack
+
+`waittill`-ing on an `AnimScripted` notify returns on the first footstep or sound cue, and a following `StopAnimScripted` cuts the anim short — a symptom that changes with the anim rather than your code. Stock's `zombie_shared::DoNoteTracks( flagName )` is a `for(;;)` around `waittill( flagName, note )` that ends only on `"end"`, `"finish"` or `"undefined"` (an undefined note is normalised to that string). Wait with `DoNoteTracks("my_notify")` (runs the notetrack handlers; needs an `end` notetrack or waits forever) or `wait GetAnimLength(str_anim)` (deterministic; the fallback for a port whose notetracks were lost).
