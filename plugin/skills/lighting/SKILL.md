@@ -1,6 +1,6 @@
 ---
 name: lighting
-description: How to light a Black Ops 3 map in Radiant. Use when lighting is flat, washed out, blotchy or too dark, exposure pumps between rooms, probes look dirty or bleed, a ceiling shows hot disks, a light ends on a ring or crosses a wall, sun leaks at a wall's foot or corner, a cookie doesn't show, or on `BOUNDING SUN VOLUME DOES NOT SUPPORT ACTIVE LIGHTING STATE`, `N of N probes need raytracing`, `Probe at … out of range` or `Too many shadowing omni lights`. Covers the map's SSI and exposure, light stops, light shapes, cookies, reflection probes, the sun volume, shadow budgets, the bake and the LED. Distinct from t7kb:atmosphere (fog, visionsets, weather) and t7kb:mapping (geometry, sealing).
+description: How to light a Black Ops 3 map in Radiant. Use when lighting is flat, washed out, blotchy or too dark, exposure pumps between rooms, probes look dirty or bleed, a ceiling shows hot disks, a light ends on a ring or crosses a wall, sun leaks at a wall's foot or corner, a cookie doesn't show, lights must change with the power, or on `BOUNDING SUN VOLUME DOES NOT SUPPORT ACTIVE LIGHTING STATE`, `N of N probes need raytracing`, `Probe at … out of range` or `Too many shadowing omni lights`. Covers exposure, stops, light shapes, cookies, reflection probes, the sun volume, lighting states, the bake. Distinct from t7kb:atmosphere (fog, visionsets, weather) and t7kb:mapping (geometry, sealing).
 ---
 
 # Lighting a Black Ops 3 map
@@ -46,6 +46,16 @@ A recipe that baked well in a 112-high office at `evmin` 11.5 / `evmax` 12.5 (ve
 - It is read as linear: a grey of 128 gives half the light.
 - It covers `fov_outer`, and `roundness` 1 crops it to a disk. Its right is the light's local +Y, its top the local −X.
 - One added while Radiant runs isn't found until `def` is set to something else and back.
+- **Spots with a `def` are limited, all lighting states together**: near 255, the bake can stop on `p->cookieIndex not in [0, 255]`. Copying every lamp for another state is how a map gets there.
+
+## Lights that change with the power or an event are two lights at the same place
+
+A light has no key per lighting state but its on and off, so a lamp that comes on with the power, or turns red for a boss fight, is **two lights at the same place**, each on in its own `lightingstate1` to `lightingstate4` (all four are on by default: switch the original off in the new state).
+
+- **A zombies map starts in `lightingstate2`, before any power**: the script counts from 0, and `zm_usermap::main()` sets 1 (verified in game). A usermap keeps it when the power comes on (The Giant's own script sets 0): call `level util::set_lighting_state( n )` from the map's script, after `main()` for the first state, then at the event.
+- **Copy the lights in place, and change `_color` only**, relative to each original: `radius`, `falloffdistance`, `far_edge`, `stops` and `def` were set for the room. Copy the small ones too, and add no light without a fixture. A saturated color clips early, so keep some green and blue in a red.
+- **The lamp's glass doesn't follow**: make it a `script_model` and call `SetModel` with the state (verified in game).
+- **Give the `volume_sun` an `ssiN` for each state in use**; one bake covers them all, and takes longer.
 
 ## Reflection probes are the mapper's: one a room, joined through their blends
 
