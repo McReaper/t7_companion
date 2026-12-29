@@ -28,7 +28,7 @@ ENDMARKER
 | `room_of_thanks.str` | `PLAY` | `&"ROOM_OF_THANKS_PLAY"` |
 | `meteor.str` | `ACTIVATE` | `&"METEOR_ACTIVATE"` |
 
-Get it wrong and **the game draws the raw reference name where the words should be** — no link error, empty `.errorlog`, nothing naming the culprit. So the name is the first thing to check on any prompt showing gibberish, ahead of the zone file and the precache.
+Get it wrong and **the game draws the raw reference name where the words should be** — no link error, empty `.errorlog`, nothing naming the culprit. So the name is the first thing to check on any prompt showing gibberish, then its zone line.
 
 It also means the `REFERENCE` should stay **short**, because the filename already namespaces it: `zm_michael_teddy.str` wants `REFERENCE PICKUP`, giving `ZM_MICHAEL_TEDDY_PICKUP`. Writing `REFERENCE TEDDY_HUNT_PICKUP` there yields `ZM_MICHAEL_TEDDY_TEDDY_HUNT_PICKUP`, the doubled-looking name seen in a log.
 
@@ -64,11 +64,13 @@ Write them UTF-8; accented text (`Arrêter`) is stored as UTF-8. A language you 
 
 One linker pass covers one language: it writes the language-neutral `<map>.ff` **and** that language's `<lang>_<map>.ff`, leaving every other language's fastfile at its previous content. So a map translated into French after an English-only build keeps serving stale French text until you link with `-language french` too — link once per language you ship. See **t7kb:compiling** for the pass itself and the rest of what it rewrites.
 
-## A `localize,` line is optional for strings GSC uses — and required for strings only Lua or a HUD asks for
+## Every `.str` needs its `localize,` line in the zone, or the game shows the raw name
 
-**The linker pulls in a `.str` because compiled script references one of its strings**, not because it sits in the folder. A map with no `localize,` line in its `.zone` or `.zpkg`s gets the referenced `zm_michael_teddy.str` into `<map>.deps` while the other `.str` files in the same `localizedstrings/` folder are **not** pulled in; the linker appends `localize,zm_michael_teddy` to the generated loc zone itself (verified on a real build). So for a hint or HUD string your GSC passes, a missing `localize,` line is not the failing link; check the name first.
+**Add `localize,<file>` to the map's `.zone` for each `.str` you write**: the filename without its extension or folder. Neither the file sitting in `localizedstrings/`, nor a `.str` named after the map, nor a GSC that precaches the name and passes it to `SetHintString` packs it. Without the line the link stays clean, with an empty `.errorlog`, and the prompt reads `ZM_MICHAEL_TEDDY_PICKUP` in game (verified in game: three files alike, only the one with its line showed its words).
 
-The corollary is the real trap: **a string no compiled GSC references is never found that way.** Text asked for only by Lua (`Engine.Localize("…")`), by a stock HUD widget you loaded, or by an asset prints its raw reference — `ZOMBIE_ROCKET_HINT`, `ZM_CASTLE_TRAM_TOKEN_POWERUP` — with a clean link and an empty `.errorlog`. For those, `localize,<file>` **is** the fix; for a stock ref, author a `.str` whose filename reproduces its prefix (`zm_castle.str` with `REFERENCE TRAM_TOKEN_POWERUP`). (community, t7kb 0.70)
+**Check it after the link**: `usermaps/<map>/zone_source/<language>/assetinfo/<map>.csv` lists one `localize,<NAME>` row per string packed. No row, no text.
+
+The same line is the fix for text asked for only by Lua (`Engine.Localize("…")`), by a stock HUD widget you loaded, or by an asset. For a stock ref that prints raw (`ZOMBIE_ROCKET_HINT`, `ZM_CASTLE_TRAM_TOKEN_POWERUP`), author a `.str` whose filename reproduces its prefix (`zm_castle.str` with `REFERENCE TRAM_TOKEN_POWERUP`) and zone it too (community, t7kb 0.70).
 
 `linkerflag,noloc` is the opposite lever: it skips generating the per-language loc files (`en_`, `fr_`, …) entirely, saving a fastfile slot: use it only when nothing in the map or mod is localized. Notifies are unaffected either way.
 
@@ -77,9 +79,9 @@ The corollary is the real trap: **a string no compiled GSC references is never f
 Work in this cheapest-first order:
 
 1. **Name.** Does `<FILENAME>_<REFERENCE>` match the string GSC passes, character for character? Fix here before touching anything else.
-2. **Precache.** For a trigger hint, is `#precache("triggerstring", "<NAME>")` present in the calling script?
-3. **Language pass.** Was the map linked for the language you're playing in? A stale `<lang>_<map>.ff` shows the previous build's text, not the reference name.
-4. **The file reached the build.** `usermaps/<map>/zone_source/all/assetinfo/<map>.deps` lists every source file consumed — grep it for your `.str` path. Absent means no compiled script referenced it — add a `localize,<file>` line (the Lua/HUD case above) or check the file's location.
+2. **Zone line.** Does the map's `.zone` have `localize,<file>`, and `zone_source/<language>/assetinfo/<map>.csv` a `localize,<NAME>` row since the last link? (A line whose file is missing fails the link by itself: `Localization ERROR: Unable to load "localizedstrings/<file>.str"!`.)
+3. **Precache.** For a trigger hint, is `#precache("triggerstring", "<NAME>")` present in the calling script?
+4. **Language pass.** Was the map linked for the language you're playing in? A stale `<lang>_<map>.ff` shows the previous build's text, not the reference name.
 
 ## Don't invent
 
