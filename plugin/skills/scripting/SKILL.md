@@ -86,7 +86,7 @@ while ( GetServerTime( localClientNum ) < until )
 
 ## Triggers, damage, and destructibles: the notify you'd expect is not the one you get
 
-- **A `create_unitrigger` interaction arrives as `"trigger_activated"` on the parent, never as `"trigger"`.** The physical trigger only exists while a player is in range; stock `unitrigger_logic` waits on it, filters invalid players (downed, drinking), then does `self.stub.related_parent notify("trigger_activated", player)` (`_zm_unitrigger.gsc:900-924`). Inside the prompt function `self` is the spawned trigger (`self.stub` the stub), so `SetHintString` goes on `self`.
+- **A `create_unitrigger` interaction arrives as `"trigger_activated"` on the parent, never as `"trigger"`**, and its prompt never shows while the zone it stands in is shut: a door's or a lever's needs `create_dyn_unitrigger`. Both, and why an item lying under a clip can't be picked up, are in **`references/prompts-and-props.md`**.
 - **A zombie headshot never arrives as `MOD_HEAD_SHOT`.** The engine sends `MOD_RIFLE_BULLET`/`MOD_PISTOL_BULLET` with `sHitLoc` `"head"`/`"helmet"`; only the globallogic callbacks rewrite it, and zombies bypasses them. Use `zm_utility::is_headshot(weapon, sHitLoc, mod)`, as stock does.
 - **A destructible's Break Notify doesn't arrive under its own name.** `CodeCallback_DestructibleEvent` relays it as `self notify("broken", notify_type, attacker)` (`zm/_destructible.gsc:457-468`) — wait on `"broken"` and compare the note. The stock callback also pattern-matches it first: a name containing `explode`/`explosive` triggers stock explosion logic.
 
