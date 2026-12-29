@@ -1,6 +1,6 @@
 # Doors: the way back for zombies, the swing, and the prompt
 
-Referenced from `plugin/skills/mapping/SKILL.md`. Read that file first. This is for a door zombies won't path through once it is open, one that swings through the wall, or one that shows no prompt.
+Referenced from `plugin/skills/mapping/SKILL.md`. Read that file first. This is for a door zombies won't path through once it is open, one that swings through the wall, one that shows no prompt, or one that cuts the floor above.
 
 ## `DYNAMICPATH` isn't what makes an opened door passable
 
@@ -25,6 +25,10 @@ leaf RotateTo( leaf.angles + ( 0, turn, 0 ), 1 );
 ```
 
 For a stock bought door, write `leaf.angles + ( 0, turn, 0 )` back into its `script_angles` before the door opens. A positive `turn` is counter-clockwise seen from above. `AngleClamp180` picks the short way, so a leaf that opens by more than 180° needs its turn written by hand. To check a door, print `leaf.angles[1] + leaf.angles[2]` a few times during the swing: the heading must go steadily from shut to open, on the side of the room the leaf opens into.
+
+## A shut door's clip taller than the storey cuts the floor above too
+
+`DisconnectPaths()` cuts every navmesh its brush reaches: a 149-high clip under a floor took the way off the floor above, and a 72-high one didn't (verified in game). Zombies upstairs then avoid a spot where nothing stands. Keep the clip that cuts the mesh lower than the ceiling; a taller `clip_player` may still stop the players.
 
 ## A buy door's `trigger_use` prompts only with its centre in sight
 
