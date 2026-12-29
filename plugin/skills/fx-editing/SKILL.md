@@ -49,6 +49,8 @@ A lit, glowing cloud exists, `effect_cloud_lit_emissive_blend` (`gfx_dust_mote_1
 
 A sprite/model material can be a **texture atlas** (multiple frames in one image). `textureAtlasColumnCount N` divides the texture into N columns; each element samples one frame via its `atlasIndex`. **If the count is wrong the image renders stretched and cut** — e.g. a single 512×256 texture at `columnCount 4` shows a 1/4-width sliver stretched to fill; at `1` it maps whole; a 512×256 that actually *is* two 256×256 frames needs `2`. Match the count to the real frame layout — **look at the PNG** (two discs side-by-side → 2 columns).
 
+**Look at the sheet, not at its name.** `fxt_fire_inferno_burst_short_1_anim` is made from a candle's flame, `fxt_fire_candle_sm_1_anim.tif` (`source_data/black_ops_3_fx.gdt`): enlarged to an inferno it reads as orange smoke. `t7kb:gdt_get` gives the image's `baseImage`.
+
 ## FX materials: Effect category, and the junk a clone drags in
 
 A model/sprite FX visual needs an **Effect** material, not a lit Geometry one:
@@ -85,6 +87,8 @@ main_rotor_fx = PlayFXOnTag(level._effect["heli_rotor_main"], heli, "main_rotor_
 ```
 
 Zone it with `fx,_mymap/fx_huey_main_blade_full` — that pulls the effect and its referenced models/materials. `PlayFXOnTag` attaches to the tag, so on a scripted/animated heli the rotor FX follows the body and crash for free.
+
+**A flame that burns lying down was given the wrong forward.** `PlayFX( fx, origin, forward, up )` turns the effect's x along `forward`, and Treyarch's fires rise along its z. Pass `( 1, 0, 0 ), ( 0, 0, 1 )`; `( 0, 0, 1 )` alone, right for an effect that shoots along x, lays them on their side (verified in game on two torches and a barrel fire).
 
 ## The Radiant FX Editor ↔ disk `.efx` sync trap
 

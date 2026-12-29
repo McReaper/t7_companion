@@ -74,6 +74,8 @@ For scripted fog changes, `SetExpFog(startDist, halfwayDist, r, g, b, transition
 
 Building or editing the `.efx` itself is **t7kb:fx-editing**'s craft. Wiring one up: a common "it doesn't play" is a **missing precache** rather than a broken asset — `#precache("fx", …)` in GSC, `#precache("client_fx", …)` in CSC (stock `ctf.csc`). **The `_outdoor` FX techset (meant to cull weather indoors) is reported not to work in the released mod tools** — use outdoor occlusion volumes instead. The **blood-splatter** screen effect is off by default and needs a `blood.csc` override.
 
+**A placed effect doesn't follow `fxstate1` to `fxstate4` until the lighting state first changes.** At load, one set to stay off has played, and in a test map one set to play stayed out. Once the state changes, each follows. So go to another state and back, a frame apart, just after `level flag::wait_till( "initial_blackscreen_passed" )` (verified in game). Which state a map starts in is **t7kb:lighting**'s.
+
 ## Weather & skybox
 
 Weather isn't one system, and none of it runs off a generic `level.weather_*` variable:

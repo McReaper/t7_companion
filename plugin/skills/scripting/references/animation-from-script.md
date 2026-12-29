@@ -5,6 +5,7 @@ Referenced from `plugin/skills/scripting/SKILL.md` — read that file first. Thi
 ## Contents
 
 - [`AnimScripted` is the primitive on a script_model](#animscripted-is-the-primitive-on-a-script_model)
+- [A client script animates only its own models, with anims the server names too](#a-client-script-animates-only-its-own-models-with-anims-the-server-names-too)
 - [Moving *and* animating: four shapes](#moving-and-animating-four-shapes)
 - [Driving the first-person camera from an animation](#driving-the-first-person-camera-from-an-animation)
 - [Waiting for the end: an `AnimScripted` notify fires at every notetrack](#waiting-for-the-end-an-animscripted-notify-fires-at-every-notetrack)
@@ -19,6 +20,13 @@ Two prerequisites before `AnimScripted` on a script_model:
 - **Name the anim by string:** `model AnimScripted("notify", origin, angles, "my_xanim", "normal", "my_xanim", rate, blend)`. It **anchors at the `origin`/`angles` you pass** and plays the anim — root/delta motion included — from that **fixed world transform**; it does **not** track an entity you move afterwards. (`IsPlayingAnimScripted` / `StopAnimScripted(blend, b_clear)` manage it.)
 
 A **siege** prop (`*_smod` model, APE shows *Is Siege*) is a different pipeline — `sanim` asset, client-side playback — see **t7kb:animation**.
+
+## A client script animates only its own models, with anims the server names too
+
+- **`Client Script uses anim '…' from tree '…' that doesn't exist on the server`**, or `Couldn't find animtree '…' on the server`, closes the game at load, after a clean link, with the anim zoned and in the `.atr`. The server knows only what a GSC file names: give one the same `#using_animtree( "…" );` and put the anim in a variable, `spinAnim = %my_anim;`, as Treyarch's `_emp.gsc` does.
+- **`ClearAnim: Attempting to clear a non-client animation on an entity from the server`**: the model was made by the server, and a client can't own its animation. `SetAnim` on it logs nothing, so the error shows only at the clear. Spawn the model in the client script (`Spawn( lcn, origin, "script_model" )`), and have the server drive it by clientfields, on a `tag_origin` it moves if it must travel.
+
+(All three verified in game.)
 
 ## Moving *and* animating: four shapes
 

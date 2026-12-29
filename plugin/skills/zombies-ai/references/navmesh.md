@@ -62,6 +62,8 @@ Zombies that touch can lock at any width: only the hook cures that.
 
 Zombies won't go past a machine, or stick beside it, and neither Radiant nor the compile shows a thing. The machine's collision is spawned by the script, which calls `DisconnectPaths()` on it (`_zm_perks.gsc:1555`, `_zm_pack_a_punch.gsc:118`): a perk machine takes a box of about 88 × 76 units out of the mesh (measured in game). Keep 72 units or more between that box and any wall or doorway. In the map a machine is a struct in a `misc_prefab`, so a check that reads only brushes calls the passage free.
 
+**A machine that a script moves or spawns cuts nothing by itself.** `FindPath` runs straight through it and the zombie stops against it, 28 units from its middle. After `Solid()`, call `DisconnectPaths()` on the `script_model` itself, and `ConnectPaths()` before it moves again (verified in game).
+
 The doors, the debris and the boarded windows disconnect too, until they open (a door zombies still won't pass once open: **t7kb:mapping**, its page on doors). The box and the power switch don't (stock zombies scripts).
 
 To keep zombies off a spot, use `DisconnectPaths` rather than deleting the mesh there: deleting can leave a fragment no zombie can route around.
