@@ -74,6 +74,16 @@ GSC is the server (gameplay, AI, score); CSC is the client (HUD, FX, sounds, pos
 - **If FX must run from GSC,** spawn the model, `WAIT_SERVER_FRAME`, then `PlayFXOnTag` — FX on the model's spawn frame often won't play. `#precache("fx", …)` in GSC, `#precache("client_fx", …)` in CSC.
 - **Precache every effect a script plays, even when a test run plays it without.** An unprecached path passed to `PlayFX`/`PlayFXOnTag` can play in a run the mod tools start, then fail in the retail game as not precached by the linker. Precache each path as stock does (`#precache("fx", "zombie/fx_glow_eye_orange")`), and run the map from the game's own menu before publishing. (Stock and corpus; the Launcher/retail difference: one modder's report.)
 
+**In CSC, `wait` counts frames, sixty to the second, not time.** `wait 1` lasts 2 s at 30 frames a second, 1 s at 60, 0.5 s at 120 and 0.3 s at 215 (verified in game). So a client script tuned at 60 goes wrong on a faster PC with nothing in the log: a loop stopped too early, a sound ahead of its animation, CSC drifting from the same `wait` in GSC. For a duration, watch the clock:
+
+```gsc
+until = GetServerTime( localClientNum ) + seconds * 1000;
+while ( GetServerTime( localClientNum ) < until )
+{
+	WAIT_CLIENT_FRAME;
+}
+```
+
 ## Triggers, damage, and destructibles: the notify you'd expect is not the one you get
 
 - **A `create_unitrigger` interaction arrives as `"trigger_activated"` on the parent, never as `"trigger"`.** The physical trigger only exists while a player is in range; stock `unitrigger_logic` waits on it, filters invalid players (downed, drinking), then does `self.stub.related_parent notify("trigger_activated", player)` (`_zm_unitrigger.gsc:900-924`). Inside the prompt function `self` is the spawned trigger (`self.stub` the stub), so `SetHintString` goes on `self`.
@@ -82,9 +92,7 @@ GSC is the server (gameplay, AI, score); CSC is the client (HUD, FX, sounds, pos
 
 ## Playing animations from script
 
-On a `script_model`, **`AnimScripted` is the primitive** (it needs `UseAnimTree(#animtree)` + `#using_animtree`), and its origin/angles are where the animation **starts**, frozen at play time — to make a clip *land* somewhere compute the start with `GetStartOrigin`/`GetStartAngles`; editing the export to move its end changes nothing (**t7kb:animation**). Moving *and* animating, `SetAnim`'s limits, and driving the first-person camera from an animation are in **`references/animation-from-script.md`**. On a moving parent, **t7kb:moving-platforms** owns the link-based pattern.
-
-**An `AnimScripted` notify fires once per notetrack, not once at the end.** `waittill`-ing on it returns on the first footstep or sound cue, and a following `StopAnimScripted` cuts the anim short — a symptom that changes with the anim rather than your code. Stock's `zombie_shared::DoNoteTracks( flagName )` is a `for(;;)` around `waittill( flagName, note )` that ends only on `"end"`, `"finish"` or `"undefined"` (an undefined note is normalised to that string). Wait with `DoNoteTracks("my_notify")` (runs the notetrack handlers; needs an `end` notetrack or waits forever) or `wait GetAnimLength(str_anim)` (deterministic; the fallback for a port whose notetracks were lost).
+On a `script_model`, **`AnimScripted` is the primitive** (it needs `UseAnimTree(#animtree)` + `#using_animtree`), and its origin/angles are where the animation **starts**, frozen at play time — to make a clip *land* somewhere compute the start with `GetStartOrigin`/`GetStartAngles`; editing the export to move its end changes nothing (**t7kb:animation**). `waittill` on its notify returns at the first notetrack, not at the end: wait with `zombie_shared::DoNoteTracks( flagName )` or `GetAnimLength( str_anim )`. Why, moving *and* animating, `SetAnim`'s limits, and driving the first-person camera from an animation are in **`references/animation-from-script.md`**. On a moving parent, **t7kb:moving-platforms** owns the link-based pattern.
 
 ## Code style & conventions
 
