@@ -24,6 +24,13 @@
 // fails once no radiant_modtools process started since the bake is left to
 // write it (light.go).
 //
+// A tool states a failed assertion in a message box and waits on its answer,
+// for ever when nobody is there. So each stage looks at its tool's windows
+// while it runs, ends a tool that shows a box, and fails with the box's text
+// and the last lines printed before it, which name the asset the tool was at
+// (dialog.go). The text is read from the window: the tool also puts it on the
+// clipboard, which is the user's.
+//
 // # The link's verdict
 //
 // The linker exits non-zero on warnings too, so its exit code is not the
@@ -107,7 +114,10 @@
 // on), and its .d3dbsp under share/raw/maps last, an ents-only compile too,
 // so a compile whose .d3dbsp is older than its records stopped before it
 // finished; one that stops before writing a record, as on a clean map, says
-// nothing. A build is said once its tool's process has quit and its records
+// nothing. A tool stopped on a message box never quits, so its box is said
+// as it opens, and the tool is left to the mapper who started it; a Radiant's
+// only for a failed assertion, as its other boxes are questions to the mapper
+// (dialog.go). A build is said once its tool's process has quit and its records
 // have stayed as they are for Settle (a mod links its zones one linker after
 // the other), from the verdicts the stages use: a compile's leak and placed
 // problems, and that it stopped, and nothing for a compile with none; a

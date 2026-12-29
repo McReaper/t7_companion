@@ -64,12 +64,7 @@ Two traps make the edit silently do nothing:
 - **Edit the BO3 root's `zone_source/all/assetlist/`, never the map's.** `usermaps/<map>/zone_source/all/assetlist/<map>.csv` is the linker's output, rewritten on every link (verified in the install).
 - **Comment with `//`**, as every commented line in the shipped lists does; `#` does not comment a line (community).
 
-**Diagnose from the link, not by theory.** `t7kb:zone_explain` on the asset says, from the last link's report, whether only a reference to the shipped asset was packed and which assetlist line caused it. Without MCP, measure: append a few KB of junk to the file, relink, and compare the `.ff` size before and after:
-
-- **delta 0** → the linker is not packing your file at all; you need the CSV line commented (above).
-- **delta > 0** → it *is* in the build, and your bug is elsewhere.
-
-The measurement works for any raw asset — animtrees, animtables, behavior trees, scripts.
+**Diagnose from the link, not by theory.** `t7kb:zone_explain` on the asset says, from the last link's report, whether only a reference to the shipped asset was packed and which assetlist line caused it. Without MCP, measure it (**`references/cli.md`**).
 
 ## Iterate fast — rebuild only what changed
 
@@ -107,6 +102,8 @@ Whichever way you build, these are the outputs to check (`<pp>` = the map's `zm`
 ## A link's errors and warnings: look each one up, fix it at its source, relink
 
 The linker exits non-zero on warnings too (`^3Found 1 bad bulletmeshes` returns 1000 on a correct, current Fast File; verified on a real build), so its errorlogs, in the map's `zone_source/all/assetinfo/`, are the verdict: an `^1` error means the link failed, a `^3` warning leaves a built Fast File, and each entry comes with the asset chain the linker indents under it (`xmodel:x < csv:zone_source/<map>.zone`). **A reference to an asset no GDT defines doesn't fail the link**: the linker links on without it and logs nothing, so a material shows without that texture in game; `t7kb:build` reports those as `missing`, with the asset that named each (verified against the linker's `.deps`): fix the name in that asset's GDT, or create the asset.
+
+**A build that runs for ever is waiting on a message box**: on a failed check (`SANITY CHECK FAILURE`, `ASSERTION FAILURE`) the linker and the bake's Radiant open one and wait for a click. `t7kb:build` ends the tool and fails the stage with the box's text and the last lines printed, which name the asset; for a build from the Launcher, the plugin's watch says the box and the mapper closes it (verified on real links and bakes).
 
 For each entry, `t7kb:search` its fixed words, names and numbers stripped, unfiltered: the Discord threads hold the fixes. Fix it in the asset or zone line its chain names, with the skill that owns it (**t7kb:assets**, **t7kb:scripting**, **t7kb:mapping**, **t7kb:shaders**). Relink until the summary is clean, or tell the user which warning stays and why.
 

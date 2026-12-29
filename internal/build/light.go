@@ -51,6 +51,10 @@ func runLight(ctx context.Context, bin, mapSrc, led, quality string) StageResult
 		if mt := fileMTime(led); mt.After(prior) && mt.After(b.start) {
 			return StageResult{Name: "light", OK: true, Seconds: b.seconds(), Note: "wrote " + name}
 		}
+		if box := b.boxes(); box != nil {
+			b.kill()
+			return b.failed(box...)
+		}
 		if b.died(ctx) {
 			return b.failed(fmt.Sprintf("the bake's process ended after %.0f s without writing %s%s: it crashed, or the map has no lighting%s",
 				b.seconds(), name, b.exitCode(), tryLower(quality)))
@@ -83,14 +87,33 @@ func (b *bake) died(ctx context.Context) bool {
 	return b.gone >= 2
 }
 
-// kill ends the process t7kb started and the ones it started: never another
-// Radiant, which may hold the mapper's unsaved work.
-func (b *bake) kill() {
+// own are the bake's processes still running: the one t7kb started and the ones
+// it started, never another Radiant, which is the mapper's.
+func (b *bake) own() []int {
+	var pids []int
 	for _, p := range radiants() {
-		if p.Parent == b.cmd.Process.Pid && !slices.Contains(b.before, p) {
-			if proc, err := os.FindProcess(p.PID); err == nil {
-				_ = proc.Kill()
-			}
+		if pid := b.cmd.Process.Pid; (p.PID == pid || p.Parent == pid) && !slices.Contains(b.before, p) {
+			pids = append(pids, p.PID)
+		}
+	}
+	return pids
+}
+
+// boxes are the message boxes the bake has stopped on, nil for none.
+func (b *bake) boxes() []string {
+	var out []string
+	for _, pid := range b.own() {
+		out = append(out, boxesOf(radiantExe, pid)...)
+	}
+	return out
+}
+
+// kill ends the bake's processes: another Radiant may hold the mapper's unsaved
+// work.
+func (b *bake) kill() {
+	for _, pid := range b.own() {
+		if proc, err := os.FindProcess(pid); err == nil {
+			_ = proc.Kill()
 		}
 	}
 	_ = b.cmd.Process.Kill()
@@ -110,8 +133,8 @@ func (b *bake) exitCode() string {
 
 func (b *bake) seconds() float64 { return round1(time.Since(b.start).Seconds()) }
 
-func (b *bake) failed(why string) StageResult {
-	return StageResult{Name: "light", Seconds: b.seconds(), Errors: []string{why}}
+func (b *bake) failed(why ...string) StageResult {
+	return StageResult{Name: "light", Seconds: b.seconds(), Errors: why}
 }
 
 // tryLower is what to try after a bake that died in high.

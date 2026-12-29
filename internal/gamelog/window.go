@@ -2,6 +2,7 @@ package gamelog
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -51,6 +52,38 @@ func dialogErrors(ws []window) []string {
 	return append(out, consoleTail(console, out)...)
 }
 
+// Dialog is a message box a process shows: its title, and what it says.
+type Dialog struct{ Title, Text string }
+
+// clipboardNote is what the mod tools add to the title of an assertion's box.
+// The clipboard is the user's: a box is read from its window alone.
+const clipboardNote = " (this text is on the clipboard)"
+
+func (d Dialog) String() string {
+	return strings.TrimSpace(fmt.Sprintf("%q: %s", strings.TrimSuffix(d.Title, clipboardNote), d.Text))
+}
+
+// ToolDialogs are the message boxes of a mod tool's process, nil when it shows
+// none: a tool states a failed assertion in one, and waits on its answer.
+func ToolDialogs(pid int) []Dialog { return toolDialogs(processWindows(pid)) }
+
+// exeLine is the line of an assertion that gives the tool's own path.
+var exeLine = regexp.MustCompile(`(?m)^[A-Za-z]:\\.*\.exe\s*$`)
+
+func toolDialogs(ws []window) []Dialog {
+	var out []Dialog
+	for _, w := range ws {
+		if w.Class == dialogClass {
+			for i, c := range w.Controls {
+				w.Controls[i].Text = exeLine.ReplaceAllString(c.Text, "")
+			}
+			text, _ := w.said()
+			out = append(out, Dialog{w.Title, text})
+		}
+	}
+	return out
+}
+
 // dialogLines are the game's dialogs, one line each.
 func dialogLines(ws []window) []string {
 	var out []string
@@ -65,6 +98,13 @@ func dialogLines(ws []window) []string {
 // dialogLine is a dialog in one line: `the game opened a dialog, "Erreur
 // fatale": ERROR: Could not find zone 'fr_zm_x' [OK]`.
 func dialogLine(w window) string {
+	text, buttons := w.said()
+	return strings.TrimSpace(fmt.Sprintf("the game opened a dialog, %q: %s %s", w.Title, text, buttons))
+}
+
+// said is what a dialog's controls say, in one line each: its message, and
+// its buttons in brackets.
+func (w window) said() (message, answers string) {
 	var text, buttons []string
 	for _, c := range w.Controls {
 		t := strings.Join(strings.Fields(c.Text), " ")
@@ -74,7 +114,7 @@ func dialogLine(w window) string {
 			text = append(text, t)
 		}
 	}
-	return strings.TrimSpace(fmt.Sprintf("the game opened a dialog, %q: %s %s", w.Title, strings.Join(text, " "), strings.Join(buttons, " ")))
+	return strings.Join(text, " "), strings.Join(buttons, " ")
 }
 
 // consoleTail is the console's last consoleLines non-empty lines, as

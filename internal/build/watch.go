@@ -28,6 +28,7 @@ type RecordWatcher struct {
 	Runs     func(exe string) bool             // whether a process of that executable runs
 	Out      func(about []string, line string) // gets each line, and what it is about: "build:<target>" for a build t7kb ran, then the target
 	Settle   time.Duration                     // how long a build's records stay as they are before they are read: a mod links its zones one linker after the other
+	PIDs     func(exe string) []int            // the pids of an executable's processes, for the message boxes they stop on; nil to say none
 	Builds   func() []State                    // the states of the builds t7kb ran on the install (States); nil for none
 	start    time.Time
 	seen     map[string]time.Time // each record's mtime, as last seen
@@ -37,6 +38,7 @@ type RecordWatcher struct {
 	stages   map[string]string    // the stage last said started, by build as in builds
 	states   []State              // t7kb's builds, as Builds last said
 	last     map[string]*lastLink // by target folder, what its last link left
+	boxes    map[string]bool      // the message boxes shown now, said already
 	lit      map[string]time.Time // by map target, the .led a link was last said to light it with stale
 }
 
@@ -78,6 +80,7 @@ func (w *RecordWatcher) Tick() {
 	if w.Builds != nil {
 		w.states = w.Builds()
 	}
+	w.sayBoxes()
 	w.flush(w.links, linkerExe, now, w.sayLink)
 	w.flush(w.compiles, compilerExe, now, w.sayCompile)
 	for _, s := range w.states {
