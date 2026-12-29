@@ -94,7 +94,7 @@ func watch(ctx context.Context, toolsPath string, out io.Writer, g gamelog.Game,
 	say := sayTo(out)
 	sources := []source{&gamelog.Watcher{Root: root, Game: g, Out: say}, &level.Watcher{Machine: radiantMachine, Out: say, Quiet: watchQuiet}}
 	if tools, err := install.Tools(toolsPath); err == nil {
-		sources = append(sources, &build.RecordWatcher{Root: tools, Runs: runs, Out: say, Settle: watchSettle,
+		sources = append(sources, &build.RecordWatcher{Root: tools, Runs: runs, PIDs: process.PIDs, Out: say, Settle: watchSettle,
 			Builds: func() []build.State { return buildStates(tools) }})
 	}
 	t := time.NewTicker(watchEvery)

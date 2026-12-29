@@ -50,7 +50,7 @@ type StageResult struct {
 	Warnings []string `json:"warnings,omitempty"` // compile: cod2map's WARNING lines and .errlog; link: every ^3 entry of the errorlogs it wrote
 	Missing  []string `json:"missing,omitempty"`  // link: looked up, found in no GDT, linked without
 	output   string   // what the tool printed
-	ended    bool     // t7kb ended the tool: cancelled, or timed out
+	ended    bool     // t7kb ended the tool: cancelled, timed out, or stopped on a message box
 }
 
 // Report is a build's result: OK, or the stage that failed.
@@ -303,6 +303,8 @@ func runStage(ctx context.Context, label, dir, exe string, timeout time.Duration
 	start := time.Now()
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
+	ctx, end := context.WithCancelCause(ctx)
+	defer end(nil)
 
 	c := exec.CommandContext(ctx, exe, args...)
 	c.Dir = dir
@@ -320,10 +322,14 @@ func runStage(ctx context.Context, label, dir, exe string, timeout time.Duration
 	err := c.Start()
 	if err == nil {
 		runsIn(ctx, c.Process.Pid)
+		go endOnBox(ctx, filepath.Base(exe), c.Process.Pid, end)
 		err = c.Wait()
 	}
 	sr := StageResult{Name: label, Seconds: round1(time.Since(start).Seconds()), output: buf.String()}
+	var box stopped
 	switch {
+	case errors.As(context.Cause(ctx), &box):
+		sr.ended, sr.Errors = true, append(box, tail(buf.String())...)
 	case ctx.Err() == context.DeadlineExceeded:
 		sr.ended = true
 		sr.Errors = []string{fmt.Sprintf("timed out after %s", timeout)}

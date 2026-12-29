@@ -75,3 +75,18 @@ func TestDialogErrorsReadEveryDialog(t *testing.T) {
 		}
 	}
 }
+
+// The box of a failed check of linker_modtools, as read from it.
+func TestToolDialogsSayWhatAToolStoppedOn(t *testing.T) {
+	box := window{Class: dialogClass, Title: "SANITY CHECK FAILURE... (this text is on the clipboard)", Controls: []control{
+		{"Button", "&Abort"}, {"Button", "&Retry"}, {"Button", "&Ignore"},
+		{"Static", "\nsurfaceTypeName '<error>' not in surfaceTypeParms array\nC:\\bo3\\bin\\linker_modtools.exe\nq:\\t7\\pc\\code\\src\\techsetdef\\techsetdef.cpp:2352\n"}}}
+	got := toolDialogs([]window{{Class: "Qt5QWindowToolSaveBits", Title: "Light Export"}, box})
+	want := `"SANITY CHECK FAILURE...": surfaceTypeName '<error>' not in surfaceTypeParms array q:\t7\pc\code\src\techsetdef\techsetdef.cpp:2352`
+	if len(got) != 1 || got[0].String() != want {
+		t.Errorf("got %q\nwant %q", got, want)
+	}
+	if got := toolDialogs([]window{{Class: "Qt5QWindowToolSaveBits"}}); got != nil {
+		t.Errorf("a window that is no message box: %q", got)
+	}
+}

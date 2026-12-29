@@ -29,7 +29,8 @@ func buildToolDef() mcp.Tool {
 			"reads how far it got, and its report once done. One build of a target runs at a time, and one that compiles or bakes is refused while Radiant holds unsaved changes to the map. The report "+
 			"is per stage: a failing stage's errors and, for the link, every error and warning the "+
 			"linker logged (it exits non-zero on warnings too) and `missing`: what it looked up and found in "+
-			"no GDT (it links on without it). Look each message up with search. Requires a "+
+			"no GDT (it links on without it). A tool that stops on a message box (a failed assertion) is ended, "+
+			"and its stage fails with the box's text. Look each message up with search. Requires a "+
 			"Windows BO3 mod-tools install (path from $TA_TOOLS_PATH or the tools_path arg). "+
 			"For a script-only change, pass stages=\"link\"."),
 		mcp.WithString("name", mcp.Required(),

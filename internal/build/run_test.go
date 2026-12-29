@@ -55,6 +55,9 @@ func TestMain(m *testing.M) {
 	case "stuck-worker": // a launcher that waits on a bake that never ends
 		startWorker("stuck")
 		time.Sleep(time.Minute)
+	case "says-and-waits": // a tool that stops on a message box
+		fmt.Print("line 1\nline 2\nline 3\nline 4\n\n^1line 5\rline 6\r\nline 7\nASSERTBEGIN ---\nunhandled case 37\nASSERTEND ---\n")
+		time.Sleep(time.Minute)
 	case "stuck":
 		time.Sleep(time.Minute)
 	case "quit": // a game Steam refused
