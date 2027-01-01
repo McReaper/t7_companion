@@ -34,6 +34,7 @@ Then set the `volume_sun`'s `ssi1` (and `ssi`) to it. **A new SSI is unknown to 
 - **Give the light a source.** `p7_light_fixture_led_ceiling_01` (a flat LED panel, 120 stock placements) or `p7_light_metal_recessed_led` (a round downlight); the fixture is the mapper's choice.
 - **Fill with `PROBE_ONLY` lights, not more visible ones.** Only the probes see them: they lift the bounce on walls and ceiling with no hot spot anywhere. Treyarch's zm_giant sources hold 155 among their 577 lights, big and low (verified in the install).
 - **A neon tube is an omni with a `bulbLength`**: mp_combine's is 28.5 long, `bulbRadius` 2, `angles` `270 0 0` for a vertical one.
+- **Unticking every state doesn't put a light out.** With `lightingstate1` to `lightingstate4` all at 0, it is lit in every state (compiled, baked and seen in game). Keep the states it should have, and lower its `stops`, or delete it. To find a light that shines and shouldn't, look for its origin in the compiled `.d3dbsp`, where its keys can be read.
 - **Judge one light alone**, in an empty map with one key changed, by the edges in the picture and not by an average (**t7kb:mapping**, visual check).
 
 A recipe that baked well in a 112-high office at `evmin` 11.5 / `evmax` 12.5 (verified in Radiant's bake): a spot under each panel every ~320 units, `stops` 16, `falloffdistance` 24, `radius` 260, shadows on; a `PROBE_ONLY` omni at each, 24 units under the ceiling, `stops` 9, `radius` 320, `falloffdistance` 64. The exposure then rests at 11.7. Change the SSI and every number moves with it.
