@@ -80,6 +80,11 @@ vs = VertexShader() : "vs_lit_oit"       { source = "my_vs.hlsl" }
 
 How a cloud behaves, and how many grains a scene takes: **t7kb:fx-editing**.
 
+## Two more jobs, each with its silent traps
+
+- **Meeting the scene**: a surface that fades where it enters a wall, a mark painted on the wall itself, an opaque one eaten away, a full-screen effect. They read the scene's depth, which is encoded and not in units: **`references/scene-depth-and-screen.md`**.
+- **A vertex shader of your own, or a shadow**: a surface that comes out black or at the map's origin, script values that don't arrive, data lost in the UVs, a custom material with no shadow or a whole one under a body half gone: **`references/vertex-shader-and-shadow.md`**.
+
 ## Removing a custom shader cleanly
 
 Delete the techsetdef (both copies), the HLSL, its `v7` files and the materials. Then run `gdtdb /rebuild` (the build tool's `gdt_rebuild=true`), not `/update`: `/update` keeps a deleted GDT's assets in its database (verified on the install).
