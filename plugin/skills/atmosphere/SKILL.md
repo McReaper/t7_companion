@@ -32,6 +32,17 @@ A **sound alias** is a named row in a CSV under `share/raw/sound/aliases/` — s
 - **Variants go through sound contexts**, not naming: `ringoff_plr` (indoor/outdoor/underwater) and `water` select the variant, with the context value set by the ambient room the listener is in (community, Ardivee's wiki 0.70).
 - Thousands of aliases and ~1,150 ZM / ~470 MP FX already ship (corpus lists) — `t7kb:search` before authoring a new one. Localized voice lines go under `soundloc_assets/` (**t7kb:localization**).
 
+## Tune a sound by numbers: you can't hear it
+
+- **How loud an alias comes out can be worked out**: its `VolMin`, with the level of its `VolumeGroup` in the column `AttenuationZm` of `globals/volume_group.csv`, less what the distance takes (`globals/curve.csv`). `grp_weapon` is at 92, `grp_foley` at 86, `grp_ambience` at 78: the same file comes out 14 dB lower through an ambience template than through a weapon one (read in the install's tables).
+- **Level by loudness, not by the peak.** One crack at 0 dB and the rest at -23 is a sound nobody hears. Measure in LUFS over 0.4 s, and look at how long it lasts: turning everything up around a gunshot made its peak come out 3 dB **lower**, through the game's limiter. Make it longer, not louder.
+- **Measure what the game plays without recording the PC**: Windows' own meter of the game's audio session (`IAudioMeterInformation`) gives a level every 10 ms, even with the session muted. Beside the times the script logs, it shows a rise that never comes or a layer lost under another (seen in game).
+- **A sound that must stop when the player lets go isn't a loop.** In CSC, `id = self PlaySound( localClientNum, alias )`, then `StopSound( id )`. A looping alias doesn't begin at its beginning, so a charge written as a rise comes out at full level at once, and `PlaySound` on a looping alias plays nothing (measured in game).
+- **A held loop of three seconds is heard to repeat the third time.** Lay two over each other, of different lengths (24 s and some 15 s), each recognisable noise once in its own. What comes back every few seconds, a breath or a creak, wants several takes, drawn in a shuffled order.
+- **The same file from several places at once beats with itself**: one variant a place.
+- **A gunshot is layers**: the shot, the mechanism, the low end and the echo, chained by `Secondary`, each with several rows of the same `Name`, which the game draws from. One file sounds thin and the same each time.
+- **To hush the world for a scene**: `audio::snd_set_snapshot( "cod_alloff" )` in CSC, fades 31 duck groups to 0 in one second and leaves `snp_never_duck` at 100 (`share/raw/sound/ducks/cod_alloff.duk`): give that one as `DuckGroup` to the alias that must stay. Go back with `"default"`, on `callback::on_localclient_shutdown` too (runs in game with no error; the result wasn't judged by ear).
+
 ## Footsteps: redefine their aliases in the map's own bank, every layer included
 
 Changing the players' footsteps on one map takes no script and no stock file. The chain, each step naming the next in its asset:
