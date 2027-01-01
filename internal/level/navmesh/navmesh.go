@@ -1,9 +1,12 @@
 // Package navmesh says what a map's compiled navmesh holds: the pieces an AI
-// can't go between, and the faces, traversals and seeds near a point. It backs
-// map_navmesh (internal/cli/map_navmesh.go).
+// can't go between, the faces, traversals and seeds near a point, and where the
+// map's spawns stand on it. It backs map_navmesh (internal/cli/map_navmesh.go).
 //
 // It hands over what cod2map wrote (internal/format/hkt) and judges nothing: it
-// reads no .map, so it can't say which floor should have been there.
+// reads no .map, so it can't say which floor should have been there. The spawns
+// come from the compiled map (internal/format/d3dbsp), not the .map: cod2map has
+// put the prefabs' where they stand, left out the ignored layers', and it is the
+// mesh's own compile.
 package navmesh
 
 import (

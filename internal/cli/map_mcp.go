@@ -24,15 +24,20 @@ func mapNavmeshTool() server.ServerTool {
 			"between, along shared edges and traversals, each with its box: nothing in the mesh joins two of them. With near, what is within "+
 			"radius of that point instead: faces (their piece, how far off seen from above, 0 over or under the face, how far up, their "+
 			"corners), traversals (the boxes of the two faces each joins) and seeds (what the compiler kept a region from); no face: no mesh "+
-			"there. compiled and map_saved say whether the map changed since; its prefabs aren't looked at. What the game cuts or joins when it "+
-			"runs (perk machines, doors, script) isn't in the file. For zombies that stand still or avoid a place: take the places from "+
-			"map_find (spawn points, doors) and ask for each."),
+			"there. With spawns, also where the map's spawns stand, prefabs' included: what has a spawn's class, the structs a zone "+
+			"targets (riser_location...), the players' starts and respawns, the windows' exterior_goal. They are grouped by kind and by "+
+			"the piece of the face nearest to each, those with no face within radius first; each group gives its count and its places "+
+			"farthest from their face (off and up as above, id as map_find's). Where a script of the map's own spawns from isn't known: use near. "+
+			"compiled and map_saved say whether the map changed since; its prefabs aren't looked at. What the game cuts or joins when it "+
+			"runs (perk machines, doors, script) isn't in the file. For zombies that stand still or avoid a place: spawns first, then "+
+			"near for the place."),
 		mcp.WithString("map", mcp.Required(), mcp.Description("A map's name (zm_castle) or a .map path, relative to map_source/ unless absolute.")),
 		mcp.WithString("near", mcp.Description("A point, x y z: what the mesh holds around it, in place of its pieces.")),
-		mcp.WithNumber("radius", mcp.Description("With near: the distance in units (default 256).")),
+		mcp.WithBoolean("spawns", mcp.Description("Also lay the map's spawns on the pieces, each by its nearest face.")),
+		mcp.WithNumber("radius", mcp.Description("With near or spawns: the distance in units (default 256).")),
 		mcp.WithString("tools_path", mcp.Description("BO3 mod-tools root (default $TA_TOOLS_PATH)."))),
 		Handler: jsonHandler(func(_ context.Context, r mcp.CallToolRequest) (any, error) {
-			return mapNavmesh(r.GetString("tools_path", ""), r.GetString("map", ""), r.GetString("near", ""), r.GetFloat("radius", 0))
+			return mapNavmesh(r.GetString("tools_path", ""), r.GetString("map", ""), r.GetString("near", ""), r.GetBool("spawns", false), r.GetFloat("radius", 0))
 		})}
 }
 
