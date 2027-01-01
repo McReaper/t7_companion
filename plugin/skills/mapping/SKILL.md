@@ -89,7 +89,7 @@ Beyond geometric leaks, a **zone** is the unit of playable space in a custom zom
 
 **A perk machine or the Pack-a-Punch too close to a doorway shuts it for zombies**, and Radiant shows nothing: it cuts a box out of the navmesh when the game starts, which `t7kb:map_navmesh` doesn't read (the box's size, and the width to leave beside it: **t7kb:zombies-ai**).
 
-**A door that stays shut for zombies once open, or shows no prompt: `references/doors.md`.** The way comes back when each piece gets `ConnectPaths()`, the leaf's `script_model` too if it carries `DYNAMICPATH`: `NotSolid()` alone leaves the navmesh cut. A `trigger_use` prompts only with its centre in sight, clear of any drawn brush.
+**A door that stays shut for zombies once open, swings through the wall, or shows no prompt: `references/doors.md`.** The way comes back when each piece gets `ConnectPaths()`, the leaf's `script_model` too if it carries `DYNAMICPATH`: `NotSolid()` alone leaves the navmesh cut. A leaf stood up by a pitch of `-90` can turn the wrong way round: give `RotateTo` its own angles plus a yaw turn. A `trigger_use` prompts only with its centre in sight, clear of any drawn brush.
 
 ## Compile errors and triangle budget
 
