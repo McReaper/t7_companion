@@ -37,6 +37,8 @@ Says, one line each, as it happens, until you stop it: each problem the game has
 t7kb watch
 ```
 
+Radiant's errors come as one line per load, bake or burst: those alike are one, with how many there are and a few of their names or positions, and a line you were told for that map isn't told again. With MTPlugins 1.2.0 or later they are read from the log it keeps, `bin/plugins/RadiantPlugins.log`, which also holds what the Launcher's light bake prints; with an older one, only a Radiant with t7kb's bridge is heard.
+
 ## `t7kb update-check`
 
 Says whether a newer t7kb release is out and whether your Claude Code plugin is behind it, with the commands to update each. It never downloads anything: the README's [Updating](../README.md#-updating) section says how to update. `--quiet` prints only a newer release's tag, nothing when up to date: the plugin runs it at each session start.

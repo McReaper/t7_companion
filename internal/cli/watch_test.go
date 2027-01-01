@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/McReaper/t7_companion/internal/radiant"
 	"github.com/McReaper/t7_companion/internal/radiant/radianttest"
 )
 
@@ -74,5 +75,34 @@ func TestWatchSaysTheGameTheBuildsAndRadiantUntilStopped(t *testing.T) {
 	defer stop()
 	if err := cmd.ExecuteContext(c); err != nil {
 		t.Errorf("the command stops with its context: %v", err)
+	}
+}
+
+func TestWatchReadsTheLogOfRadiantsConsole(t *testing.T) {
+	game := gameFixture(t)
+	onMachine(t, radianttest.New(7, `C:\bo3\map_source\zm\zm_a.map`))
+	oldEvery, oldQuiet := watchEvery, watchQuiet
+	t.Cleanup(func() { watchEvery, watchQuiet = oldEvery, oldQuiet })
+	watchEvery, watchQuiet = 10*time.Millisecond, 0
+	log := radiant.ConsolePath(game)
+	if err := os.MkdirAll(filepath.Dir(log), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	var b safeBuffer
+	done := make(chan error, 1)
+	go func() { done <- watch(ctx, game, &b, fakeProcs{}, func(string) bool { return false }) }()
+	time.Sleep(50 * time.Millisecond)
+	line := "[12:00:00.000 t70] ==== RadiantPlugins host attached to Radiant, pid 7 ====\n[12:00:00.000 t70] radiant: ERROR: no shadow at 1 2 3\n"
+	if err := os.WriteFile(log, []byte(line), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	want := "Radiant (pid 7) printed 1 error(s): no shadow at 1 2 3; all in bin/plugins/RadiantPlugins.log\n"
+	for i := 0; i < 200 && b.String() != want; i++ {
+		time.Sleep(10 * time.Millisecond)
+	}
+	cancel()
+	if err := <-done; err != nil || b.String() != want {
+		t.Errorf("%v\n got %q\nwant %q", err, b.String(), want)
 	}
 }

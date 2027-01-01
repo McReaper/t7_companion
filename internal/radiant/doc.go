@@ -61,4 +61,28 @@
 // entry whose label holds one is listed with its menu but can't be run.
 //
 // The light stage's headless Radiant (-ledSilent) gets no bridge.
+//
+// # The console on disk
+//
+// MTPlugins 1.2.0 hooks the function Radiant prints with, which leaves the
+// bridge (2.0.0) no console events, and writes each line to
+// bin/plugins/RadiantPlugins.log as "[12:21:51.050 t192372] radiant: ERROR: …",
+// the headless bake's too. A ConsoleLog tails it (console.go). What it minds:
+//
+//   - Every Radiant appends to the one file, and a line gives its thread, not
+//     its process: the system says which Radiant a running thread is of, and the
+//     lines MTPlugins writes as it starts in one ("host attached …, pid",
+//     "main window … (tid …)") say it of an ended one.
+//   - No line has a date, so what the file holds when a reader opens it is never
+//     news: only what is added after is.
+//   - MTPlugins cuts the head of a log grown past a few MB: the last bytes read
+//     find the place again. The file is opened for each read, never held.
+//   - A line repeated in a row is written once, then "(the last line N more
+//     times)". Radiant prints the same error for 270 lights, twice each.
+//
+// Problems (problems.go) keeps the lines that begin with ERROR or WARNING and
+// folds those that differ only by a number or a quoted name, for the watch, a
+// bake in Radiant's view and the build's light stage alike. It passes on
+// Radiant's own words and judges none; the few left out (noise) say nothing of
+// the map.
 package radiant

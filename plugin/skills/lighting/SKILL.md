@@ -74,7 +74,7 @@ The worldspawn's `numSpotShadowSlices` (64) and `numOmniShadowSlices` (24) bound
 
 ## See it baked before building it
 
-Bake in Radiant (`t7kb:map_view` `bake`), read the exposure line and the bake's warnings, look from inside each space at the same camera before and after, under real lighting (F8), then build. Radiant's view lights only Radiant: the game reads the `.led` the build's light stage writes (**t7kb:compiling**), and Radiant asks to export one on close, an answer that is the mapper's.
+Bake in Radiant (`t7kb:map_view` `bake`), read the exposure line and what the bake `warned` of (`warnings` in the build's `light` stage), look from inside each space at the same camera before and after, under real lighting (F8), then build. Radiant's view lights only Radiant: the game reads the `.led` the build's light stage writes (**t7kb:compiling**), and Radiant asks to export one on close, an answer that is the mapper's.
 
 ## Don't invent
 

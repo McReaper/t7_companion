@@ -54,8 +54,9 @@
 // failed; the zoom comes back to the nearest step of 1.25, and what could not
 // be put back is noted in the answer. A bake (ViewOptions.Bake) runs
 // Radiant's own, the lighting toolbar's bolt, under real lighting, and waits
-// for the console's "All Probes Done": the console is subscribed to before
-// the bake starts, as the client drops the events it can't hold. It lights
+// for the console's "All Probes Done", in the log MTPlugins writes or from the
+// bridge: the console is subscribed to before the bake starts, as the client
+// drops the events it can't hold. It lights
 // Radiant's view only; the game's .led is the build's light stage.
 //
 // # Editing
@@ -109,19 +110,26 @@
 //
 // # Watching Radiant
 //
-// A Watcher (t7kb watch, which the t7kb plugin runs) follows each
-// Radiant whose bridge already listens, with a connection of its own
-// subscribed to the console and map events; it never loads the bridge, and
-// leaves for 30 s a bridge that refused it. What a Radiant has open when the
-// watch connects is no news. It says a map Radiant opened, a prefab it
-// entered or left, a bake once "All Probes Done" ends it (with what the bake
-// warned of), and the Radiant closing; a save says nothing. Radiant writes its
-// errors as console lines beginning "ERROR: " (an xmodel or material not in
-// the gdtDB, a misc_prefab whose model won't load; a clean map's load writes
-// none: verified in a test Radiant): they are said as one line per burst, once
-// the console has been quiet for Quiet, each error once. The bridge's events
-// are read as they come, as its client drops what arrives on a full channel.
-// The map tools' own work comes through too: a map radiant_open opened, the
-// errors of an edit naming an asset no GDT defines. A line is about the map the
-// Radiant has open, for the plugin to hand it to the session that works on it.
+// A Watcher (t7kb watch, which the t7kb plugin runs) follows each Radiant whose
+// bridge already listens, with a connection of its own subscribed to the
+// console and map events; it never loads the bridge, and leaves for 30 s a
+// bridge that refused it. What a Radiant has open when the watch connects is no
+// news. It says a map Radiant opened, a prefab it entered or left, a bake once
+// "All Probes Done" ends it (after the errors it printed), and the Radiant
+// closing; a save says nothing. Radiant writes its errors as console lines
+// beginning "ERROR: " or "WARNING: " (an xmodel or material not in the gdtDB, a
+// misc_prefab whose model won't load, a light's shadow dropped): they are said
+// as one line per burst, once the console has been quiet for Quiet, and a map's
+// load is one burst to its end, as its errors come seconds apart. Those alike
+// are one (radiant.Problems), and one said since the map was opened isn't said
+// again, whatever its numbers: a load or a bake that prints nothing else says
+// it printed the same, so that after one, silence means they are gone. They are
+// read from the log MTPlugins writes when it has that Radiant's console, else
+// from the bridge: the log also holds a Radiant without the bridge, the
+// Launcher's light bake included, of which only the errors are said. A t7kb
+// build's bake is left to its report. The bridge's events are read as they
+// come, as its client drops what arrives on a full channel. The map tools' own
+// work comes through too: a map radiant_open opened, the errors of an edit
+// naming an asset no GDT defines. A line is about the map the Radiant has open,
+// for the plugin to hand it to the session that works on it.
 package level

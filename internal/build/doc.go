@@ -18,11 +18,15 @@
 // every asset as a phantom duplicate. Arguments go through exec, never a
 // shell: git-bash/MSYS mangles /update and +medium and misreports native exit
 // codes. cod2map exits 0 even when it wrote nothing, so the compile stage
-// trusts the .d3dbsp's mtime, and on what it logs as a problem, so its
-// verdict is its output and the .errlog beside the map (compilelog.go). The light bake (radiant_modtools -ledSilent)
-// detaches and gives no usable exit code: the stage polls for its .led, and
-// fails once no radiant_modtools process started since the bake is left to
-// write it (light.go).
+// trusts the .d3dbsp's mtime, and on what it logs as a problem, so its verdict
+// is its output and the .errlog beside the map (compilelog.go). The light bake
+// (radiant_modtools -ledSilent) detaches and gives no usable exit code: the
+// stage polls for its .led, and fails once no radiant_modtools process started
+// since the bake is left to write it, with what it wrote to its output: why it
+// exported nothing (light.go). What that Radiant prints, its errors included,
+// goes to a window nobody sees and to the log MTPlugins writes: the errors its
+// own process added there are the stage's warnings, and a stage that could not
+// read them says so (heard.go).
 //
 // # The link's verdict
 //
