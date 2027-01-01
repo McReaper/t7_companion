@@ -136,9 +136,10 @@ Once it loads but *misbehaves*, drive it instead of rebuilding. Set dvars from t
 
 ## Driving the game from an agent
 
-- **It can stay open during a link.** Then `/devmap <map>` or `/map_restart` in its console loads the new one (16 s against 41 s for a start, on a small map). `/fast_restart` keeps the old script.
+- **It can stay open during a link.** Then `/devmap <map>` or `/map_restart` in its console loads the new one (16 s against 41 s for a start, on a small map). `/fast_restart` keeps the old script. If the link ends on `Failed to link localized fastfile '<map>' for <language>` (`return 1004000`), the game may be holding the file: `<map>.ff` is then new, `<lang>_<map>.ff` still the old one, and the map closes at load with no reason given. The same link passed once the game was closed (seen once).
 - **Close it with `CloseMainWindow()`**, the window's own close. After a killed process, the next launch asks about safe mode and waits. After a fatal script error a dialog comes first, then the error console's Quit button.
 - **See it yourself**: a camera script, the capture of its window and typing in its console without its focus are in `references/game-camera.md`. No need to ask the mapper to look.
+- **A script that plays the map by itself can pass and be wrong**: the test player dies unseen, a teleport reaches what nobody can walk to, a held key becomes a tap. Before you trust a run, `references/test-runs.md`.
 
 ## Don't invent
 
