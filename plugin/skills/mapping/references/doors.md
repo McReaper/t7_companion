@@ -1,6 +1,6 @@
-# Doors: the way back for zombies, and the prompt
+# Doors: the way back for zombies, the swing, and the prompt
 
-Referenced from `plugin/skills/mapping/SKILL.md`. Read that file first. This is for a door zombies won't path through once it is open, or one that shows no prompt.
+Referenced from `plugin/skills/mapping/SKILL.md`. Read that file first. This is for a door zombies won't path through once it is open, one that swings through the wall, or one that shows no prompt.
 
 ## `DYNAMICPATH` isn't what makes an opened door passable
 
@@ -11,6 +11,20 @@ Referenced from `plugin/skills/mapping/SKILL.md`. Read that file first. This is 
 A `script_model` with `DYNAMICPATH` (`spawnflags 1`) cuts the navmesh by itself, where it stands, like the clip. **`NotSolid()` gives nothing back**: players walk through the leaf, and zombies still have no path. The way returns when the script calls `ConnectPaths()` on the leaf, or once the leaf has moved clear of the opening: the cut follows it, turned by `RotateYaw`, by its `angles` or by the entity it is linked to (verified in game, `FindPath` through the doorway after each step). So a leaf that is hidden, only made `NotSolid()`, or stops halfway keeps the door shut, though every clip was removed.
 
 Two ways out: leave `DYNAMICPATH` off the leaf and what hangs on it, the clip alone cutting the navmesh, or call `ConnectPaths()` on every piece as it opens, as `_zm_blockers.gsc` does for a `script_model` as well as a `script_brushmodel` (`door_activate`).
+
+## A leaf that swings through the wall: give `RotateTo` a yaw turn from the angles it has
+
+A door opens to the right place but goes round the wrong way, through its frame, while another with the same keys opens well. Its model lies down in its file and is stood up by its angles, a pitch of `-90`. There yaw and roll turn it about the same axis, so one pose has many triplets, and the engine gives back another than the one typed in Radiant: a leaf placed at `-90 90 0` read `(270, 270, 180)` in script. `RotateTo` takes each of the three numbers to its target by its own shortest way, so from there to `-90 180 0` the leaf turns by yaw and roll at once and can go the long way round. `_zm_blockers.gsc` hands a `"rotate"` door's `script_angles` to `RotateTo` as they are, so a bought door does it too. A leaf with pitch 0 is safe (verified in game: 12 of 19 doors went the wrong way, none after the fix, the leaf's yaw read along each swing).
+
+Work out the turn, then change only the yaw, from the angles the leaf has in game:
+
+```gsc
+// open_angles: the open pose, pitch -90 and roll 0, as typed in Radiant
+turn = AngleClamp180( open_angles[1] - leaf.angles[1] - leaf.angles[2] );	// at pitch -90, its heading is yaw + roll
+leaf RotateTo( leaf.angles + ( 0, turn, 0 ), 1 );
+```
+
+For a stock bought door, write `leaf.angles + ( 0, turn, 0 )` back into its `script_angles` before the door opens. A positive `turn` is counter-clockwise seen from above. `AngleClamp180` picks the short way, so a leaf that opens by more than 180° needs its turn written by hand. To check a door, print `leaf.angles[1] + leaf.angles[2]` a few times during the swing: the heading must go steadily from shut to open, on the side of the room the leaf opens into.
 
 ## A buy door's `trigger_use` prompts only with its centre in sight
 
