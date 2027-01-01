@@ -123,6 +123,13 @@
 // xmodel), as gdtdb does; gdt_edit refuses a parent from another GDT, and
 // deriving from a stock asset is impossible (copy_from it instead). The rules that follow from it are listed on Check (check.go).
 //
+// # Animations
+//
+// What APE shows of an xanim's file (GetXAnimInfo and GetXAnimNotetrack in
+// xanim.awi: frames, first frame, rate, exported notetracks) is in no GDT: AnimFile
+// reads it from the file, its parts too. gdt_get hands it over and judges none of
+// it.
+//
 // # Output size
 //
 // Answers land in an agent's context: each tool caps its lists or hides

@@ -36,7 +36,9 @@ A ripped **anim `.cast` is curves-only — it carries no skeleton.** Import it i
 
 **2. The "Quality (0–10)" field is a `2^quality` frame *multiplier*, not a keyframe-quality knob.** Its code is `fps = fps * 2^quality` and the frame range is scaled the same. So **Quality 1 doubles** framerate and frame count (30fps/85f → 60fps/170f), Quality 7 is ×128 (a multi-hundred-MB file). **Use Quality 0** — native sampling, true 30fps, true frame count. (Symptom: APE's *Exported Notetracks* shows `frameRate 60`/`120` and `totalFrames` at 2×/4× the real count; the anim plays too fast.)
 
-**Sanity-check in APE by `frameRate`/`totalFrames` against a known-30fps *stock* xanim** — if stock shows 30 and yours 60, the doubling is in your file.
+**Read the compiled file with `t7kb:gdt_get <anim>`**: `animation` has its frames, first frame, rate and exported notetracks, as APE shows them, and its parts. A stock anim says 30: if yours says 60, the doubling is in your file.
+
+**An aiming clip (`ads_up`, `ads_down`) should have two parts, `tag_view` and `tag_torso`**, as Treyarch's do. With the arms or the gun in it too, every other clip of the gun plays halfway, after a clean link.
 
 ## Conversion: `.xanim_export` (text) → `.xanim_bin` — the mode matters
 
@@ -55,7 +57,7 @@ export2bin.exe pb_zipline_enter.xanim_export      # ✅ correct: writes the fram
 - **Why the single argument behaves this way:** the tool's own usage line is `export2bin [/single input] [/s] [/v] [/u] [/nt=N] [/o=dirname] [input output|pattern]` — one argument is a **pattern matched in the current directory**, so a whole folder converts with `export2bin /s /u *` from the export root. `/single` and `/o=dirname` are official but untested. The Launcher's built-in Export2Bin writes to `model_export/export2bin/` by default and, with Overwrite off, logs `Skipping file '…' (file already exists)` — a stale bin with no error. (Verified from both binaries' strings.)
 - **From git-bash/MSYS the `/flags` are silently rewritten into paths** (`/v` → `V:/`), so drive export2bin (and gdtdb) from **PowerShell/cmd** or plain drag-drop, never MSYS.
 
-**Verify the format, not exit 0.** A correct BO3 `.xanim_bin` is `*LZ4*`-wrapped and its decompressed body starts with a 4-byte token header then `Export filename:` (`55 c3 00 00 45 78 …`). If the decompressed body starts straight with `//` (`2f 2f`), it's the raw un-framed form and the linker will reject it. Compare against any stock `xanim_export/**/*.XANIM_BIN`.
+**Verify the format, not exit 0.** A correct BO3 `.xanim_bin` is `*LZ4*`-wrapped and its decompressed body starts with a 4-byte token header then `Export filename:` (`55 c3 00 00 45 78 …`). If the decompressed body starts straight with `//` (`2f 2f`), it's the raw un-framed form and the linker will reject it (`t7kb:gdt_get` says so in `form`). Compare against any stock `xanim_export/**/*.XANIM_BIN`.
 
 ## Reading a `.xanim_export` by hand — and why translating one changes nothing in game
 

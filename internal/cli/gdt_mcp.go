@@ -34,11 +34,14 @@ func gdtFindTool(tp mcp.ToolOption) server.ServerTool {
 func gdtGetTool(tp mcp.ToolOption) server.ServerTool {
 	return server.ServerTool{Tool: mcp.NewTool("gdt_get",
 		mcp.WithDescription("Read an asset from its GDT: own fields, fields inherited through a derived asset's parent chain, "+
-			"and validation issues against the deffile schema (and, for a material, its techset)."),
+			"and validation issues against the deffile schema (and, for a material, its techset). For an xanim, unless filter is given, "+
+			"also animation: what its file says and no GDT holds, as APE shows it: how many frames, first_frame, frame_rate, the "+
+			"notetracks it was exported with (those added in APE are fields) and, which APE doesn't show, its parts. A file missing or "+
+			"unreadable is an error there, beside the fields."),
 		mcp.WithString("name", mcp.Required(), mcp.Description("Asset name.")),
 		mcp.WithString("file", mcp.Description("Which GDT, when the asset is defined in several (relative to the root).")),
 		mcp.WithString("filter", mcp.Description("Only return fields whose key contains this text (e.g. \"lod\", \"map\").")),
-		mcp.WithBoolean("all", mcp.Description("Also show empty and zero fields (hidden by default to keep the answer small).")), tp),
+		mcp.WithBoolean("all", mcp.Description("Also show empty and zero fields, and an xanim's parts past the first 25 (left out by default to keep the answer small).")), tp),
 		Handler: gdtHandler(func(w *gdt.Workspace, r mcp.CallToolRequest) (any, error) {
 			return gdtGet(w, r.GetString("name", ""), r.GetString("file", ""), r.GetString("filter", ""), r.GetBool("all", false))
 		})}

@@ -25,6 +25,7 @@ type gdtAssetView struct {
 	Own       map[string]string `json:"own_fields"`
 	Inherited map[string]string `json:"inherited_fields,omitempty"`
 	Hidden    string            `json:"hidden,omitempty"`
+	Animation any               `json:"animation,omitempty"`
 	Issues    []gdt.Issue       `json:"issues,omitempty"`
 	Others    []gdt.Location    `json:"other_definitions,omitempty"`
 }
@@ -96,6 +97,9 @@ func gdtGet(w *gdt.Workspace, name, file string, filter string, all bool) (any, 
 	if ff.hidden > 0 {
 		v.Hidden = fmt.Sprintf("%d empty, zero or default-valued fields not shown (pass all=true)", ff.hidden)
 	}
+	if typ == "xanim" && filter == "" {
+		v.Animation = animationOf(w, fields, all)
+	}
 	if iss, _, err := w.Validate(f, a); err == nil {
 		v.Issues = iss
 	}
@@ -147,8 +151,12 @@ func (ff *fieldFilter) show(k, val string) bool {
 	return true
 }
 
+// noteAction is what one of an xanim's 180 note slots does, None when it's free:
+// the .awi builds their names in a loop, so the schema has no default for them.
+var noteAction = regexp.MustCompile(`note\d+action$`)
+
 func (ff *fieldFilter) isDefault(k, val string) bool {
-	if val == "" || val == "0" {
+	if val == "" || val == "0" || val == "None" && noteAction.MatchString(k) {
 		return true
 	}
 	if ff.schema == nil {
