@@ -22,6 +22,19 @@ var (
 	pSendMessageTimeout = user32.NewProc("SendMessageTimeoutW")
 )
 
+var pGetProcessIDOfThread = kernel32.NewProc("GetProcessIdOfThread")
+
+// processOfThread is the process a running thread is of, 0 for none.
+func processOfThread(tid int) int {
+	h, err := windows.OpenThread(windows.THREAD_QUERY_LIMITED_INFORMATION, false, uint32(tid))
+	if err != nil {
+		return 0
+	}
+	defer func() { _ = windows.CloseHandle(h) }()
+	pid, _, _ := pGetProcessIDOfThread.Call(uintptr(h))
+	return int(pid)
+}
+
 const radiantExe = "radiant_modtools.exe"
 
 func (local) Radiants() ([]int, error) {

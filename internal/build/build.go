@@ -67,7 +67,7 @@ type Report struct {
 // without the mod tools.
 var (
 	stageRunner = runStage
-	lightRunner = runLight
+	lightRunner = runHeardLight
 	gameRunner  = runGame
 )
 

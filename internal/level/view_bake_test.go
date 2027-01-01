@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/McReaper/t7_companion/internal/radiant"
 	"github.com/McReaper/t7_companion/internal/radiant/radianttest"
 )
 
@@ -17,9 +18,9 @@ func TestViewReportsWhatTheBakeWarnedOf(t *testing.T) {
 	f, c, snap := viewing(t, 401)
 	f.Update(func(f *radianttest.Fake) {
 		f.BakeConsole = []string{
-			"Too many shadowing spot lights. Shadow for light at 1.00 2.00 3.00 is being dropped",
+			"ERROR: Too many shadowing spot lights. Shadow for light at 1.00 2.00 3.00 is being dropped",
 			"Probe 2 of 9",
-			"Too many shadowing spot lights. Shadow for light at -4.50 5.00 6.00 is being dropped",
+			"ERROR: Too many shadowing spot lights. Shadow for light at -4.50 5.00 6.00 is being dropped",
 			"ERROR: probe 7 is buried",
 		}
 	})
@@ -27,7 +28,7 @@ func TestViewReportsWhatTheBakeWarnedOf(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"Too many shadowing spot lights. Shadow for light at 1.00 2.00 3.00 is being dropped (and 1 more like it)", "ERROR: probe 7 is buried"}
+	want := []string{"ERROR: Too many shadowing spot lights. Shadow for light at 1.00 2.00 3.00 is being dropped (and 1 more like it: -4.50 5.00 6.00)", "ERROR: probe 7 is buried"}
 	if !slices.Equal(shot.Warned, want) {
 		t.Errorf("warned %q, want %q", shot.Warned, want)
 	}
@@ -111,5 +112,25 @@ func TestViewBakeEndsWhenTheBridgeCloses(t *testing.T) {
 	_, err := View(context.Background(), c, snap, ViewOptions{Bake: true})
 	if err == nil || !strings.Contains(err.Error(), "bake: the bridge closed before the bake ended") || time.Since(start) > 5*time.Second {
 		t.Errorf("%v after %s", err, time.Since(start))
+	}
+}
+
+// With MTPlugins 1.2.0 the bridge hears no console: the bake's end and its
+// errors are in the log MTPlugins writes.
+func TestViewHearsABakeInMTPluginsLog(t *testing.T) {
+	f, c, snap := viewing(t, 404)
+	f.Update(func(f *radianttest.Fake) { f.BakeSilent = true })
+	l := newLogWatch(t, attach(404)+console(404, "ERROR: from before", radiant.BakeEnd+" (9.00 s)"))
+	now = time.Now
+	time.AfterFunc(100*time.Millisecond, func() {
+		l.add(attach(405) + console(405, "ERROR: another Radiant's", radiant.BakeEnd+" (5.00 s)") + console(404, "Lightstate 1", "ERROR: no shadow at 1 2 3", "ERROR: no shadow at 4 5 6", radiant.BakeEnd+" (0.80 s)"))
+		f.Event("console", "ERROR: the same from the bridge")
+	})
+	shot, err := View(context.Background(), c, snap, ViewOptions{Bake: true, Size: 160, Console: l.path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"ERROR: no shadow at 1 2 3 (and 1 more like it: 4 5 6)"}; shot.Baked != "All Probes Done (0.80 s)" || !slices.Equal(shot.Warned, want) {
+		t.Errorf("baked %q, warned %q", shot.Baked, shot.Warned)
 	}
 }

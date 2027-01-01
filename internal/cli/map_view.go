@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/McReaper/t7_companion/internal/install"
 	"github.com/McReaper/t7_companion/internal/level"
 	"github.com/McReaper/t7_companion/internal/level/camera"
 	"github.com/McReaper/t7_companion/internal/level/geom"
@@ -49,6 +50,9 @@ const maxViewSize = 1568
 // mapView shoots a view of the map open in Radiant: its answer and the PNG.
 func mapView(ctx context.Context, a mapViewArgs) (*mapViewOut, []byte, error) {
 	o := level.ViewOptions{View: a.View, IDs: a.IDs, Radius: a.Radius, Size: a.Size, Render: a.Render, Labels: !a.NoLabels, Hide: a.Hide, Bake: a.Bake}
+	if tools, err := install.Tools(""); err == nil {
+		o.Console = radiant.ConsolePath(tools)
+	}
 	if a.Size < 0 || a.Size > maxViewSize {
 		return nil, nil, fmt.Errorf("size %d: at most %d pixels", a.Size, maxViewSize)
 	}

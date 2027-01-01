@@ -24,7 +24,7 @@ Runs the build pipeline on a map, or a mod with `--mod`: `gdtdb` first (so your 
 | Stage | What runs |
 | --- | --- |
 | `compile` | `cod2map64` turns the `.map` into the `.d3dbsp` |
-| `light` | Radiant's lighting pass, at `--light` quality; a pass that crashes fails the stage at once |
+| `light` | Radiant's lighting pass, at `--light` quality; a pass that stops without a `.led` fails the stage at once, with the reason Radiant gave (a map without its zone file, for one). The errors Radiant printed come back as `warnings`, those alike as one, when MTPlugins 1.2.0 or later is installed; without it the stage says they could not be read |
 | `link` | `linker_modtools` packs the fastfile: its errors and warnings come back whole, with what it looked for in no GDT |
 | `run` | starts the game on the map, writing a fresh `console_mp.log`, and checks its start; [`t7kb watch`](../cli.md#t7kb-watch) and `game log` take it from there |
 

@@ -98,21 +98,30 @@ func TestRunLight(t *testing.T) {
 		}
 	})
 
-	for _, c := range []struct{ name, quality, more string }{
-		{"a bake that dies fails at once, whatever an old .led holds", "medium", ""},
-		{"a bake that dies in high says to try lower", "high", ". high can run out of memory on a large map: try light=medium"},
+	for _, c := range []struct{ name, mode, quality, why string }{
+		{"a bake that dies fails at once, whatever an old .led holds", "late", "medium", " (exit status 2): it crashed, or the map has no lighting"},
+		{"a bake that dies in high says to try lower", "late", "high", " (exit status 2): it crashed, or the map has no lighting. high can run out of memory on a large map: try light=medium"},
+		{"a bake that says why it exported nothing", "refuses", "high", " (exit status 255): Error: Failed to export zm_test.map because Unable to process the zone file."},
+		{"a bake that says it exported, and wrote nothing", "claims", "medium", `: it crashed, or the map has no lighting (Radiant printed "LED Exported for zm_test.map" all the same)`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			t.Setenv("T7KB_FAKE_TOOL", "late")
+			t.Setenv("T7KB_FAKE_TOOL", c.mode)
 			writeFile(t, led, "old")
 			sr := runLight(t.Context(), bin, "zm_test.map", led, c.quality)
-			want := "the bake's process ended after N s without writing zm_test.led (exit status 2): it crashed, or the map has no lighting" + c.more
+			want := "the bake's process ended after N s without writing zm_test.led" + c.why
 			got := regexp.MustCompile(`after \d+ s`).ReplaceAllString(strings.Join(sr.Errors, "\n"), "after N s")
 			if sr.OK || sr.Name != "light" || got != want || sr.Seconds > 10 {
 				t.Errorf("%+v", sr)
 			}
 		})
 	}
+
+	t.Run("a reason that isn't called an error is still the reason", func(t *testing.T) {
+		const sun = "No lighting data to export. Map may be missing a sun volume."
+		if got := whyNone(sun, "high"); got != sun {
+			t.Error(got)
+		}
+	})
 
 	t.Run("cancelled, it ends the processes of the bake, and no other", func(t *testing.T) {
 		mappers := fakeTool(t, t.TempDir(), radiantExe) // a Radiant opened by hand, before the bake

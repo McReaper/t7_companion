@@ -62,7 +62,7 @@ func TestWatcherSaysABurstOfRadiantsErrorsInOneLine(t *testing.T) {
 		rw.f.Event("console", l)
 	}
 	got := rw.said(t, 1)
-	if want := "Radiant (pid 7) printed 5 error(s): Can't find xmodel 'x' in gdtDB | Can't find material 'm' in gdtDB | a | and 1 more"; got[0] != want {
+	if want := "Radiant (pid 7) printed 5 error(s): Can't find xmodel 'x' in gdtDB (printed 2 times) | Can't find material 'm' in gdtDB | a | b"; got[0] != want {
 		t.Errorf("one line for the burst, each error once:\n got %q\nwant %q", got[0], want)
 	}
 }
@@ -89,15 +89,16 @@ func TestWatcherSaysMapsAndPrefabsButNotSaves(t *testing.T) {
 
 func TestWatcherSaysABakeWithWhatItWarnedOf(t *testing.T) {
 	rw := newRadiantWatch(t, 0)
-	for _, l := range []string{"Sun bake Done (0.24 s)", "Too many shadowing omni lights at 1 2 3", "Too many shadowing omni lights at 4 5 6",
+	for _, l := range []string{"Sun bake Done (0.24 s)", "ERROR: Too many shadowing omni lights at 1 2 3", "ERROR: Too many shadowing omni lights at 4 5 6",
 		"Probe: 0, 94.7 free space skip, 100.0 clear, 5.3 percent valid", "All Probes Done (0.80 s)", "All Probes Done (0.10 s)"} {
 		rw.f.Event("console", l)
 	}
 	want := []string{
-		"Radiant (pid 7) finished a bake (All Probes Done (0.80 s)), warning of Too many shadowing omni lights at 1 2 3 (and 1 more like it): map_view under real lighting shows it",
+		"Radiant (pid 7) printed 2 error(s): Too many shadowing omni lights at 1 2 3 (and 1 more like it: 4 5 6)",
+		"Radiant (pid 7) finished a bake (All Probes Done (0.80 s)): map_view under real lighting shows it",
 		"Radiant (pid 7) finished a bake (All Probes Done (0.10 s)): map_view under real lighting shows it",
 	}
-	if got := rw.said(t, 2); !reflect.DeepEqual(got, want) {
+	if got := rw.said(t, 3); !reflect.DeepEqual(got, want) {
 		t.Errorf("\n got %q\nwant %q", got, want)
 	}
 }
@@ -150,14 +151,5 @@ func TestMapName(t *testing.T) {
 		if got := mapName(in); got != want {
 			t.Errorf("mapName(%q) = %q, want %q", in, got, want)
 		}
-	}
-}
-
-func TestJoinCappedCountsWhatItLeavesOut(t *testing.T) {
-	if got := joinCapped([]string{"a", "b", "c"}, 3); got != "a | b | c" {
-		t.Errorf("three, all said: %q", got)
-	}
-	if got := joinCapped([]string{"a", "b", "c", "d"}, 4); got != "a | b | c | and 1 more" {
-		t.Errorf("four: %q", got)
 	}
 }

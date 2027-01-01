@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"image"
 	"math"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -21,19 +20,20 @@ import (
 
 // ViewOptions say what View shows.
 type ViewOptions struct {
-	View   string        // 3d (default), top, front or side; xy, xz and yz too
-	IDs    []string      // frame these entities or brushes
-	Frame  *geom.Box     // or frame this box
-	At     *mapfile.Vec3 // or frame the box of Radius around this point
-	Radius float64
-	Camera *camera.Pose // or shoot the 3D view from here
-	Size   int          // the image's longer side, at most
-	Render string       // the 3D view's render method for the shot, put back after
-	Labels bool         // write ids on the image
-	Hide   string       // "volumes", "sky" or both, comma-separated: hidden for the shot
-	Bake   bool         // bake Radiant's lighting first and shoot under real lighting
-	Look   *camera.Pose // the way a framed 3D target is looked at (default Looking)
-	Marks  []Mark       // with Labels, these labels instead of ids
+	View    string        // 3d (default), top, front or side; xy, xz and yz too
+	IDs     []string      // frame these entities or brushes
+	Frame   *geom.Box     // or frame this box
+	At      *mapfile.Vec3 // or frame the box of Radius around this point
+	Radius  float64
+	Camera  *camera.Pose // or shoot the 3D view from here
+	Size    int          // the image's longer side, at most
+	Render  string       // the 3D view's render method for the shot, put back after
+	Labels  bool         // write ids on the image
+	Hide    string       // "volumes", "sky" or both, comma-separated: hidden for the shot
+	Bake    bool         // bake Radiant's lighting first and shoot under real lighting
+	Look    *camera.Pose // the way a framed 3D target is looked at (default Looking)
+	Console string       // the log MTPlugins writes Radiant's console to (radiant.ConsolePath), "" for none
+	Marks   []Mark       // with Labels, these labels instead of ids
 }
 
 // Mark is a label of the caller's: its text (hex digits, as ids are) and the
@@ -81,7 +81,7 @@ func View(ctx context.Context, c *radiant.Client, snap *Snapshot, o ViewOptions)
 		return nil, err
 	}
 	pts := o.marks(snap, target)
-	s := &session{c: c, pid: c.Hello.PID}
+	s := &session{c: c, pid: c.Hello.PID, console: o.Console}
 	var f *frame
 	if o.Hide != "" {
 		err = s.hide(ctx, snap, o.Hide)
@@ -271,10 +271,11 @@ func dist(a, b mapfile.Vec3) float64 { d := geom.Sub(a, b); return math.Sqrt(geo
 type session struct {
 	c        *radiant.Client
 	pid      int
+	console  string // the log of Radiant's console
 	restores []restore
 	notes    []string
 	baked    string   // the console line that ended the bake
-	warned   []string // the bake's console warnings, repeats counted
+	warned   []string // the errors and warnings the bake printed, by kind
 }
 
 // blank tells a capture of one colour: no view Radiant draws is, as its
@@ -449,12 +450,17 @@ func (s *session) view3D(ctx context.Context, target *geom.Box, o ViewOptions, p
 // less.
 var bakeTimeout = 10 * time.Minute
 
+// bakeLook is how often the wait on a bake reads the log of Radiant's console.
+const bakeLook = 250 * time.Millisecond
+
 // bake runs Radiant's own lighting bake, the lighting toolbar's bolt at its
 // L/M/H setting, and waits for the console's "All Probes Done" that ends it.
 // It lights Radiant's view only: the game's .led is the build's light stage.
 // The console is read from before the bake starts, as the client drops what
-// it can't hold.
+// it can't hold: in the log MTPlugins writes when it holds this Radiant's,
+// else from the bridge.
 func (s *session) bake(ctx context.Context) error {
+	log := radiant.OpenConsole(s.console)
 	if err := s.call(ctx, "subscribe console"); err != nil {
 		return err
 	}
@@ -463,59 +469,45 @@ func (s *session) bake(ctx context.Context) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, bakeTimeout)
 	defer cancel()
+	look := time.NewTicker(bakeLook)
+	defer look.Stop()
+	var problems radiant.Problems
 	for {
+		var lines []radiant.ConsoleLine
 		select {
 		case e, ok := <-s.c.Events():
-			switch {
-			case !ok:
+			if !ok {
 				return fmt.Errorf("bake: the bridge closed before the bake ended")
-			case e.Name == "console" && strings.HasPrefix(e.Args, "All Probes Done"):
-				s.baked = e.Args
-				s.warned = bakeWarnings(s.warned)
-				return nil
-			case e.Name == "console" && bakeWarning.MatchString(e.Args):
-				s.warned = append(s.warned, strings.TrimSpace(e.Args))
 			}
+			if e.Name == "console" && !log.Hears(s.pid) {
+				lines = append(lines, radiant.ConsoleLine{PID: s.pid, Text: strings.TrimSpace(e.Args), Times: 1})
+			}
+		case <-look.C:
+			lines = log.Read()
 		case <-ctx.Done():
-			return fmt.Errorf("bake: Radiant said no \"All Probes Done\" in %s", bakeTimeout)
+			return fmt.Errorf("bake: Radiant said no %q in %s", radiant.BakeEnd, bakeTimeout)
+		}
+		for _, l := range lines {
+			switch {
+			case l.PID != s.pid:
+			case radiant.IsProblem(l.Text):
+				problems.Add(l.Text, l.Times)
+			case strings.HasPrefix(l.Text, radiant.BakeEnd):
+				s.baked, s.warned = l.Text, bakeWarnings(problems.Kinds())
+				return nil
+			}
 		}
 	}
 }
 
-// bakeWarning is a console line of the bake worth an agent's eye: a light's
-// shadow dropped (more shadowing lights than the worldspawn's shadow slices),
-// a probe or light that failed. Progress lines ("Probe 3 of 53") are not.
-var bakeWarning = regexp.MustCompile(`(?i)too many|dropped|error|warning|fail|invalid|exceed|overflow|not support`)
-
-// maxBakeWarnings bounds the distinct warnings a shot reports.
+// maxBakeWarnings bounds the kinds of warnings a shot reports.
 const maxBakeWarnings = 8
 
-// bakeWarnings folds lines that differ only by their numbers (a dropped
-// shadow names its light's position) into one, with how many there were.
-func bakeWarnings(lines []string) []string {
-	number := regexp.MustCompile(`-?\d+(\.\d+)?`)
-	var order []string
-	first, count := map[string]string{}, map[string]int{}
-	for _, l := range lines {
-		k := number.ReplaceAllString(l, "#")
-		if _, ok := first[k]; !ok {
-			first[k] = l
-			order = append(order, k)
-		}
-		count[k]++
+func bakeWarnings(kinds []string) []string {
+	if len(kinds) > maxBakeWarnings {
+		return append(kinds[:maxBakeWarnings:maxBakeWarnings], fmt.Sprintf("%d other kinds", len(kinds)-maxBakeWarnings))
 	}
-	var out []string
-	for _, k := range order {
-		l := first[k]
-		if n := count[k]; n > 1 {
-			l = fmt.Sprintf("%s (and %d more like it)", l, n-1)
-		}
-		out = append(out, l)
-	}
-	if len(out) > maxBakeWarnings {
-		out = append(out[:maxBakeWarnings], fmt.Sprintf("%d other kinds", len(out)-maxBakeWarnings))
-	}
-	return out
+	return kinds
 }
 
 // setRender switches the 3D view's render method for the shot; the session

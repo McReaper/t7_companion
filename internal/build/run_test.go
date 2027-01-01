@@ -31,6 +31,7 @@ func TestMain(m *testing.M) {
 			wd, strings.Join(os.Args[1:], " "), os.Getenv("SteamAppId"), os.Getenv("SteamGameId"))
 		_ = os.WriteFile(out, []byte(rec), 0o644)
 	}
+	logConsole()
 	switch mode {
 	case "ok": // a tool that logs a non-fatal error and still exits 0
 		fmt.Println("compiling…\n^1ERROR: a lightmap is missing")
@@ -62,10 +63,38 @@ func TestMain(m *testing.M) {
 	case "late": // a game that crashed while it loaded
 		time.Sleep(600 * time.Millisecond)
 		os.Exit(2)
+	case "refuses": // a bake that says why it exports nothing
+		fmt.Println("Error: Failed to export zm_test.map because Unable to process the zone file.")
+		time.Sleep(600 * time.Millisecond)
+		os.Exit(255)
+	case "claims": // a bake of a map without lighting, that says it exported
+		fmt.Println("LED Exported for zm_test.map")
+		time.Sleep(600 * time.Millisecond)
+		os.Exit(0)
 	case "quit-later": // a game someone quit while it was watched
 		time.Sleep(600 * time.Millisecond)
 	}
 	os.Exit(0)
+}
+
+// logConsole writes the stand-in's console to the log in T7KB_FAKE_LOG as
+// MTPlugins does in a Radiant: what T7KB_FAKE_CONSOLE says, a line each.
+func logConsole() {
+	path, lines := os.Getenv("T7KB_FAKE_LOG"), os.Getenv("T7KB_FAKE_CONSOLE")
+	if path == "" {
+		return
+	}
+	pid := os.Getpid()
+	out := fmt.Sprintf("[12:00:00.000 t%d] ==== RadiantPlugins host attached to Radiant, pid %d ====\n", pid, pid)
+	for l := range strings.Lines(lines) {
+		out += fmt.Sprintf("[12:00:01.000 t%d] radiant: %s\n", pid, strings.TrimSpace(l))
+	}
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		os.Exit(9)
+	}
+	_, _ = f.WriteString(out)
+	_ = f.Close()
 }
 
 // startWorker starts this stand-in again, in another mode.

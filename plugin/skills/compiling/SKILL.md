@@ -28,6 +28,8 @@ A normal first build ticks all four; day-to-day you re-tick only what changed (s
 
 **The plugin starts its watch (`t7kb watch`) once the session works on the game**, wherever it was opened: at the first `t7kb:build`, `t7kb:game_log`, `t7kb:radiant_open` or map tool (`map_*`) call, or the same through the `t7kb` command (`t7kb build …`), or when this skill, **t7kb:debugging**, **t7kb:mapping** or **t7kb:lighting** loads. Its lines then reach you on their own, between two tool calls too, for what you work on: a build you started, and the map or mod you were the last open session to build, open in Radiant, check or script. Another session hears of its own; a line on a map nobody worked on goes to the last session that worked on the game. Never start `t7kb watch` yourself: each line would come twice.
 
+**Radiant's errors reach you too**: the bake's are the `warnings` of the build's `light` stage, and the watch says those of an open Radiant and of the Launcher's Light. Those alike are one line, with their count and a few names or positions; `bin/plugins/RadiantPlugins.log` holds them all, every Radiant's since long ago: read on from its last `host attached`. Without MTPlugins 1.2.0 or later the stage's note says they could not be read, and silence proves nothing (verified on real bakes).
+
 ## Assets must be converted before you link
 
 The linker packs **converted** assets, not raw source — so the asset pipeline has to run first:

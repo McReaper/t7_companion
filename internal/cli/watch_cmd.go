@@ -17,6 +17,7 @@ import (
 	"github.com/McReaper/t7_companion/internal/install"
 	"github.com/McReaper/t7_companion/internal/level"
 	"github.com/McReaper/t7_companion/internal/process"
+	"github.com/McReaper/t7_companion/internal/radiant"
 )
 
 // watchEvery is how often the watch looks at what it follows; a variable so
@@ -92,7 +93,7 @@ func watch(ctx context.Context, toolsPath string, out io.Writer, g gamelog.Game,
 		return err
 	}
 	say := sayTo(out)
-	sources := []source{&gamelog.Watcher{Root: root, Game: g, Out: say}, &level.Watcher{Machine: radiantMachine, Out: say, Quiet: watchQuiet}}
+	sources := []source{&gamelog.Watcher{Root: root, Game: g, Out: say}, radiantWatcher(toolsPath, say)}
 	if tools, err := install.Tools(toolsPath); err == nil {
 		sources = append(sources, &build.RecordWatcher{Root: tools, Runs: runs, Out: say, Settle: watchSettle,
 			Builds: func() []build.State { return buildStates(tools) }})
@@ -109,4 +110,15 @@ func watch(ctx context.Context, toolsPath string, out io.Writer, g gamelog.Game,
 		case <-t.C:
 		}
 	}
+}
+
+// radiantWatcher is what watches the Radiants, with the log of their consoles
+// when the mod tools are known.
+func radiantWatcher(toolsPath string, say func([]string, string)) *level.Watcher {
+	w := &level.Watcher{Machine: radiantMachine, Out: say, Quiet: watchQuiet}
+	if tools, err := install.Tools(toolsPath); err == nil {
+		w.Console = radiant.ConsolePath(tools)
+		w.Builds = func() []int { return build.Bakes(buildStates(tools)) }
+	}
+	return w
 }
