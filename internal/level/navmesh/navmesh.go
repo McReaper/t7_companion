@@ -1,15 +1,13 @@
-// Package navmesh finds what a map's compiled navmesh leaves out: floor players
-// walk to where no AI goes, spawn points off the mesh, and pieces of it nothing
-// joins. The compile and the link say none of it.
+// Package navmesh says what a map's compiled navmesh holds: the pieces an AI
+// can't go between, and the faces, traversals and seeds near a point. It backs
+// map_navmesh (internal/cli/map_navmesh.go).
 //
-// It reads the mesh cod2map wrote (internal/format/hkt) and predicts nothing: it
-// compares it with the .map the mesh was made from, whose floor internal/level/bounds
-// walks. What it finds is a place to look at, not an error: a floor may be left
-// out on purpose.
+// It hands over what cod2map wrote (internal/format/hkt) and judges nothing: it
+// reads no .map, so it can't say which floor should have been there.
 package navmesh
 
 import (
-	"iter"
+	"cmp"
 	"math"
 	"slices"
 
@@ -18,56 +16,109 @@ import (
 	"github.com/McReaper/t7_companion/internal/level/geom"
 )
 
-const (
-	// Every is the distance between two points of the floor compared, in units.
-	Every = 8
-	// near is how far from a point the mesh may be and still hold it: it stops a
-	// few units short of a wall's foot.
-	near = 12.0
-	// tall is how far above or below a point the mesh may be: a stair's step.
-	tall = 20.0
-	// far is how far a gap is looked over, and a spawn's nearest mesh.
-	far = 128.0
-	bin = 64.0 // the side of a square of the index
-)
-
-// Mesh is a compiled mesh, ready to be asked what stands on it.
+// Mesh is a compiled mesh, its faces sorted into pieces.
 type Mesh struct {
-	faces []hkt.Face
-	part  []int            // the piece each face is in
-	bins  map[[2]int][]int // the faces whose box meets each square
+	*hkt.Mesh
+	Pieces []Piece // the one with the most faces first
+	part   []int   // the piece each face is in, from 0
 }
 
-// New sorts a mesh's faces into the pieces an AI can't go between.
+// Piece is a group of faces an AI can go between, along their shared edges and
+// the traversals: one way is a way still.
+type Piece struct {
+	Faces int
+	Box   geom.Box
+}
+
+// New sorts a mesh's faces into pieces.
 func New(m *hkt.Mesh) *Mesh {
-	out := &Mesh{faces: m.Faces, part: join(m), bins: map[[2]int][]int{}}
+	out := &Mesh{Mesh: m, part: join(m)}
 	for i, f := range m.Faces {
-		var box geom.Box
+		if out.part[i] == len(out.Pieces) {
+			out.Pieces = append(out.Pieces, Piece{})
+		}
+		p := &out.Pieces[out.part[i]]
+		p.Faces++
 		for _, c := range f.Corners {
-			box.Add(c)
+			p.Box.Add(c)
 		}
-		if !box.Ok {
-			continue
+	}
+	order := make([]int, len(out.Pieces))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(out.Pieces[b].Faces, out.Pieces[a].Faces) })
+	rank, sorted := make([]int, len(order)), make([]Piece, len(order))
+	for to, from := range order {
+		rank[from], sorted[to] = to, out.Pieces[from]
+	}
+	for i, p := range out.part {
+		out.part[i] = rank[p]
+	}
+	out.Pieces = sorted
+	return out
+}
+
+// Near is a face near a point.
+type Near struct {
+	Piece   int     // its index in Pieces
+	Off     float64 // how far it is seen from above, 0 when the point is over or under it
+	Up      float64 // how far above the point it is there, negative below
+	Corners []mapfile.Vec3
+}
+
+func (n Near) distance() float64 { return math.Hypot(n.Off, n.Up) }
+
+// Around are the faces within a distance of a point, the nearest first.
+func (m *Mesh) Around(p mapfile.Vec3, radius float64) []Near {
+	var out []Near
+	for i, f := range m.Faces {
+		off, z := reach(f.Corners, p)
+		if n := (Near{m.part[i], off, z - p[2], f.Corners}); n.distance() <= radius {
+			out = append(out, n)
 		}
-		for s := range squares(box) {
-			out.bins[s] = append(out.bins[s], i)
+	}
+	slices.SortStableFunc(out, func(a, b Near) int { return cmp.Compare(a.distance(), b.distance()) })
+	return out
+}
+
+// Crossing is a traversal: what joins two faces that don't touch.
+type Crossing struct {
+	A, B geom.Box // the faces'
+}
+
+// Crossings are the traversals with a face within a distance of a point.
+func (m *Mesh) Crossings(p mapfile.Vec3, radius float64) []Crossing {
+	near := func(face int) bool {
+		off, z := reach(m.Faces[face].Corners, p)
+		return math.Hypot(off, z-p[2]) <= radius
+	}
+	var out []Crossing
+	for _, l := range m.Links {
+		if near(l.A) || near(l.B) {
+			out = append(out, Crossing{m.boxOf(l.A), m.boxOf(l.B)})
 		}
 	}
 	return out
 }
 
-// squares are those of the index a box meets.
-func squares(box geom.Box) iter.Seq[[2]int] {
-	at := func(v float64) int { return int(math.Floor(v / bin)) }
-	return func(yield func([2]int) bool) {
-		for x := at(box.Min[0]); x <= at(box.Max[0]); x++ {
-			for y := at(box.Min[1]); y <= at(box.Max[1]); y++ {
-				if !yield([2]int{x, y}) {
-					return
-				}
-			}
+func (m *Mesh) boxOf(face int) geom.Box {
+	var b geom.Box
+	for _, c := range m.Faces[face].Corners {
+		b.Add(c)
+	}
+	return b
+}
+
+// SeedsNear are the seeds within a distance of a point.
+func (m *Mesh) SeedsNear(p mapfile.Vec3, radius float64) []mapfile.Vec3 {
+	var out []mapfile.Vec3
+	for _, s := range m.Seeds {
+		if d := geom.Sub(s, p); math.Sqrt(geom.Dot(d, d)) <= radius {
+			out = append(out, s)
 		}
 	}
+	return out
 }
 
 // join numbers the piece each face is in: the faces beside one another, and
@@ -98,51 +149,6 @@ func join(m *hkt.Mesh) []int {
 		pieces++
 	}
 	return part
-}
-
-// under is the piece of mesh a point stands on, -1 when it stands on none.
-func (m *Mesh) under(p mapfile.Vec3) int {
-	part, _ := m.nearest(p, near, tall, func(int) bool { return true })
-	return part
-}
-
-// nearest is the piece nearest a point, of those that pass, less than so many
-// units away and at most so many up or down, and how far it is: -1 when there
-// is none.
-func (m *Mesh) nearest(p mapfile.Vec3, within, up float64, pass func(part int) bool) (part int, d float64) {
-	part, d = -1, within
-	around := geom.Box{Min: p, Max: p, Ok: true}
-	for s := range squares(around.Grown(2 * within)) {
-		for _, i := range m.bins[s] {
-			if !pass(m.part[i]) {
-				continue
-			}
-			if e, z := reach(m.faces[i].Corners, p); e < d && math.Abs(z-p[2]) <= up {
-				part, d = m.part[i], e
-			}
-		}
-	}
-	return part, d
-}
-
-// gap is the narrowest way between a piece and one of the others given, and
-// where it is, on either side: ok is false when none is within far units.
-func (m *Mesh) gap(part int, others map[int]bool) (width float64, at mapfile.Vec3, ok bool) {
-	width = far
-	for i, f := range m.faces {
-		pass := func(o int) bool { return o == part } // from another's corner
-		if m.part[i] == part {
-			pass = func(o int) bool { return o != part && others[o] }
-		} else if !others[m.part[i]] {
-			continue
-		}
-		for _, c := range f.Corners {
-			if o, d := m.nearest(c, width, 2*tall, pass); o >= 0 {
-				width, at = d, c
-			}
-		}
-	}
-	return width, at, width < far
 }
 
 // reach is how far a point is from a face, seen from above, and the face's

@@ -103,7 +103,7 @@ func TestGDTToolsOverMCP(t *testing.T) {
 		t.Fatal(err)
 	}
 	tools, err := c.ListTools(ctx, mcp.ListToolsRequest{})
-	if err != nil || len(tools.Tools) != 24 { // search, get, build, 6 gdt_*, 3 zone_*, create, shader_decompile, radiant_open, 7 map_*, game_log, ai_check
+	if err != nil || len(tools.Tools) != 22 { // search, get, build, 6 gdt_*, 3 zone_*, create, shader_decompile, radiant_open, 5 map_*, game_log, ai_get
 		t.Fatalf("tools/list: %d tools, %v", len(tools.Tools), err)
 	}
 

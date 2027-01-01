@@ -387,7 +387,7 @@ test('a session that works on no game, build or Radiant starts no watch', async 
 test("t7kb's command on the game starts the watch as its tool does, however it is called", () => {
   for (const command of [
     't7kb build zm_mymap --stages link',
-    '"C:/Users/me/AppData/Local/t7kb/t7kb.exe" map check zm_mymap',
+    '"C:/Users/me/AppData/Local/t7kb/t7kb.exe" map navmesh zm_mymap',
     '& "$env:LOCALAPPDATA\\t7kb\\t7kb.exe" radiant open zm_mymap',
     'T="/c/tools/t7kb.exe"; cd /d/BO3; $T build zm_mymap | tail -3',
     'cd /d/BO3 && "$T7KB" game log --tail 20',
@@ -684,12 +684,12 @@ test('what a call, a command, a file or an answer is about', () => {
   expect(toolClaims('mcp__t7kb__build', { name: 'zm_a', cancel: true })).toEqual(['zm_a'])
   expect(toolClaims('mcp__t7kb__radiant_open', { map: 'D:\\BO3\\map_source\\zm\\zm_a.map' })).toEqual(['zm_a'])
   expect(toolClaims('mcp__t7kb__game_log', {})).toEqual([])
-  expect(toolClaims('mcp__t7kb__map_check', { map: 'map_source/zm/' })).toEqual([])
+  expect(toolClaims('mcp__t7kb__map_navmesh', { map: 'map_source/zm/' })).toEqual([])
 
   expect(commandClaims('t7kb build zm_a --stages link')).toEqual(['build:zm_a', 'zm_a'])
   expect(commandClaims('t7kb build zm_a --status; t7kb game log my_mod')).toEqual(['zm_a', 'my_mod'])
   expect(commandClaims('& $t radiant open "map_source/zm/zm_b.map"')).toEqual(['zm_b'])
-  expect(commandClaims('t7kb map check zm_c && t7kb map find --map=zm_d')).toEqual(['zm_c'])
+  expect(commandClaims('t7kb map navmesh zm_c && t7kb map find --map=zm_d')).toEqual(['zm_c'])
   // its options first, a value of theirs told from the target where one is certain
   expect(commandClaims('t7kb build --wait zm_a 2>&1 | tail -5')).toEqual(['build:zm_a', 'zm_a'])
   expect(commandClaims('t7kb build --tools-path "D:/Black Ops 3/x" \'zm_a\' --stages link *> out.txt')).toEqual(['build:zm_a', 'zm_a'])

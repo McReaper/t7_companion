@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 )
 
@@ -17,16 +16,6 @@ type file struct {
 
 // lineAt is the line of an offset in the file, from 1.
 func (f *file) lineAt(offset int) int { return bytes.Count(f.text[:offset], []byte("\n")) + 1 }
-
-// lineOf is the first line that gives a key that value, 0 when it is written
-// another way (an escape).
-func (f *file) lineOf(key, value string) int {
-	at := regexp.MustCompile(`"` + regexp.QuoteMeta(key) + `"\s*:\s*"` + regexp.QuoteMeta(value) + `"`).FindIndex(f.text)
-	if at == nil {
-		return 0
-	}
-	return f.lineAt(at[0])
-}
 
 // object reads the file as a JSON object, or says on which line it isn't one.
 func (f *file) object() (map[string]any, int, error) {
@@ -59,8 +48,8 @@ func text(o map[string]any, key string) string {
 	return s
 }
 
-// substates are the state machine's, by the name a tree gives them, in lower
-// case: substate@state.
+// substates are the state machine's, by the name a tree gives them:
+// substate@state.
 func substates(machine map[string]any) map[string]map[string]any {
 	out := map[string]map[string]any{}
 	states, _ := machine["states"].(map[string]any)
@@ -69,38 +58,59 @@ func substates(machine map[string]any) map[string]map[string]any {
 		subs, _ := s["substates"].(map[string]any)
 		for name, v := range subs {
 			sub, _ := v.(map[string]any)
-			out[strings.ToLower(name+"@"+state)] = sub
+			out[name+"@"+state] = sub
 		}
 	}
 	return out
 }
 
-// row is a line of a selector table.
-type row struct {
-	line  int
-	cells map[string]string // by column
+// table is one of a selector table file's.
+type table struct {
+	line    int
+	columns []string
+	rows    []Row
 }
 
 // tables are a selector table file's, by name in lower case: blocks between
 // empty lines, each its name, its columns, then its rows.
-func (f *file) tables() map[string][]row {
-	out := map[string][]row{}
-	name, columns := "", []string(nil)
+func (f *file) tables() map[string]table {
+	out := map[string]table{}
+	name := ""
 	for i, cells := range f.csv() {
+		t := out[name]
 		switch {
 		case strings.Join(cells, "") == "":
-			name, columns = "", nil
+			name = ""
+			continue
 		case name == "":
 			name = strings.ToLower(cells[0])
-			out[name] = []row{}
-		case columns == nil:
-			columns = cells
-		default:
-			r := row{line: i + 1, cells: map[string]string{}}
-			for k, c := range cells[:min(len(cells), len(columns))] {
-				r.cells[columns[k]] = c
+			t = table{line: i + 1, rows: []Row{}}
+		case t.columns == nil:
+			for len(cells) > 0 && cells[len(cells)-1] == "" { // a comma ends most lines
+				cells = cells[:len(cells)-1]
 			}
-			out[name] = append(out[name], r)
+			t.columns = cells
+		default:
+			r := Row{Line: i + 1, Cells: make([]string, len(t.columns))}
+			copy(r.Cells, cells)
+			t.rows = append(t.rows, r)
+		}
+		out[name] = t
+	}
+	return out
+}
+
+// aliases are those the table's rows name, in any of its alias columns.
+func (t table) aliases() []string {
+	var out []string
+	for i, column := range t.columns {
+		if !strings.Contains(strings.ToLower(column), "alias") {
+			continue
+		}
+		for _, r := range t.rows {
+			if r.Cells[i] != "" {
+				out = append(out, r.Cells[i])
+			}
 		}
 	}
 	return out
@@ -143,9 +153,9 @@ func (f *file) csv() [][]string {
 	return out
 }
 
-// values reads which values ast_definitions.json allows in each column that
-// has a list of them.
-func (f *file) values() (map[string]map[string]bool, error) {
+// values reads which values ast_definitions.json lists for each column that has
+// a list of them, but for _animation_mocomp: scripts register theirs.
+func (f *file) values() (map[string][]string, error) {
 	var defs struct {
 		Definitions []struct {
 			Name   string
@@ -156,14 +166,10 @@ func (f *file) values() (map[string]map[string]bool, error) {
 	if err := json.Unmarshal(f.text, &defs); err != nil {
 		return nil, fmt.Errorf("%s: %w", f.path, err)
 	}
-	out := map[string]map[string]bool{}
+	out := map[string][]string{}
 	for _, d := range defs.Definitions {
-		if d.Type != "enum" || d.Name == "_animation_mocomp" {
-			continue
-		}
-		out[d.Name] = map[string]bool{"": true, "*": true}
-		for _, v := range d.Values {
-			out[d.Name][strings.ToUpper(v)] = true
+		if d.Type == "enum" && d.Name != "_animation_mocomp" {
+			out[d.Name] = d.Values
 		}
 	}
 	return out, nil

@@ -16,7 +16,7 @@ export const T7KB_TOOL = /^mcp__.*t7kb.*__([a-z_]+)$/
  * and not here fails CI.
  */
 export const TOOL_LINES = {
-  ai_check: 'generic',
+  ai_get: 'generic',
   build: 'summary',
   create: 'generic',
   game_log: 'generic',
@@ -27,12 +27,10 @@ export const TOOL_LINES = {
   gdt_refs: 'summary',
   gdt_schema: 'summary',
   get: 'summary',
-  map_bounds: 'generic',
   map_navmesh: 'generic',
   map_command: 'generic',
   map_edit: 'generic',
   map_find: 'generic',
-  map_check: 'generic',
   map_view: 'generic',
   radiant_open: 'generic',
   search: 'summary',

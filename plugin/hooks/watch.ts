@@ -3,7 +3,7 @@
  * server name (see BUILD_TOOL): once the agent calls one, the session hears
  * what `t7kb watch` says.
  */
-export const GAME_TOOL = /^mcp__.*t7kb.*__(build|game_log|radiant_open|map_bounds|map_check|map_command|map_edit|map_find|map_navmesh|map_view)$/
+export const GAME_TOOL = /^mcp__.*t7kb.*__(build|game_log|radiant_open|map_command|map_edit|map_find|map_navmesh|map_view)$/
 
 /** Claude Code's tools that run a command line. */
 export const SHELL_TOOL = /^(Bash|PowerShell)$/
