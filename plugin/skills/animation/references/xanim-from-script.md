@@ -5,6 +5,7 @@ Contents:
 - [The smallest file that converts](#the-smallest-file-that-converts)
 - [A looping anim needs `NUMKEYS`, even `NUMKEYS 0`](#a-looping-anim-needs-numkeys-even-numkeys-0)
 - [Take the skeleton from a stock model](#take-the-skeleton-from-a-stock-model)
+- [Put a stock clip on a body of other lengths](#put-a-stock-clip-on-a-body-of-other-lengths)
 - [Declare it with two file paths](#declare-it-with-two-file-paths)
 - [Put a footstep where the foot lands](#put-a-footstep-where-the-foot-lands)
 - [Check the motion before the game](#check-the-motion-before-the-game)
@@ -52,6 +53,14 @@ Without that last section, the file converts, and the **link** stops on `End of 
 ## Take the skeleton from a stock model
 
 `exportx -f <model>.xmodel_bin -m export` gives a stock model's bones with their place in world space, offset and axes: 78 for `c_zom_der_zombie_body1`. Animate those, under the same names, and the hit locations, the ragdoll and the stock anims go on working. `base_character\bo3_base_character.XMODEL_BIN`, the Model File stock zombie anims give, comes out with no bones: use a body.
+
+## Put a stock clip on a body of other lengths
+
+For a skeleton with the same bones as a stock zombie's and other lengths, give each bone **the very orientation** of the zombie's on each frame, take its place from your own bones, and scale the travel of the pelvis by its height.
+
+- **The arms bend backwards** if you copy how far each bone has turned from its bind pose instead: the two bodies don't stand with their arms bent alike, so a straight arm goes past its elbow. Measure the signed bend of the elbows and the knees over the whole clip, against the original's (seen in game).
+- **A clip taken from its middle slides at the start**: `tag_origin` has already travelled. Bring its first frame back to the origin.
+- **A zombie's hands are empty**: on a body that holds something, take the fingers, told from the wrist, from a pose of its own.
 
 ## Declare it with two file paths
 
