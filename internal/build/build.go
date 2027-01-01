@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -230,9 +229,6 @@ func (p *buildPlan) compileStage() (StageResult, bool) {
 	default:
 		sr.Note = "wrote " + filepath.Base(p.d3dbsp)
 		compileVerdict(&sr, sr.output, strings.TrimSuffix(p.mapSrc, filepath.Ext(p.mapSrc))+".errlog", start)
-	}
-	if slices.ContainsFunc(sr.Errors, unnamedBrush.MatchString) {
-		sr.Errors = append(sr.Errors, askMapCheck)
 	}
 	return sr, true
 }

@@ -64,6 +64,7 @@ type foundBrush struct {
 	Material string    `json:"material"`
 	Bounds   []float64 `json:"bounds,omitempty"`
 	Contents string    `json:"contents,omitempty"`
+	Faces    int       `json:"faces,omitempty"` // a classic brush's
 	Selected bool      `json:"selected,omitempty"`
 	// Rows are a patch's control points, row by row, as map_edit's patch op
 	// takes them, when its id was named.
@@ -186,6 +187,8 @@ func foundOf(h level.Hit, snap *level.Snapshot, a mapFindArgs) foundEnt {
 			if named {
 				fb.Rows = patchRows(b)
 			}
+		} else if faces, err := b.Faces(); err == nil {
+			fb.Faces = len(faces)
 		}
 		if box := geom.BrushBox(b); box.Ok {
 			fb.Bounds = append(vec(box.Min), vec(box.Max)...)

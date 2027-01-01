@@ -87,7 +87,7 @@ Decals that change only the relief, or wrap an object, have their own traps (**t
 - **A room's shell isn't an object**: its faces look inwards, its signed volume has the other sign, and its hull fills the room. Make a slab behind each triangle.
 - **A hull only suits a squat piece.** One of a wall with a door in it closes the door: no hull for a piece taller than its smallest width.
 - **An upright box around a turned object** blocked 1,245 passages on that port: use a box turned with it.
-- **`Brush plane with no normal`**: snap the vertices to a quarter unit before the hull, and take the three points farthest apart on each face. Boxes snapped to a 4-unit grid share their planes, which counts against the map's 131,072: `t7kb:map_check` on the generated `.map` says how many, and which brush won't compile.
+- **`Brush plane with no normal`**: snap the vertices to a quarter unit before the hull, and take the three points farthest apart on each face. Boxes snapped to a 4-unit grid share their planes, which counts against the map's 131,072: have the script that writes the `.map` count its distinct planes.
 - **Take the surface from the source's own data** (physics materials, ballistic colliders), not from the names; a floor of clip needs `<surface>_clip`, or steps on it are silent (**t7kb:mapping**, collision).
 
 At the end, check that every floor players reach has clip under it, and that a group of zombies fits the doors (**t7kb:zombies-ai**, navmesh).

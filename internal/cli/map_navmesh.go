@@ -7,14 +7,13 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
+	"time"
 
 	"github.com/McReaper/t7_companion/internal/format/hkt"
-	"github.com/McReaper/t7_companion/internal/gdt"
+	"github.com/McReaper/t7_companion/internal/format/mapfile"
 	"github.com/McReaper/t7_companion/internal/install"
-	"github.com/McReaper/t7_companion/internal/level"
-	"github.com/McReaper/t7_companion/internal/level/bounds"
+	"github.com/McReaper/t7_companion/internal/level/geom"
 	"github.com/McReaper/t7_companion/internal/level/navmesh"
 )
 
@@ -22,40 +21,39 @@ const maxNavmeshLines = 20
 
 // mapNavmeshOut is a map_navmesh answer.
 type mapNavmeshOut struct {
-	Map     string      `json:"map"`
-	Covered float64     `json:"covered_percent"` // of the floor players walk
-	NoMesh  []navBare   `json:"no_mesh"`         // the widest first
-	CutOff  []navIsland `json:"cut_off"`         // the largest first
-	Spawns  int         `json:"zombie_spawns"`
-	Lost    []navSpawn  `json:"lost_spawns"`
-	More    string      `json:"more,omitempty"`
-	Notes   []string    `json:"notes,omitempty"`
+	Map        string     `json:"map"`
+	Compiled   string     `json:"compiled"`  // when the mesh was written
+	Saved      string     `json:"map_saved"` // when the .map was, its prefabs aside
+	Faces      int        `json:"faces"`
+	Traversals int        `json:"traversals"`
+	Seeds      int        `json:"seeds"`
+	Pieces     []navPiece `json:"pieces,omitempty"` // the one with the most faces first
+	Near       *navNear   `json:"near,omitempty"`   // with a point, in place of the pieces
+	More       string     `json:"more,omitempty"`
 }
 
-type navBare struct {
-	At     []float64   `json:"at"` // its point the farthest from the mesh and the walls
-	Width  float64     `json:"width"`
-	Box    [][]float64 `json:"box"`
-	Seeded bool        `json:"seeded,omitempty"` // it has a seed, so a seed isn't what it lacks
+type navPiece struct {
+	Piece int         `json:"piece"`
+	Faces int         `json:"faces"`
+	Box   [][]float64 `json:"box"`
 }
 
-type navIsland struct {
-	Box    [][]float64 `json:"box"` // of the floor on it
-	Spawns int         `json:"zombie_spawns,omitempty"`
-	Gap    *float64    `json:"gap,omitempty"` // the narrowest between it and another piece
-	GapAt  []float64   `json:"gap_at,omitempty"`
+type navNear struct {
+	Faces      []navFace       `json:"faces"`                // the nearest first
+	Traversals [][][][]float64 `json:"traversals,omitempty"` // the boxes of the two faces each joins
+	Seeds      [][]float64     `json:"seeds,omitempty"`
 }
 
-type navSpawn struct {
-	ID   string    `json:"id"`           // in its file, as map_find with map takes it
-	In   string    `json:"in,omitempty"` // the prefab that holds it, "" for the map itself
-	At   []float64 `json:"at"`
-	Kind string    `json:"kind"`
-	Why  string    `json:"why"`
+type navFace struct {
+	Piece   int         `json:"piece"`
+	Off     float64     `json:"off"` // seen from above, 0 over or under it
+	Up      float64     `json:"up"`  // its height there less the point's
+	Corners [][]float64 `json:"corners"`
 }
 
-// mapNavmesh compares a map's compiled navmesh with its .map file.
-func mapNavmesh(toolsPath, mapArg string) (*mapNavmeshOut, error) {
+// mapNavmesh reads a map's compiled navmesh: its pieces, or what is within
+// radius (0 for 256) of a point, near, when one is given.
+func mapNavmesh(toolsPath, mapArg, near string, radius float64) (*mapNavmeshOut, error) {
 	root, err := install.Tools(toolsPath)
 	if err != nil {
 		return nil, err
@@ -63,6 +61,13 @@ func mapNavmesh(toolsPath, mapArg string) (*mapNavmeshOut, error) {
 	path, err := mapFile(root, mapArg)
 	if err != nil {
 		return nil, err
+	}
+	var at mapfile.Vec3
+	if near != "" {
+		var ok bool
+		if at, ok = geom.ParseVec3(strings.ReplaceAll(near, ",", " ")); !ok {
+			return nil, fmt.Errorf("near %q: give a point as x y z", near)
+		}
 	}
 	file := install.Map(root, strings.TrimSuffix(baseName(path), filepath.Ext(path))).Compiled("_navmesh.hkt")
 	b, err := os.ReadFile(file)
@@ -72,91 +77,67 @@ func mapNavmesh(toolsPath, mapArg string) (*mapNavmeshOut, error) {
 	if err != nil {
 		return nil, err
 	}
-	mesh, err := hkt.Read(b)
+	read, err := hkt.Read(b)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}
-	w, err := gdt.Shared(root)
-	if err != nil {
-		return nil, err
+	m := navmesh.New(read)
+	out := &mapNavmeshOut{Map: baseName(path), Compiled: savedAt(file), Saved: savedAt(path), Faces: len(m.Faces), Traversals: len(m.Links), Seeds: len(m.Seeds)}
+	if near == "" {
+		out.pieces(m)
+		return out, nil
 	}
-	src := install.MapSource(root)
-	r, err := navmesh.Check(src, path, mesh, playerMaterials(w))
-	if errors.Is(err, bounds.ErrNoStart) {
-		return nil, fmt.Errorf("%s: %w: the floor compared is the one players walk", baseName(path), err)
+	if radius <= 0 {
+		radius = defaultRadius
 	}
-	if err != nil {
-		return nil, err
-	}
-	self := path
-	if rel, err := filepath.Rel(src, path); err == nil {
-		self = rel
-	}
-	out := mapNavmeshAnswer(r, baseName(path), filepath.ToSlash(self))
-	if later := savedSince(file, src, r.Files); later != "" {
-		out.Notes = append(out.Notes, later+" was saved after this navmesh was compiled: compile again to compare the two")
-	}
+	out.near(m, at, radius)
 	return out, nil
 }
 
-// savedSince is the first of the map's files saved after another one, "" when
-// none was.
-func savedSince(than, src string, files []string) string {
-	old, err := os.Stat(than)
+// savedAt is when a file was last written, "" when it can't be told.
+func savedAt(path string) string {
+	s, err := os.Stat(path)
 	if err != nil {
 		return ""
 	}
-	i := slices.IndexFunc(files, func(f string) bool {
-		s, err := os.Stat(filepath.Join(src, filepath.FromSlash(f)))
-		return err == nil && s.ModTime().After(old.ModTime())
-	})
-	if i < 0 {
-		return ""
-	}
-	return files[i]
+	return s.ModTime().Format(time.DateTime)
 }
 
-// mapNavmeshAnswer is the answer of a report on the map named, self its file as
-// the report names files.
-func mapNavmeshAnswer(r *navmesh.Report, name, self string) *mapNavmeshOut {
-	out := &mapNavmeshOut{Map: name, NoMesh: []navBare{}, CutOff: []navIsland{}, Spawns: r.Spawns, Lost: []navSpawn{}}
-	if r.Floor > 0 {
-		out.Covered = math.Round(1000*r.Covered/r.Floor) / 10
+func (o *mapNavmeshOut) pieces(m *navmesh.Mesh) {
+	for i, p := range m.Pieces[:min(len(m.Pieces), maxNavmeshLines)] {
+		o.Pieces = append(o.Pieces, navPiece{Piece: i + 1, Faces: p.Faces, Box: corners(p.Box)})
 	}
-	for _, b := range r.Bare[:min(len(r.Bare), maxNavmeshLines)] {
-		out.NoMesh = append(out.NoMesh, navBare{At: vec(b.At), Width: b.Width, Box: [][]float64{vec(b.Box.Min), vec(b.Box.Max)}, Seeded: b.Seeded})
+	if n := len(m.Pieces) - len(o.Pieces); n > 0 {
+		o.More = fmt.Sprintf("%d more pieces, none with more faces", n)
 	}
-	for _, i := range r.Islands[:min(len(r.Islands), maxNavmeshLines)] {
-		n := navIsland{Box: [][]float64{vec(i.Box.Min), vec(i.Box.Max)}, Spawns: i.Spawns}
-		if i.Near {
-			gap := math.Round(i.Gap)
-			n.Gap, n.GapAt = &gap, vec(i.At)
-		}
-		out.CutOff = append(out.CutOff, n)
-	}
-	for _, s := range r.Lost[:min(len(r.Lost), maxNavmeshLines)] {
-		l := navSpawn{ID: level.NewIDs([]string{s.From.Entity.Guid()}).Short(s.From.Entity.Guid()), At: vec(s.From.Origin()), Kind: s.Kind, Why: whyLost(s)}
-		if s.From.File != self {
-			l.In = s.From.File
-		}
-		out.Lost = append(out.Lost, l)
-	}
-	if n := len(r.Bare) + len(r.Islands) + len(r.Lost) - len(out.NoMesh) - len(out.CutOff) - len(out.Lost); n > 0 {
-		out.More = fmt.Sprintf("%d more", n)
-	}
-	for _, m := range r.Missing {
-		out.Notes = append(out.Notes, fmt.Sprintf("the prefab %q isn't there: what it holds is left out", m.Model))
-	}
-	return out
 }
 
-// whyLost says why a spawn point's zombies don't get to the players.
-func whyLost(s navmesh.Spawn) string {
-	switch {
-	case s.Cut:
-		return "its piece of the mesh joins no floor players walk"
-	case s.Off > 0:
-		return fmt.Sprintf("off the mesh, %.0f units from it", s.Off)
+func (o *mapNavmeshOut) near(m *navmesh.Mesh, at mapfile.Vec3, radius float64) {
+	o.Near = &navNear{Faces: []navFace{}}
+	faces, crossings, seeds := m.Around(at, radius), m.Crossings(at, radius), m.SeedsNear(at, radius)
+	for _, f := range faces[:min(len(faces), maxNavmeshLines)] {
+		n := navFace{Piece: f.Piece + 1, Off: tenth(f.Off), Up: tenth(f.Up)}
+		for _, c := range f.Corners {
+			n.Corners = append(n.Corners, point(c))
+		}
+		o.Near.Faces = append(o.Near.Faces, n)
 	}
-	return "no mesh anywhere near"
+	for _, c := range crossings[:min(len(crossings), maxNavmeshLines)] {
+		o.Near.Traversals = append(o.Near.Traversals, [][][]float64{corners(c.A), corners(c.B)})
+	}
+	for _, s := range seeds[:min(len(seeds), maxNavmeshLines)] {
+		o.Near.Seeds = append(o.Near.Seeds, point(s))
+	}
+	if n := len(faces) + len(crossings) + len(seeds) - len(o.Near.Faces) - len(o.Near.Traversals) - len(o.Near.Seeds); n > 0 {
+		o.More = fmt.Sprintf("%d more: give a smaller radius", n)
+	}
 }
+
+// corners are a box's least and greatest ones.
+func corners(b geom.Box) [][]float64 { return [][]float64{point(b.Min), point(b.Max)} }
+
+// point is a point of the mesh, whose metres leave no more than a tenth of a
+// unit worth reading.
+func point(v mapfile.Vec3) []float64 { return []float64{tenth(v[0]), tenth(v[1]), tenth(v[2])} }
+
+func tenth(x float64) float64 { return math.Round(x*10)/10 + 0 }

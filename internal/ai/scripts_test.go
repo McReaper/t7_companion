@@ -7,50 +7,40 @@ import (
 	"testing"
 )
 
-// A function counts as registered when a script the map loads does it, however
-// far down its #using, in the map's own copy when it has one.
-func TestUnregisteredFollowsTheScriptsLoaded(t *testing.T) {
-	const tree, zm, a, b, other = "behavior/zm_a.ai_bt", "scripts/zm/zm_m.gsc", "scripts/shared/a.gsc", "scripts/shared/ai/b.gsc", "scripts/zm/_zm_ai_other.gsc"
+// A function comes with every script that registers it, and counts as loaded
+// when one the map loads does, however far down its #using.
+func TestRegisteredFollowsTheScriptsLoaded(t *testing.T) {
+	const zm, a, b, other = "scripts/zm/zm_m.gsc", "scripts/shared/a.gsc", "scripts/shared/ai/b.gsc", "scripts/zm/_zm_ai_other.gsc"
 	base := []string{zm, "", "#using scripts\\shared\\a;\nfunction main() {}\n",
 		a, "", "#using scripts\\zm\\zm_m;\n  #USING scripts\\shared\\ai\\b ;\n#using scripts\\zm\\gone;\nBT_REGISTER_API( \"stops\", &stop );\nBT_REGISTER_API( \"startwalk\", &start );\n",
 		b, "", "RegisterBehaviorTreeScriptAPI(\"IsDead\",&dead);\n",
-		other, "", "f(\"runs\", &r);\nf(\"jumps\", &j);\n// f(\"flies\", &f);\n/* f(\"flies\", &f); */ /# f(\"flies\", &f); #/\n"}
-	for name, c := range map[string]struct {
-		change []string
-		want   []Unregistered
-	}{
-		"all of them":            {nil, nil},
-		"a #using commented out": {[]string{a, "  #USING", "// #USING"}, []Unregistered{{"isDead", b}}},
-		"some a script not loaded has, some none": {[]string{tree, `"startWalk"`, `"Runs", "TerminateFunction": "jumps"`, tree, `"UpdateFunction": ""`, `"UpdateFunction": "flies"`},
-			[]Unregistered{{"flies", ""}, {"Runs", other}, {"jumps", other}}},
-		"a tree cut short": {[]string{tree, "\t]\n}\n", ""}, nil},
-	} {
-		t.Run(name, func(t *testing.T) {
-			in := install(t, append(append([]string{}, base...), c.change...)...)
-			got, err := in.Unregistered("zm_a.ai_bt", []string{"scripts/zm/zm_m"})
-			if err != nil || !reflect.DeepEqual(got, c.want) {
-				t.Errorf("%v got %v, want %v", err, got, c.want)
-			}
-		})
-	}
+		other, "", "f(\"runs\", &r);\nf(\"isdead\", &j);\nf(\"runs\", &r);\n// f(\"flies\", &f);\n/* f(\"flies\", &f); */ /# f(\"flies\", &f); #/\n"}
+	yes, no := true, false
+	names := []string{"flies", "isDead", "Runs", "startWalk"}
 	in := install(t, base...)
-	if got, err := in.Unregistered("gone.ai_bt", nil); got != nil || err != nil {
-		t.Errorf("no tree: %v %v", got, err)
+	got, err := in.Registered(names, []string{"scripts/zm/zm_m"})
+	if want := []Function{{"flies", nil, &no}, {"isDead", []string{b, other}, &yes}, {"Runs", []string{other}, &no}, {"startWalk", []string{a}, &yes}}; err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("%v got %+v, want %+v", err, got, want)
 	}
-	write(t, filepath.Join(in.Dirs[0], "scripts/x.gsc", "y"), "")
-	for path, scripts := range map[string][]string{"behavior/dir": nil, "scripts/x.gsc": {"scripts/x"}} {
-		if err := os.MkdirAll(filepath.Join(in.Dirs[0], path), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		name := "zm_a.ai_bt"
-		if scripts == nil {
-			name = "dir"
-		}
-		if _, err := in.Unregistered(name, scripts); err == nil {
-			t.Errorf("%s is a folder: no error", path)
-		}
+	if got, err := in.Registered(names[1:2], nil); err != nil || !reflect.DeepEqual(got, []Function{{"isDead", []string{b, other}, nil}}) {
+		t.Errorf("with no map: %v %+v", err, got)
 	}
-	if _, err := in.Unregistered("zm_a.ai_bt", []string{"scripts/\x00"}); err == nil {
-		t.Error("a script no system can name: no error")
+	if got, err := in.Registered(nil, nil); err != nil || len(got) != 0 {
+		t.Errorf("a tree that calls nothing: %v %+v", err, got)
+	}
+	own := t.TempDir() // a map's copy hides the one it copies
+	write(t, filepath.Join(own, filepath.FromSlash(b)), "f(\"other\", &o);\n")
+	mine := in
+	mine.Dirs = []string{own, in.Dirs[0]}
+	if got, err := mine.Registered(names[1:2], []string{"scripts/zm/zm_m"}); err != nil || !reflect.DeepEqual(got, []Function{{"isDead", []string{other}, &no}}) {
+		t.Errorf("the map's own copy: %v %+v", err, got)
+	}
+	if err := os.MkdirAll(filepath.Join(in.Dirs[0], "scripts", "x.gsc"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{"scripts/x", "scripts/\x00"} {
+		if _, err := in.Registered(names, []string{s}); err == nil {
+			t.Errorf("%q can't be read: no error", s)
+		}
 	}
 }

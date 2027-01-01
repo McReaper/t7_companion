@@ -99,11 +99,11 @@ func TestMapFindListsBrushes(t *testing.T) {
 	if len(list) != 2 {
 		t.Fatalf("brush list = %+v", list)
 	}
-	if f := list[0]; f.ID != "5ec8de49" || f.Material != "aac_wood_mahogany_01" || f.Kind != "" || f.Contents != "" || f.Selected ||
+	if f := list[0]; f.ID != "5ec8de49" || f.Material != "aac_wood_mahogany_01" || f.Kind != "" || f.Contents != "" || f.Selected || f.Faces != 6 ||
 		!slices.Equal(f.Bounds, []float64{-216, -232, -64, 248, 256, -16}) {
 		t.Errorf("floor = %+v", list[0])
 	}
-	if list[1].ID != "af3c9c64" || list[1].Kind != "curve" || !slices.Equal(list[1].Bounds, []float64{-96, -64, -16, 96, 64, 200}) {
+	if list[1].ID != "af3c9c64" || list[1].Kind != "curve" || list[1].Faces != 0 || !slices.Equal(list[1].Bounds, []float64{-96, -64, -16, 96, 64, 200}) {
 		t.Errorf("arch = %+v", list[1])
 	}
 	if list[1].Rows != nil {

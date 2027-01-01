@@ -14,59 +14,25 @@ import (
 // mapToolset edits the map open in the user's Radiant, through the
 // T7RadiantBridge plugin: internal/radiant has the connection's rules.
 func mapToolset() toolset {
-	return toolset{name: "map", tools: []server.ServerTool{radiantOpenTool(), mapFindTool(), mapViewTool(), mapEditTool(), mapCommandTool(), mapCheckTool(), mapBoundsTool(), mapNavmeshTool()}}
-}
-
-func mapCheckTool() server.ServerTool {
-	return server.ServerTool{Tool: mcp.NewTool("map_check",
-		mcp.WithDescription("Find the brush cod2map stops on, which its message doesn't name (Winding point limit exceeded), and count the "+
-			"planes before MAX_MAP_PLANES. Reads the .map file as last saved and the prefabs it places, ignored layers left out; no Radiant "+
-			"needed. Errors: an open brush (its planes leave a side without end), a prefab that isn't there. Warnings: a brush that encloses "+
-			"nothing, a sliver, a brush of more than 32 faces, a map near the plane limit, with the files that bring the most. Each comes with "+
-			"the brush's id, the prefab that holds it (map_find reads it: map, ids), where it stands in the map, and how many times when its "+
-			"prefab is placed several. For after a compile that fails so, or after a script wrote brushes: a clean answer says nothing of "+
-			"leaks or scripts. "+mapCheckLimits),
-		mcp.WithString("map", mcp.Required(), mcp.Description("A map's name (zm_castle) or a .map path, relative to map_source/ unless absolute.")),
-		mcp.WithString("tools_path", mcp.Description("BO3 mod-tools root (default $TA_TOOLS_PATH)."))),
-		Handler: jsonHandler(func(_ context.Context, r mcp.CallToolRequest) (any, error) {
-			return mapCheck(r.GetString("tools_path", ""), r.GetString("map", ""))
-		})}
-}
-
-func mapBoundsTool() server.ServerTool {
-	return server.ServerTool{Tool: mcp.NewTool("map_bounds",
-		mcp.WithDescription("Find where a player can leave the map: a gap in the clip over a fall for ever, a wall of sky, or, in a zombies "+
-			"map with zones, a floor no player_volume or life_brush holds, where the script kills them within seconds. Neither is a BSP leak, "+
-			"so no compile says it. Walks a player's body from the map's spawns through the .map file as last saved and the prefabs it "+
-			"places, no Radiant needed, some ten seconds: up steps of 18, then again jumping 50 up and 220 far; under 32 prone; through the doors and "+
-			"debris players buy; stopped by solid and playerClip brushes and patches, and by brush models. A trigger_hurt (dmg 20 or more), kill_brush or "+
-			"trigger_out_of_bounds past the edge is no opening. Each opening: at (the player's feet), about how wide, by walking or jumping, "+
-			"what happens then, the two nearest brushes and the prefab that holds each (map_find reads it: map, ids). zones_not_reached are "+
-			"zones no player gets to, unchecked. A model doesn't stop players: a door that is only a model is an opening. Teleporters, movers "+
-			"and mantles aren't followed: give a point there (from). For before handing a map over, or a player who dies for no reason. "+mapBoundsLimits),
-		mcp.WithString("map", mcp.Required(), mcp.Description("A map's name (zm_castle) or a .map path, relative to map_source/ unless absolute.")),
-		mcp.WithString("from", mcp.Description("A point on a floor, x y z, to start from instead of the map's spawns: a map or prefab with none, a place players are teleported to.")),
-		mcp.WithString("tools_path", mcp.Description("BO3 mod-tools root (default $TA_TOOLS_PATH)."))),
-		Handler: jsonHandler(func(_ context.Context, r mcp.CallToolRequest) (any, error) {
-			return mapBounds(r.GetString("tools_path", ""), r.GetString("map", ""), r.GetString("from", ""))
-		})}
+	return toolset{name: "map", tools: []server.ServerTool{radiantOpenTool(), mapFindTool(), mapViewTool(), mapEditTool(), mapCommandTool(), mapNavmeshTool()}}
 }
 
 func mapNavmeshTool() server.ServerTool {
 	return server.ServerTool{Tool: mcp.NewTool("map_navmesh",
-		mcp.WithDescription("Find what a map's compiled navmesh leaves out, which no compile, link or log says: zombies there stand still or never "+
-			"come. Reads the mesh the last compile wrote (share/raw/maps/<mode>/<map>_navmesh.hkt) and compares it with the .map file and its "+
-			"prefabs: no Radiant or game needed, ten to forty seconds. no_mesh: floor players walk to with no mesh, 64 wide or more, at its "+
-			"middle: most often a room cut off from the others with no seed of its own (one node_pathnode at that point, then compile again); with "+
-			"seeded, a seed is there and the room is too low, or cut by a clip. cut_off: a room on the mesh that no way joins to the one the "+
-			"players walk most; gap is the narrowest, often a closed door or a clip there: look at what stands at gap_at. A window's boards, a "+
-			"teleporter or a script may join it in game. lost_spawns: zombie spawn points off the mesh, or on a piece no player walks. Each is a "+
-			"place to look at, not an error: a floor may be left out on purpose. Says nothing of how many zombies fit abreast. For zombies that "+
-			"stand still, PATHFIND_FAILURE lines in the log, or after compiling a map with new rooms. "+mapNavmeshLimits),
+		mcp.WithDescription("Read the navmesh a map's last compile wrote (share/raw/maps/<mode>/<map>_navmesh.hkt, a binary file), in the map's "+
+			"units: no Radiant or game needed. It gives what is in the file and judges none of it. pieces: the groups of faces an AI can go "+
+			"between, along shared edges and traversals, each with its box: nothing in the mesh joins two of them. With near, what is within "+
+			"radius of that point instead: faces (their piece, how far off seen from above, 0 over or under the face, how far up, their "+
+			"corners), traversals (the boxes of the two faces each joins) and seeds (what the compiler kept a region from); no face: no mesh "+
+			"there. compiled and map_saved say whether the map changed since; its prefabs aren't looked at. What the game cuts or joins when it "+
+			"runs (perk machines, doors, script) isn't in the file. For zombies that stand still or avoid a place: take the places from "+
+			"map_find (spawn points, doors) and ask for each."),
 		mcp.WithString("map", mcp.Required(), mcp.Description("A map's name (zm_castle) or a .map path, relative to map_source/ unless absolute.")),
+		mcp.WithString("near", mcp.Description("A point, x y z: what the mesh holds around it, in place of its pieces.")),
+		mcp.WithNumber("radius", mcp.Description("With near: the distance in units (default 256).")),
 		mcp.WithString("tools_path", mcp.Description("BO3 mod-tools root (default $TA_TOOLS_PATH)."))),
 		Handler: jsonHandler(func(_ context.Context, r mcp.CallToolRequest) (any, error) {
-			return mapNavmesh(r.GetString("tools_path", ""), r.GetString("map", ""))
+			return mapNavmesh(r.GetString("tools_path", ""), r.GetString("map", ""), r.GetString("near", ""), r.GetFloat("radius", 0))
 		})}
 }
 
@@ -204,7 +170,7 @@ func mapFindTool() server.ServerTool {
 			"(the map tools' name for it: a GUID's first 8 hex digits) and its rev (what map_edit's revs want back), class, origin, and for brush entities their bounds "+
 			"(min x y z, max x y z) and brush count; keys are the naming ones (targetname, target, script_noteworthy, "+
 			"script_string, script_int, name, model) unless keys asks for others. brushes lists each one's brushes and "+
-			"patches (id, rev, material, bounds, contents, curve/mesh); naming a brush's id lists just it, a patch with its "+
+			"patches (id, rev, material, bounds, contents, a brush's number of faces, curve/mesh); naming a brush's id lists just it, a patch with its "+
 			"control points as rows, as map_edit's patch op takes them. near goes by bounds: a point entity by its own, an "+
 			"entity that owns brushes (the worldspawn too) by its brushes', coming with just those within radius, nearest "+
 			"first, and sorted by the nearest; its bounds and brush count stay the whole entity's. "+

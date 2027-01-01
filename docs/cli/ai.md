@@ -1,23 +1,23 @@
 # Zombies and other AI
 
-A zombie runs on four files that name each other: its behavior tree (`.ai_bt`), its anim state machine (`.ai_asm`), its selector table (`.ai_ast`) and its mapping tables (`.ai_am`). They are text, and nothing says a name is wrong before the link, or before the game. [All commands](../cli.md).
+A zombie runs on four files that name each other: its behavior tree (`.ai_bt`), its anim state machine (`.ai_asm`), its selector table (`.ai_ast`) and its mapping tables (`.ai_am`). [All commands](../cli.md).
 
-## `t7kb ai check <aitype | file name>`
+## `t7kb ai get <aitype | file name>`
 
-**Experimental**: its rules are the ones Treyarch's own files keep, and none was tried on a link that fails, so the link decides.
-
-Reads an AI's files and says where they don't fit together. Give the name the files share, or the name of an aitype one of your GDTs defines.
+Reads the four as one, so you don't follow a name from file to file by hand. Give the name of an aitype one of your GDTs defines, which names each file, or the name the files share.
 
 ```
-t7kb ai check zm_zombie
-t7kb ai check zm_zombie --map zm_castle
+t7kb ai get zm_zombie
+t7kb ai get zombie --state "melee@*"
+t7kb ai get zombie --map zm_castle
 ```
 
-An error is what the linker stops on: a line that ends in LF, a file that isn't there, a state, a selector or an alias the next file doesn't have, an alias written twice or with no anim, an anim whose type or looping the substate can't use. A warning is what fails without a word in game: a row whose value never matches, anims nothing defines, and with `--map`, the functions the tree calls that no script of the map registers. Those leave zombies standing still, and the answer names the script to `#using` when the install has one. It exits 1 on an error.
+It lists the files read, every state with its flags and its selector tables, and the functions the tree calls with the scripts that register each. With `--map`, `loaded` says whether the map's scripts hold one: a function none does can leave zombies standing still. With `--state`, those states are followed to their anims instead: the rows of their tables, the aliases those name, and each alias' xanims with the type and looping their GDT gives.
 
-It doesn't follow the subtree of a `link_node`, and says nothing of what the functions do.
+It judges nothing. What one file names and the next doesn't hold is there with nothing beside it: a state with `in_machine` false, a table with no `rows`, an alias with no `file`. The link, then the game, say what that is worth. It doesn't follow the subtree of a `link_node`.
 
 | Option | What it does |
 | --- | --- |
 | `--map` | the map or mod it is for: its own copies of the files come first, and its scripts are followed |
+| `--state` | the states to follow to their anims, as `substate@state`, `*` matching any run of characters |
 | `--tools-path` | the mod-tools root (default `$TA_TOOLS_PATH`) |

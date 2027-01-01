@@ -18,52 +18,36 @@ var (
 // the keys of a tree's nodes that name a script function
 var calls = []string{"scriptFunction", "StartFunction", "UpdateFunction", "TerminateFunction"}
 
-// Unregistered is a function a tree calls that no script loaded registers.
-type Unregistered struct {
-	Name string
-	By   string // a script of the install that registers it, "" for none
+// Function is a function a tree calls, and the scripts that register it.
+type Function struct {
+	Name    string   `json:"function"`
+	Scripts []string `json:"registered_in,omitempty"` // none: no script of the folders does
+	Loaded  *bool    `json:"loaded,omitempty"`        // whether the scripts asked about, or one they load, do; nil when none was
 }
 
-// Unregistered finds the functions of a behavior tree that nothing registers
-// when the scripts given (scripts/zm/zm_a) load, each with those it is #using.
-func (in Install) Unregistered(tree string, scripts []string) ([]Unregistered, error) {
-	path, err := in.Find(behavior, tree)
-	if path == "" {
-		return nil, err
-	}
-	b, err := os.ReadFile(path)
+// Registered finds the scripts that register each function, and whether the
+// scripts given (scripts/zm/zm_a) hold one once loaded, each with those it is
+// #using.
+func (in Install) Registered(functions, scripts []string) ([]Function, error) {
+	by, err := in.registrars(functions)
 	if err != nil {
 		return nil, err
 	}
-	f := &file{path, b}
-	o, _, err := f.object()
-	if err != nil {
-		return nil, nil // Check says it
-	}
-	loaded, err := in.loaded(scripts)
-	if err != nil {
-		return nil, err
-	}
-	names := map[string]string{}
-	objects(o, func(o map[string]any) {
-		for _, key := range calls {
-			if n := text(o, key); n != "" && !loaded[strings.ToLower(n)] {
-				names[strings.ToLower(n)] = n
-			}
+	var loaded map[string]bool
+	if len(scripts) > 0 {
+		if loaded, err = in.loaded(scripts); err != nil {
+			return nil, err
 		}
-	})
-	if len(names) == 0 {
-		return nil, nil
 	}
-	by, err := in.registrars(names)
-	if err != nil {
-		return nil, err
+	out := make([]Function, len(functions))
+	for i, n := range functions {
+		key := strings.ToLower(n)
+		out[i] = Function{Name: n, Scripts: by[key]}
+		if loaded != nil {
+			is := loaded[key]
+			out[i].Loaded = &is
+		}
 	}
-	var out []Unregistered
-	for key, n := range names {
-		out = append(out, Unregistered{n, by[key]})
-	}
-	slices.SortFunc(out, func(a, b Unregistered) int { return strings.Compare(a.By+"\x00"+a.Name, b.By+"\x00"+b.Name) })
 	return out, nil
 }
 
@@ -99,23 +83,35 @@ func (in Install) loaded(scripts []string) (map[string]bool, error) {
 	return names, nil
 }
 
-// registrars finds which script of the install registers each name.
-func (in Install) registrars(names map[string]string) (map[string]string, error) {
-	out := map[string]string{}
+// registrars finds the scripts that register each name, by name in lower case.
+// A script two folders hold is the first one's.
+func (in Install) registrars(names []string) (map[string][]string, error) {
+	out, seen := map[string][]string{}, map[string]bool{}
+	for _, n := range names {
+		out[strings.ToLower(n)] = nil
+	}
+	if len(names) == 0 {
+		return out, nil
+	}
 	for _, dir := range in.Dirs {
 		err := filepath.WalkDir(filepath.Join(dir, "scripts"), func(path string, d fs.DirEntry, _ error) error {
 			if d == nil || d.IsDir() || !strings.EqualFold(filepath.Ext(path), ".gsc") {
 				return nil
 			}
+			rel, _ := filepath.Rel(dir, path)
+			rel = filepath.ToSlash(rel)
+			if seen[strings.ToLower(rel)] {
+				return nil
+			}
+			seen[strings.ToLower(rel)] = true
 			b, err := os.ReadFile(path)
 			if err != nil {
 				return err
 			}
 			for _, m := range registered.FindAllSubmatch(comments.ReplaceAll(b, nil), -1) {
 				key := strings.ToLower(string(m[1]))
-				if names[key] != "" && out[key] == "" {
-					rel, _ := filepath.Rel(dir, path)
-					out[key] = filepath.ToSlash(rel)
+				if by, asked := out[key]; asked && !slices.Contains(by, rel) {
+					out[key] = append(by, rel)
 				}
 			}
 			return nil
