@@ -41,6 +41,10 @@ A `cloud` element with an `effect_cloud_*` material fills a room with dust or sp
 
 A lit, glowing cloud exists, `effect_cloud_lit_emissive_blend` (`gfx_dust_mote_1_pcloud_em`), though the material docs say it doesn't. A cloud with your own shader: **t7kb:shaders**.
 
+## A light in an effect has its own traps
+
+A torch that lights all round, a cookie left out, a lamp that goes out with a step or stays on after `StopFX`, a light missing from an effect that plays: **`references/effect-lights.md`**.
+
 ## Spawn/Life and the respawn-reset stutter
 
 `Method Looping` + `Life 100` + `Interval 100` = the element dies and respawns every 100 ms. That's fine for a **static** element (nothing to reset), but a **spinning** one restarts its rotation each respawn → stutter, unless the per-life rotation is a whole number of turns (see above) **or** you make it persistent (`One Shot`, spawn count 1, huge `Life`). A pre-blurred disc that doesn't rotate never stutters — which is why real rotors ship as a **static blurred disc**, not spinning sharp blades (see the math below).
