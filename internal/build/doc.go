@@ -58,7 +58,9 @@
 // It starts BlackOps3.exe with the Launcher's own arguments (gameArgs) and
 // Steam's app id in its environment (gameEnv), each saying why, and counts the
 // game launched once it stays up 8 s: a game that can't attach to Steam exits
-// at once. Its dvars are Options.Dvars over, with LauncherDvars, the ones
+// at once. Where the executable imports Steam's library, the stage first looks
+// for a live steam.exe with someone signed in, and without one fails and starts
+// nothing (steam.go); the Microsoft Store's edition doesn't import it. Its dvars are Options.Dvars over, with LauncherDvars, the ones
 // saved in the Launcher's Dvars dialog (the Windows registry,
 // dvars_windows.go), then Options.Modvars, the ones the map's own script reads
 // (dvars.go says why they are apart). Meanwhile it watches the game (game.go):

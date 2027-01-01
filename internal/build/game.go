@@ -36,6 +36,9 @@ var gameDialogs = gamelog.DialogErrors
 func runGame(ctx context.Context, game string, args []string) StageResult {
 	start := time.Now()
 	exe := filepath.Join(game, "BlackOps3.exe")
+	if why := steamRefusal(exe); why != "" {
+		return StageResult{Name: "run", Errors: []string{why}}
+	}
 	c := exec.Command(exe, args...)
 	c.Dir = game
 	c.Env = gameEnv(os.Environ())

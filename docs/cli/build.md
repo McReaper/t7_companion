@@ -1,6 +1,6 @@
-# Maps and mods: create, build and the game's log
+# Maps and mods: create, build and the game
 
-`create` and `build` drive the mod tools you have installed, as the Launcher does, without its window; `game log` reads what the game printed while it ran. [All commands](../cli.md).
+`create` and `build` drive the mod tools you have installed, as the Launcher does, without its window; `game log` reads what the game printed while it ran; `game view`, `game restart` and `game command` work on the game you have open. [All commands](../cli.md).
 
 ## `t7kb create <name>`
 
@@ -26,7 +26,7 @@ Runs the build pipeline on a map, or a mod with `--mod`: `gdtdb` first (so your 
 | `compile` | `cod2map64` turns the `.map` into the `.d3dbsp` |
 | `light` | Radiant's lighting pass, at `--light` quality; a pass that crashes fails the stage at once |
 | `link` | `linker_modtools` packs the fastfile: its errors and warnings come back whole, with what it looked for in no GDT |
-| `run` | starts the game on the map, writing a fresh `console_mp.log`, and checks its start; [`t7kb watch`](../cli.md#t7kb-watch) and `game log` take it from there |
+| `run` | starts the game on the map, writing a fresh `console_mp.log`, and checks its start; where the game needs Steam and it isn't open and signed in, it says so and starts nothing; [`t7kb watch`](../cli.md#t7kb-watch) and `game log` take it from there |
 
 ```
 t7kb build zm_leviathan
@@ -75,3 +75,46 @@ t7kb game log --tail 100
 | `--tail` | the last launch's last lines |
 | `--path` | a log file to read instead of the current one |
 | `--after` | read only the lines after this line of the file: what is new since an earlier read |
+
+## `t7kb game view`
+
+Pictures of the open game's window, on one JPEG sheet, each with its number and its time in seconds. It copies that window alone, behind others too, and changes nothing in the game: the camera is the player's, or one your map's script sets. It never starts the game. The game must run windowed or borderless (`FullScreenMode` 0 or 2 in `players/config.ini`), and not minimised. A picture copied halfway through a frame is replaced by one taken right after, or left out, and the answer says which.
+
+```
+t7kb game view
+t7kb game view --count 12 --every 0.5 --after "door opens"
+```
+
+| Option | What it does |
+| --- | --- |
+| `--count` | how many pictures (default 1, at most 30) |
+| `--every` | seconds between two (default 1); `0` for as fast as they come |
+| `--after` | start when a new line of `console_mp.log` holds this text, which your script can print with `IPrintLn`; gives up after 2 minutes |
+| `--out` | where to write the sheet (default `game_view.jpg`) |
+
+## `t7kb game restart [map]`
+
+Loads the map's last link in the open game, without closing it, and answers once it has loaded: the script errors and the map's problems of that load, or what stopped it. Without a name, it reloads the map the game is on.
+
+```
+t7kb game restart
+t7kb game restart zm_leviathan
+```
+
+| Linked while the game is open | The reload takes it |
+| --- | --- |
+| a map's light bake, script, model, material and its image, effect, sound, new sound alias | yes |
+| a mod's script, model, material, effect, sound | no: close the game and start it again |
+
+It refuses in the game's menu, where a load typed in the console stops the game on a fatal error.
+
+## `t7kb game command <line>`
+
+Types one line in the open game's console and prints what the log says after it. The leading `/` can be left out, and must be in Git Bash, which turns it into a path.
+
+```
+t7kb game command viewpos
+t7kb game command timescale 0.2
+```
+
+`restart` and `command` send keys to the game's window alone, which needn't be in front; when it is, they refuse without `--in-front`, as you may be playing. All three say when no game is open, and when the game is stopped on a dialog, with its text.

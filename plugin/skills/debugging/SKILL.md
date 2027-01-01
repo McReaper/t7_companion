@@ -113,7 +113,7 @@ Once it loads but *misbehaves*, drive it instead of rebuilding. Set dvars from t
 - **Your own switches: a `ModVar`, not a plain dvar.** One made with `SetDvar` can't be changed from the console, and `+set <name> <value>` at launch never reaches the script: `GetDvarString` answers `""`, with no error (measured in game). `ModVar("name", "")` registers a console-settable variable; poll `GetDvarString("name", "")` each `WAIT_SERVER_FRAME`, act on a non-empty value, and reset it with `ModVar("name", "")` so it fires once per entry. To set one at launch, with no link in between, pass it in `t7kb:build`'s `modvars` (`+modvar <name> <value>` before `+devmap` by hand), and have the script register it only while `GetDvarString` is still empty, or it erases that value.
 - **In-script**: a `#define`-gated `PRINT_X_DEBUG` macro for map-side debug prints (**t7kb:scripting**); `assert`/`assertmsg` (devblock-gated, above); `IPrintLnBold` for a quick on-screen value; GSC debug-draw built-ins for world-space issues (look the exact names up in t7kb). The full dvar set lives in t7kb — name the symptom and search.
 
-- **Where a screenshot was taken**: ask for `viewpos` in the console. With `logfile 2` the position lands in the log, where `t7kb:game_log` reads it.
+- **Where a screenshot was taken**: ask for `viewpos` in the console. `t7kb:game_command` with `viewpos` gives it in an open game.
 
 ## Measure and trace from script, where devblocks never run
 
@@ -137,9 +137,16 @@ Once it loads but *misbehaves*, drive it instead of rebuilding. Set dvars from t
 
 ## Driving the game from an agent
 
-- **It can stay open during a link.** Then `/devmap <map>` or `/map_restart` in its console loads the new one (16 s against 41 s for a start, on a small map). `/fast_restart` keeps the old script.
+- **It can stay open during a link.** Then `t7kb:game_restart` loads it and answers with the load's script errors (16 s against 41 s for a start, on a small map). `/fast_restart` keeps the old script.
+
+  | Linked while the game is open | A reload takes it (each measured in game) |
+  |---|---|
+  | map: light bake (`light,link`), script, model, material and image, effect, sound, new alias | yes |
+  | mod: script, model, material, effect, sound | no, nor after `disconnect`: start the game again |
+
+- **Back in its menu, after a load that failed, start it again**: `/devmap` from there stopped it on a fatal error each time.
 - **Close it with `CloseMainWindow()`**, the window's own close. After a killed process, the next launch asks about safe mode and waits. After a fatal script error a dialog comes first, then the error console's Quit button.
-- **See it yourself**: a camera script, the capture of its window and typing in its console without its focus are in `references/game-camera.md`. No need to ask the mapper to look.
+- **See it yourself**: `t7kb:game_view` pictures its window, at once, in a timed series or from a line of the log on; `t7kb:game_command` types a console line and gives the answer. The camera script, and how to film an animation in slow motion, are in `references/game-camera.md`. No need to ask the mapper to look.
 
 ## Don't invent
 

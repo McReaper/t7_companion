@@ -3,7 +3,7 @@
  * server name (see BUILD_TOOL): once the agent calls one, the session hears
  * what `t7kb watch` says.
  */
-export const GAME_TOOL = /^mcp__.*t7kb.*__(build|game_log|radiant_open|map_command|map_edit|map_find|map_navmesh|map_view)$/
+export const GAME_TOOL = /^mcp__.*t7kb.*__(build|game_command|game_log|game_restart|game_view|radiant_open|map_command|map_edit|map_find|map_navmesh|map_view)$/
 
 /** Claude Code's tools that run a command line. */
 export const SHELL_TOOL = /^(Bash|PowerShell)$/
@@ -71,7 +71,7 @@ export function toolClaims(tool: string, args: Record<string, unknown>): string[
  */
 export function commandClaims(command: string): string[] {
   const calls = command.matchAll(
-    /\s(build|game\s+log|radiant\s+open|map\s+\w+)(?=\s)((?:"[^"]*"|'[^']*'|(?![\d*]?[<>])[^"';|&\n])*)/g,
+    /\s(build|game\s+(?:log|restart)|radiant\s+open|map\s+\w+)(?=\s)((?:"[^"]*"|'[^']*'|(?![\d*]?[<>])[^"';|&\n])*)/g,
   )
   return [...calls].flatMap(([, verb, rest = '']) => {
     const words = (rest.match(/(?:"[^"]*"|'[^']*'|\S)+/g) ?? []).map(word => word.replace(/["']/g, ''))
