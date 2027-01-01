@@ -88,7 +88,7 @@ Zombie health is **script-set, not a dvar**: `zombie_utility::set_zombie_var(zva
 
 ## Navmesh: compiled from the floors, grown from seeds, sized for one AI
 
-The ground navmesh comes from the full compile's `-navmesh` pass: there is nothing to paint by hand. Every way it fails is silent: when zombies stand, avoid a place or crowd at a door, ask `t7kb:map_navmesh` what the compiled mesh holds `near` it, and check these, in `references/navmesh.md`:
+The ground navmesh comes from the full compile's `-navmesh` pass: there is nothing to paint by hand. Every way it fails is silent: when zombies stand, avoid a place or crowd at a door, ask `t7kb:map_navmesh` where the `spawns` stand on the compiled mesh and what it holds `near` the place, and check these, in `references/navmesh.md`:
 
 - **The region holds no seed.** A room no player start, spawn or actor stands in, cut off from the others, gets no mesh, whatever its size: one `node_pathnode` on its floor fixes it.
 - **A clip shuts the way.** The mesh ignores clips by **name** (`radiant/configs/navmesh.json`): `clip_player` lets it through, `concrete_clip_player` and its kind don't until you add them there.

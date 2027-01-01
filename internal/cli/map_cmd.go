@@ -103,15 +103,17 @@ func newMapCmd() *cobra.Command {
 
 func newMapNavmeshCmd() *cobra.Command {
 	var toolsPath, near string
+	var spawns bool
 	var radius float64
 	cmd := &cobra.Command{Use: "navmesh <map name | .map path>",
-		Short: "Read a map's compiled navmesh: its pieces, or what it holds near a point",
+		Short: "Read a map's compiled navmesh: its pieces, what it holds near a point, where the spawns stand on it",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, a []string) error {
-			return printIndented(c.OutOrStdout())(mapNavmesh(toolsPath, a[0], near, radius))
+			return printIndented(c.OutOrStdout())(mapNavmesh(toolsPath, a[0], near, spawns, radius))
 		}}
 	cmd.Flags().StringVar(&near, "near", "", "a point x,y,z: what the mesh holds around it, in place of its pieces")
-	cmd.Flags().Float64Var(&radius, "radius", 0, "with --near: the distance in units (default 256)")
+	cmd.Flags().Float64Var(&radius, "radius", 0, "with --near or --spawns: the distance in units (default 256)")
+	cmd.Flags().BoolVar(&spawns, "spawns", false, "lay the map's spawners, risers and player starts on the mesh: each one's nearest face, and its piece")
 	cmd.Flags().StringVar(&toolsPath, "tools-path", "", "BO3 mod-tools root (default: $TA_TOOLS_PATH)")
 	return cmd
 }

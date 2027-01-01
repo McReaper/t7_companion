@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/McReaper/t7_companion/internal/format/d3dbsp"
 	"github.com/McReaper/t7_companion/internal/format/hkt"
 	"github.com/McReaper/t7_companion/internal/format/mapfile"
 	"github.com/McReaper/t7_companion/internal/install"
@@ -27,8 +28,11 @@ type mapNavmeshOut struct {
 	Faces      int        `json:"faces"`
 	Traversals int        `json:"traversals"`
 	Seeds      int        `json:"seeds"`
-	Pieces     []navPiece `json:"pieces,omitempty"` // the one with the most faces first
-	Near       *navNear   `json:"near,omitempty"`   // with a point, in place of the pieces
+	Pieces     []navPiece `json:"pieces,omitempty"`            // the one with the most faces first
+	Near       *navNear   `json:"near,omitempty"`              // with a point, in place of the pieces
+	Entities   string     `json:"entities_compiled,omitempty"` // with spawns: when the entities were written, later than the mesh after an entity-only compile
+	Spawns     []navGroup `json:"spawns,omitzero"`             // those with no face first
+	MoreSpawns string     `json:"more_spawns,omitempty"`
 	More       string     `json:"more,omitempty"`
 }
 
@@ -51,9 +55,30 @@ type navFace struct {
 	Corners [][]float64 `json:"corners"`
 }
 
-// mapNavmesh reads a map's compiled navmesh: its pieces, or what is within
-// radius (0 for 256) of a point, near, when one is given.
-func mapNavmesh(toolsPath, mapArg, near string, radius float64) (*mapNavmeshOut, error) {
+// navGroup are the spawns of a kind whose nearest face is in one piece.
+type navGroup struct {
+	Kind   string     `json:"kind"`
+	Piece  int        `json:"piece,omitempty"`
+	None   float64    `json:"no_face_within,omitempty"` // in place of a piece
+	Count  int        `json:"count"`
+	Places []navPlace `json:"places"` // the farthest from its face first
+}
+
+type navPlace struct {
+	At   []float64 `json:"at"`
+	Off  *float64  `json:"off,omitempty"` // as a face's in near, none with no face
+	Up   *float64  `json:"up,omitempty"`
+	ID   string    `json:"id,omitempty"`
+	Name string    `json:"name,omitempty"`
+}
+
+// mapNavmesh reads a map's compiled navmesh: its pieces, and with spawns where
+// the map's stand on them; or what is around a point, near, when one is given.
+// Both look within radius, 0 for 256.
+func mapNavmesh(toolsPath, mapArg, near string, spawns bool, radius float64) (*mapNavmeshOut, error) {
+	if near != "" && spawns {
+		return nil, errors.New("near and spawns are two questions: give one")
+	}
 	root, err := install.Tools(toolsPath)
 	if err != nil {
 		return nil, err
@@ -69,7 +94,8 @@ func mapNavmesh(toolsPath, mapArg, near string, radius float64) (*mapNavmeshOut,
 			return nil, fmt.Errorf("near %q: give a point as x y z", near)
 		}
 	}
-	file := install.Map(root, strings.TrimSuffix(baseName(path), filepath.Ext(path))).Compiled("_navmesh.hkt")
+	target := install.Map(root, strings.TrimSuffix(baseName(path), filepath.Ext(path)))
+	file := target.Compiled("_navmesh.hkt")
 	b, err := os.ReadFile(file)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("%s has no compiled navmesh (%s): run its compile first", baseName(path), file)
@@ -83,12 +109,15 @@ func mapNavmesh(toolsPath, mapArg, near string, radius float64) (*mapNavmeshOut,
 	}
 	m := navmesh.New(read)
 	out := &mapNavmeshOut{Map: baseName(path), Compiled: savedAt(file), Saved: savedAt(path), Faces: len(m.Faces), Traversals: len(m.Links), Seeds: len(m.Seeds)}
-	if near == "" {
-		out.pieces(m)
-		return out, nil
-	}
 	if radius <= 0 {
 		radius = defaultRadius
+	}
+	if near == "" {
+		out.pieces(m)
+		if spawns {
+			err = out.spawns(m, target.Compiled(".d3dbsp"), radius)
+		}
+		return out, err
 	}
 	out.near(m, at, radius)
 	return out, nil
@@ -110,6 +139,47 @@ func (o *mapNavmeshOut) pieces(m *navmesh.Mesh) {
 	if n := len(m.Pieces) - len(o.Pieces); n > 0 {
 		o.More = fmt.Sprintf("%d more pieces, none with more faces", n)
 	}
+}
+
+const (
+	maxSpawnGroups = 40
+	spawnPlaces    = 5 // a group's, with a face
+)
+
+// spawns lays the compiled map's spawns on the mesh: both files are the same
+// compile's, so they agree whatever the .map became.
+func (o *mapNavmeshOut) spawns(m *navmesh.Mesh, bsp string, radius float64) error {
+	f, err := os.Open(bsp)
+	if err != nil {
+		return fmt.Errorf("the spawns are read from the compiled map: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+	all, err := d3dbsp.Entities(f)
+	if err != nil {
+		return fmt.Errorf("%s: %w", bsp, err)
+	}
+	groups := m.Lay(navmesh.Spawns(all), radius)
+	o.Entities, o.Spawns = savedAt(bsp), []navGroup{}
+	for _, g := range groups[:min(len(groups), maxSpawnGroups)] {
+		n := navGroup{Kind: g.Kind, Piece: g.Piece + 1, Count: len(g.Stands)}
+		shown := spawnPlaces
+		if g.Piece < 0 {
+			n.None, shown = radius, maxNavmeshLines
+		}
+		for _, s := range g.Stands[:min(len(g.Stands), shown)] {
+			p := navPlace{At: point(s.At), ID: s.ID, Name: s.Name}
+			if g.Piece >= 0 {
+				off, up := tenth(s.Off), tenth(s.Up)
+				p.Off, p.Up = &off, &up
+			}
+			n.Places = append(n.Places, p)
+		}
+		o.Spawns = append(o.Spawns, n)
+	}
+	if n := len(groups) - len(o.Spawns); n > 0 {
+		o.MoreSpawns = fmt.Sprintf("%d more groups", n)
+	}
+	return nil
 }
 
 func (o *mapNavmeshOut) near(m *navmesh.Mesh, at mapfile.Vec3, radius float64) {
