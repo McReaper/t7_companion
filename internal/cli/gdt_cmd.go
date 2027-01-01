@@ -75,7 +75,7 @@ func gdtGetCmd(run gdtRun) *cobra.Command {
 		}}
 	cmd.Flags().StringVar(&file, "file", "", "GDT to read from when defined in several")
 	cmd.Flags().StringVar(&filter, "filter", "", "only fields whose key contains this")
-	cmd.Flags().BoolVar(&all, "all", false, "also show empty and zero fields")
+	cmd.Flags().BoolVar(&all, "all", false, "also show empty and zero fields, and every part of an xanim")
 	return cmd
 }
 

@@ -18,10 +18,12 @@ The asset's fields, those it inherits from its parents included, and what's wron
 t7kb gdt get mtl_p7_zm_bgb_ghost --filter Map
 ```
 
+For an xanim, `animation` adds what its file says and no GDT holds: the number of frames, the first frame, the frame rate, the notetracks exported with it, each on its frame, and the parts it moves. Notetracks added in APE are among the fields. A missing or unreadable file is said there, and the fields still come. `--filter` leaves it out.
+
 | Option | What it does |
 | --- | --- |
 | `--filter` | only the fields whose name contains this |
-| `--all` | empty and zero fields too |
+| `--all` | empty and zero fields too, and every part of an xanim (25 by default) |
 | `--file` | the GDT to read, when several define the asset |
 
 ## `t7kb gdt schema [type]`
