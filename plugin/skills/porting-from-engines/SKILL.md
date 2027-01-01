@@ -94,10 +94,11 @@ At the end, check that every floor players reach has clip under it, and that a g
 
 ## Light, sound and effects: port the numbers, then judge by eye and ear
 
-The tables are in `references/unity.md`. The four that surprise:
+The tables are in `references/unity.md`. The five that surprise:
 
 - **A Unity spot has a soft disk by default, BO3's a hard cone**: give it a cookie of that disk, 512 × 512 (**t7kb:lighting**).
 - **Light comes through one-sided walls**, which the source shadowed with separate, invisible meshes. Port those as models with a `shadowcaster` material.
+- **A prop you took out leaves its shadow**, though its model and its clip are gone: such a mesh often holds the shadows of a whole room in one piece. Take out of it the triangles inside the prop's bounding box, then build again (seen in game: 12 triangles out of 14,127).
 - **Don't copy a sound's minimum distance**: `DistMin` is the radius of full volume (**t7kb:atmosphere**).
 - **Port a particle system from its shader and its curves, not from its look** (**t7kb:fx-editing**, `rotGraph` and `velGraph` count half).
 
