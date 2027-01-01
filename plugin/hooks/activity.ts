@@ -16,6 +16,7 @@ export const T7KB_TOOL = /^mcp__.*t7kb.*__([a-z_]+)$/
  * and not here fails CI.
  */
 export const TOOL_LINES = {
+  ai_check: 'generic',
   ai_get: 'generic',
   build: 'summary',
   create: 'generic',

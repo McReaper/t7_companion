@@ -83,7 +83,7 @@ https://github.com/user-attachments/assets/2385ffa5-9c33-4aff-ba5c-1b442446d75d
 >             t6["shader_decompile"]
 >             t7["radiant_open<br/>map_find<br/>map_view<br/>map_edit<br/>map_command<br/>map_navmesh"]
 >             t8["game_log"]
->             t9["ai_get"]
+>             t9["ai_get<br/>ai_check"]
 >         end
 >         K[("10 years of BO3<br/>modding knowledge")]
 >     end
