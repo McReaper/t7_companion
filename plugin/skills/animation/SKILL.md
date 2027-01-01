@@ -132,6 +132,7 @@ A ported `p7_fxanim_*_smod` prop (rope, cloth, debris) is a **siege** model (APE
 - `xanim asset '<name>' has no XANIM_BIN file specified` (linker exit `4001000`) → zoned but **not declared in the GDT**; three declarations are needed, see the APE section.
 - `unable to find animation '<name>' in tree '<tree>'` → the anim is built and zoned but **not listed in the `.atr`**.
 - `This model is a siege model, you can not use it with xanims` → a `_smod` prop: author a **`sanim`**, play it client-side (siege section).
+- A custom gun is right at rest, and **every clip plays halfway**, the hands beside what they hold → its `ads_up`/`ads_down` hold more than `tag_view` and `tag_torso`. That, and making a reload or a pickup for a gun that has none: **`references/first-person-hands.md`**.
 - Right pose, wrong **place** → the **anchor** passed to `AnimScripted`, never the export. Editing the file cannot fix it.
 
 ## Don't invent
