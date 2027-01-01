@@ -23,7 +23,7 @@ The file exists and converts fine. The reason is only in Radiant's console: `XMo
 
 ## `BulletCollisionLOD` and `ShadowLOD` name a LOD you have
 
-An inherited `Low` on a model with only LOD0 gives `Lod 'Low' does not exist in model '<name>', but it is set as the bullet collision`. The same goes for `ShadowLOD`.
+An inherited `Low` on a model with only LOD0 gives `Lod 'Low' does not exist in model '<name>', but it is set as the bullet collision`. **A `ShadowLOD` in the same case stops nothing**: the link passes and the model casts no shadow (seen in game with `Lowest` on a model with LOD0 alone).
 
 ## A mesh made for collision goes in `BulletCollisionFile`, never in a LOD slot
 
