@@ -684,6 +684,7 @@ test('what a call, a command, a file or an answer is about', () => {
   expect(toolClaims('mcp__t7kb__build', { name: 'zm_a', cancel: true })).toEqual(['zm_a'])
   expect(toolClaims('mcp__t7kb__radiant_open', { map: 'D:\\BO3\\map_source\\zm\\zm_a.map' })).toEqual(['zm_a'])
   expect(toolClaims('mcp__t7kb__game_log', {})).toEqual([])
+  expect(toolClaims('mcp__t7kb__game_restart', { map: 'zm_a' })).toEqual(['zm_a'])
   expect(toolClaims('mcp__t7kb__map_navmesh', { map: 'map_source/zm/' })).toEqual([])
 
   expect(commandClaims('t7kb build zm_a --stages link')).toEqual(['build:zm_a', 'zm_a'])
@@ -694,6 +695,7 @@ test('what a call, a command, a file or an answer is about', () => {
   expect(commandClaims('t7kb build --wait zm_a 2>&1 | tail -5')).toEqual(['build:zm_a', 'zm_a'])
   expect(commandClaims('t7kb build --tools-path "D:/Black Ops 3/x" \'zm_a\' --stages link *> out.txt')).toEqual(['build:zm_a', 'zm_a'])
   expect(commandClaims('t7kb build --status zm_a')).toEqual(['zm_a'])
+  expect(commandClaims('t7kb game restart zm_a; t7kb game command viewpos')).toEqual(['zm_a'])
   expect(commandClaims('t7kb game log --grep "error|zm_b; x" zm_a')).toEqual(['zm_a'])
   expect(commandClaims('t7kb map find --map zm_a --class light')).toEqual(['zm_a', 'light'])
   expect(commandClaims('t7kb game log 2>&1 | grep zm_b')).toEqual([])

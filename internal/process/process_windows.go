@@ -11,7 +11,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// Of are the processes of the executable exe.
+// Of are the processes of the executable exe. One with no thread left is no
+// process any more: a game that crashed can stay listed so for hours.
 func Of(exe string) []Process {
 	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
@@ -22,7 +23,7 @@ func Of(exe string) []Process {
 	var pe windows.ProcessEntry32
 	pe.Size = uint32(unsafe.Sizeof(pe))
 	for err = windows.Process32First(snap, &pe); err == nil; err = windows.Process32Next(snap, &pe) {
-		if strings.EqualFold(windows.UTF16ToString(pe.ExeFile[:]), exe) {
+		if pe.Threads > 0 && strings.EqualFold(windows.UTF16ToString(pe.ExeFile[:]), exe) {
 			out = append(out, Process{PID: int(pe.ProcessID), Parent: int(pe.ParentProcessID)})
 		}
 	}

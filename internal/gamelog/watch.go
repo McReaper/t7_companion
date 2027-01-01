@@ -215,7 +215,7 @@ func (w *Watcher) line(f *follow, l Line) {
 		return
 	case strings.HasSuffix(l.Text, "Game Initialization -------"):
 		ln.loading()
-	case ln.begun && len(l.Text) > 20 && strings.Trim(l.Text, "-") == "": // the rule that closes it, ModLoad done after it only in some launches
+	case ln.begun && loadEnds(l.Text):
 		w.loaded(f, l)
 	case strings.HasPrefix(l.Text, "Com_ERROR: "):
 		w.fatal = append(w.fatal, errorText(l.Text))

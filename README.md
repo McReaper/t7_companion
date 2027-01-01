@@ -83,6 +83,7 @@ https://github.com/user-attachments/assets/2385ffa5-9c33-4aff-ba5c-1b442446d75d
 >             t6["shader_decompile"]
 >             t7["radiant_open<br/>map_find<br/>map_view<br/>map_edit<br/>map_command<br/>map_navmesh"]
 >             t8["game_log"]
+>             t10["game_view<br/>game_restart<br/>game_command"]
 >             t9["ai_get<br/>ai_check"]
 >         end
 >         K[("10 years of BO3<br/>modding knowledge")]
@@ -124,6 +125,7 @@ https://github.com/user-attachments/assets/2385ffa5-9c33-4aff-ba5c-1b442446d75d
 >     t6 -.->|"decompiles"| o5
 >     t7 -->|"drives"| radiant_modtools
 >     t8 -.->|"reads"| o6
+>     t10 -->|"pictures and drives"| BlackOps3
 >     t9 -.->|"checks"| ait
 > ```
 >

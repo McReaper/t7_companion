@@ -128,7 +128,7 @@ func executables(t *testing.T) map[string]string {
 				return err
 			}
 			for _, m := range exe.FindAllStringSubmatch(string(b), -1) {
-				if _, seen := out[m[1]]; !seen {
+				if _, seen := out[m[1]]; !seen && m[1] != "steam" { // looked for, never run
 					out[m[1]] = m[1] + ".exe, run in " + strings.TrimPrefix(filepath.ToSlash(p), "../../")
 				}
 			}
