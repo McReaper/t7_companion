@@ -8,7 +8,7 @@ Every tool your agent calls is also a terminal command that does the same thing:
 | [Maps and mods](cli/build.md) | `create`, `build`, `game log` | starting a map or mod from a template; compiling, lighting, linking and launching it; what the game printed while it ran |
 | [GDT assets](cli/gdt.md) | `gdt find`, `get`, `schema`, `edit`, `check`, `refs` | reading, writing and checking assets without APE |
 | [What a build packs](cli/zone.md) | `zone explain`, `contents`, `check` | why an asset is in your map, what each zone line weighs, what won't ship |
-| [Zombies and other AI](cli/ai.md) | `ai get` | a zombie's behavior tree and anim tables, read as one |
+| [Zombies and other AI](cli/ai.md) | `ai get`, `check` | a zombie's behavior tree and anim tables: read as one, and what they ask of one another and don't hold |
 | [Shaders](cli/shader.md) | `shader decompile` | a stock shader's HLSL, to start a custom one from |
 | [Radiant](cli/radiant.md) | `radiant open`, `map find`, `view`, `edit`, `command` | the map open in your Radiant: finding, seeing and editing what's in it |
 | [A map's navmesh](cli/map.md) | `map navmesh` | what the compiled navmesh holds, whole or near a point |

@@ -15,7 +15,7 @@ import (
 var (
 	// positional are the arguments a command takes without a flag.
 	positional = map[string][]string{
-		"search": {"query"}, "get": {"doc_id"}, "build": {"name"}, "create": {"name"}, "game_log": {"name"}, "ai_get": {"ai"},
+		"search": {"query"}, "get": {"doc_id"}, "build": {"name"}, "create": {"name"}, "game_log": {"name"}, "ai_get": {"ai"}, "ai_check": {"ai"},
 		"gdt_find": {"name"}, "gdt_get": {"name"}, "gdt_schema": {"type"}, "gdt_check": {"file"}, "gdt_refs": {"name"},
 		"zone_explain": {"name", "asset"}, "zone_contents": {"name", "line"}, "zone_check": {"name"}, "shader_decompile": {"name"},
 		"radiant_open": {"map"}, "map_command": {"command"}, "map_navmesh": {"map"},

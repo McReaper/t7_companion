@@ -122,3 +122,17 @@ func (in Install) registrars(names []string) (map[string][]string, error) {
 	}
 	return out, nil
 }
+
+// Calls is where the tree calls a function first.
+func (a *AI) Calls(function string) (path string, line int) {
+	for _, t := range a.trees {
+		objects(t.object, func(o *object) {
+			for _, key := range calls {
+				if path == "" && strings.EqualFold(o.text(key), function) {
+					path, line = t.path, o.at(key)
+				}
+			}
+		})
+	}
+	return path, line
+}

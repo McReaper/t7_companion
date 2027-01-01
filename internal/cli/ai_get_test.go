@@ -116,10 +116,10 @@ func TestAIGetFindsTheFilesByName(t *testing.T) {
 		{"zm_a.ai_asm", "", all},
 		{"zm_b", "", "share/raw/animtables/zm_b.ai_am"},
 		{"other", "my_mod", "mods/my_mod/behavior/other.ai_bt"},
-		{"other", "", `no aitype and no .ai_bt, .ai_asm, .ai_ast or .ai_am is named "other" (a map's own files need the map)`},
-		{"archetype_a.ai_bt", "", `no aitype and no .ai_bt, .ai_asm, .ai_ast or .ai_am is named "archetype_a" (a map's own files need the map)`},
+		{"other", "", `no aitype, no vehicle and no .ai_bt, .ai_asm, .ai_ast or .ai_am is named "other" (a map's own files need the map)`},
+		{"archetype_a.ai_bt", "", `no aitype, no vehicle and no .ai_bt, .ai_asm, .ai_ast or .ai_am is named "archetype_a" (a map's own files need the map)`},
 		{"archetype_gone", "", "animtables/gone.ai_ast missing"},
-		{"archetype_none", "", `the aitype "archetype_none" names no AI file`},
+		{"archetype_none", "", `"archetype_none" names no AI file`},
 		{"zm_a", "zm_gone", `no map and no mod is named "zm_gone" (usermaps/, mods/)`},
 		{"zm_a", "../usermaps/zm_m", `map "../usermaps/zm_m": give its name alone`},
 	} {

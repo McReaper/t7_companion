@@ -15,6 +15,8 @@ Sources:
 - **wiki-\*** — community wikis (each row links its source page)
 - **forums-\***, **discord-bo3modtools** — community forum / Discord Q&A (anonymized)
 
+What `internal/ai` knows of the node types and fields of Black Ops 3's AI files was cross-checked against [Neuron](https://github.com/Scobalula/Neuron) by Scobalula (GPL-3.0): facts of the format only, no code or text of it is here.
+
 The code in this repo is MIT — see [`LICENSE`](../LICENSE).
 
 The release archive also carries, in `bridge/`, [T7RadiantBridge](https://github.com/McReaper/t7_radiant_bridge), the Radiant bridge t7kb has [MTPlugins](https://github.com/Aidan601/MTPlugins) load into Radiant: a separate GPLv3 program, with its `LICENSE` and `NOTICE.md` beside it and its source at the release whose version `t7kb radiant open` reports as `plugin`. t7kb talks to it over a named pipe only.

@@ -13,7 +13,7 @@ var sound = map[string]string{
 	"behavior/zm_a.ai_bt": `{
 	"type": "selector",
 	"children": [
-		{"type": "action", "ASMStateName": "Walk@zombie", "StartFunction": "startWalk", "UpdateFunction": ""},
+		{"type": "action", "id": "walks", "ActionName": "walk", "ASMStateName": "Walk@zombie", "StartFunction": "startWalk", "UpdateFunction": ""},
 		{"type": "condition_script", "id": "wasKilled", "scriptFunction": "isDead"}
 	]
 }
@@ -32,31 +32,35 @@ var sound = map[string]string{
 	"animtables/zm_a.ai_ast": `walk@zombie,,
 _speed,_animation_alias,_animation_mocomp
 WALK,Walk_1,mocomp_ours
-*,walk_2,
+*,walk_2,mocomp_stock
 ,,
 idle@zombie
-_animation_alias
-idle_1
-
+_animation_alias,_animation_mocomp
+idle_1,mocomp_stock
+,
 turn@zombie
-_animation_alias
-turn_1
+_animation_alias,_animation_mocomp
+turn_1,mocomp_stock
+,
 
 aim@zombie
-_aim_alias,_other
-aim_1,no_alias
+_aim_up_alias,_aim_table
+aim_1,DEFAULT
 `,
-	"animtables/zm_a.ai_am": `# comment,x
+	"animtables/zm_a.ai_am": `#
 walk_1,a_walk,a_walk_b
 walk_2,void
 idle_1,a_idle
 turn_1,a_idle,
 aim_1,a_aim
-,
 `,
 	"animtables/ast_definitions.json": `{"definitions": [
 	{"name": "_speed", "type": "enum", "possibleValues": ["WALK", "RUN"]},
-	{"name": "_animation_alias", "type": "string"},
+	{"name": "_animation_alias", "type": "string", "alias": true},
+	{"name": "_aim_up_alias", "type": "string", "alias": true},
+	{"name": "_animation_alias_turn_l", "type": "string", "alias": true},
+	{"name": "_blend", "type": "float"},
+	{"name": "_aim_table", "type": "enum", "possibleValues": ["default", "cover"]},
 	{"name": "_animation_mocomp", "type": "enum", "possibleValues": ["mocomp_stock"]}
 ]}`,
 }
@@ -65,7 +69,7 @@ var set = Set{Tree: "zm_a.ai_bt", Machine: "zm_a.ai_asm", Selector: "zm_a.ai_ast
 
 func anims(name string) XAnim {
 	x := map[string]XAnim{
-		"a_walk": {Type: "delta", Looping: true}, "a_walk_b": {Type: "delta3d", Looping: true}, "void": {Type: "relative"},
+		"a_walk": {Type: "delta", Looping: true, LoopSync: true}, "a_walk_b": {Type: "delta3d", Looping: true, LoopSync: true}, "void": {Stock: true},
 		"a_idle": {Type: "delta"}, "a_aim": {Type: "additive"}, "a_stock": {Stock: true},
 	}[strings.ToLower(name)]
 	x.Name = name
@@ -156,15 +160,15 @@ func TestAStateIsFollowedToItsAnims(t *testing.T) {
 	}
 	tables, aliases, values := a.Follow(append(walk, walk...))
 	if want := []Table{
-		{"Walk@Zombie", 1, []string{"_speed", "_animation_alias", "_animation_mocomp"}, []Row{{3, []string{"WALK", "Walk_1", "mocomp_ours"}}, {4, []string{"*", "walk_2", ""}}}},
-		{"turn@zombie", 10, []string{"_animation_alias"}, []Row{{12, []string{"turn_1"}}}},
+		{"Walk@Zombie", 1, []string{"_speed", "_animation_alias", "_animation_mocomp"}, []Row{{3, []string{"WALK", "Walk_1", "mocomp_ours"}}, {4, []string{"*", "walk_2", "mocomp_stock"}}}},
+		{"turn@zombie", 10, []string{"_animation_alias", "_animation_mocomp"}, []Row{{12, []string{"turn_1", "mocomp_stock"}}}},
 	}; !reflect.DeepEqual(tables, want) {
 		t.Errorf("tables %+v\nwant %+v", tables, want)
 	}
 	if want := []Alias{
 		{"turn_1", "zm_a.ai_am", 5, []XAnim{{Name: "a_idle", Type: "delta"}}},
-		{"walk_1", "zm_a.ai_am", 2, []XAnim{{Name: "a_walk", Type: "delta", Looping: true}, {Name: "a_walk_b", Type: "delta3d", Looping: true}}},
-		{"walk_2", "zm_a.ai_am", 3, []XAnim{{Name: "void", Type: "relative"}}},
+		{"walk_1", "zm_a.ai_am", 2, []XAnim{{Name: "a_walk", Type: "delta", Looping: true, LoopSync: true}, {Name: "a_walk_b", Type: "delta3d", Looping: true, LoopSync: true}}},
+		{"walk_2", "zm_a.ai_am", 3, []XAnim{{Name: "void", Stock: true}}},
 	}; !reflect.DeepEqual(aliases, want) {
 		t.Errorf("aliases %+v\nwant %+v", aliases, want)
 	}
