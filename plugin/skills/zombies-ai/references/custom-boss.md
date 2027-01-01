@@ -8,6 +8,9 @@ Contents:
 - [It groans like a zombie, or walks without a sound](#it-groans-like-a-zombie-or-walks-without-a-sound)
 - [Tell it where to go, and what it sees](#tell-it-where-to-go-and-what-it-sees)
 - [Pick a hit reaction by side and by limb](#pick-a-hit-reaction-by-side-and-by-limb)
+- [An action the script asks for](#an-action-the-script-asks-for)
+- [The game kills it, or counts it, behind your back](#the-game-kills-it-or-counts-it-behind-your-back)
+- [Two glowing dots at its feet](#two-glowing-dots-at-its-feet)
 
 Verified in game, unless a line says otherwise.
 
@@ -46,3 +49,18 @@ The selector table can read two columns after a hit (read in `shared/ai/archetyp
 
 - `_damage_direction`: `FRONT`, `BACK`, `LEFT` or `RIGHT`, the side the shooter stands on.
 - `_damage_location`: `HEAD`, `CHEST`, `GROIN`, `LEGS`, `LEFT_ARM` or `RIGHT_ARM`. A hit on the hips gives `GROIN` or `LEGS` at random.
+
+## An action the script asks for
+
+A taunt, a leap, a wait: give each a substate and a selector of its own, and a branch ahead of all the others in the tree, behind a condition the script sets (`self.boss_act == "taunt"`). The script names the action and the tree plays it, so there is no `AnimScripted` to release. Put the branches for melee, walk and idle in a `parallel` with the opposite condition, and they give way at once, in the middle of a blow.
+
+**An action that lasts** takes a `parallel` with `"loopingAction": 1`, and its state in the ASM takes `"cleanloop": true` and `"loopsync": true`. Without these two the link stops on `requires "non-looping" animations`, which reads as the opposite of the cure (seen at link).
+
+## The game kills it, or counts it, behind your back
+
+- **`round_spawn_failsafe` kills whatever moves less than 24 units in 30 seconds.** It reads `ignore_round_spawn_failsafe` at the top of its loop, waits, and kills without reading it again. Set right after `SpawnActor`, it came too late once, and the boss died at 31 seconds: set it in the archetype's spawn function. Where its death moves a quest on, ignore one with no attacker.
+- **`ignore_enemy_count` takes it out of the round's count** and `ignore_nuke` out of the nuke's reach, as on the margwa and the mechz. A `self.instakill_func` that returns `true` keeps Insta-Kill from finishing it (`_zm_powerups.gsc`).
+
+## Two glowing dots at its feet
+
+They are its eye glow. `_zm.csc` plays it on the bone `j_eyeball_le`, and at the model's origin when the body has none. Set `boss.no_eye_glow = true` right after `SpawnActor`, as Treyarch's wasps do: the glow comes half a second later. To move it instead, `self._eyeglow_tag_override` names another tag on the client (read in the script, not tried).
