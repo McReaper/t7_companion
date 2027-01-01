@@ -32,6 +32,8 @@ Order matters — skipping ahead (e.g. exporting before attaching joints) silent
 
 Finish: `bulletweapon` asset in APE, add to the map's zone file (`weapon,<name>`), drag it in from Radiant's entity browser.
 
+**The gun as the others see it** floats beside the hand when its view model serves as `worldModel`, and the left hand holds air on a copied weapon file, with no error: **`references/world-gun.md`**.
+
 **Dual-wield: the left hand is a `dualwieldweapon` asset, not a second `bulletweapon`.** `dwlefthand` exists only in the dual-wield asset types (`dualwieldweapon`, `dualwieldprojectileweapon`) — `bulletweapon`'s inventory types stop at `primary | offhand | item | altmode | gadget | hero` — a guide saying "set Inventory to dwlefthand" is impossible on the single-weapon asset. The pair (from decompiled stock `pistol_standard`): the right hand a `bulletweapon` with `dualWield 1`, `playerAnimType dualwield`, `DualWieldWeapon <lh>`; the left a `dualwieldweapon` with `inventoryType dwlefthand`, `DualWieldWeapon <rh>`. Rename the left gun's tags (`j_gun1→tag_weapon_le`, `tag_flash1→tag_flash_le`, `tag_brass1→tag_brass_le`, ModMe 0.70) in the exported model and each `.xanim_export` — never on the conversion rig before anim import, whose tracks are keyed to the old names.
 
 ## Custom/ported characters and zombies
@@ -109,10 +111,14 @@ Evidence, the slot names around them (`cosinePowerMap`, `occMap`), and how to ch
 
 A `^3Found N bad bulletmeshes` warning makes the linker exit non-zero on a good build (**t7kb:compiling** owns the verdict). Asset-side: `zone_source/all/assetinfo/<map>_bulletreport.csv` names the offending models with their triangle counts and average face area (a ripped vehicle at 25k collision tris trips it) — worth a simpler bullet mesh (`references/lods-and-bullet-collision.md`), not a build blocker.
 
+## A model built by a script has its own silent faults
+
+Blender run in the background ends with exit code 0 on a script that failed, a part modelled inside out looks right in Blender and not in game, and `Could not load mesh` can mean a material with too many corners: **`references/models-from-a-script.md`**, with the order of work that saves the rounds.
+
 ## Common pitfalls
 
 - **Blender's current Blender-COD plugin (the GitHub one) can break UV export.** If ported textures look wrong/shifted after export, community consensus is to fall back to a legacy release rather than debug the current one.
-- **Remapping every material to a placeholder gets a rip linking, and then you forget.** Rewriting the `MATERIAL n "name"` lines in an `.xmodel_export` to one existing material shows geometry in-game early, but the model then *is* that texture and later looks like an asset bug. Note it, or use the xmodel's `skinOverride` field ("enter the name of the new material next to the one you want replaced", `xmodel.awi`) to swap materials without touching the export (field verified; untested in practice).
+- **Remapping every material to a placeholder gets a rip linking, and then you forget.** Rewriting the `MATERIAL n "name"` lines in an `.xmodel_export` to one existing material shows geometry in-game early, but the model then *is* that texture and later looks like an asset bug. Note it, or use the xmodel's `skinOverride` field ("enter the name of the new material next to the one you want replaced", `xmodel.awi`) to swap materials without touching the export (seen in game).
 - **Duplicate GDT asset errors** (`Duplicate 'material' asset '<name>' found in ...gdt:<line>`) mean the same asset name exists in two GDTs (yours and a shared/stock one) — delete your duplicate entry, don't rename around it; it's a naming collision, not a corruption. **GDTDupePurger** clears these in bulk.
 - **Ragdoll behavior for a custom model** goes through `RagdollSettings` — a dragged-in stock ragdoll setup silently keeps stock proportions/behavior unless you edit it for your model.
 
